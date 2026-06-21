@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { DB } from './connection.js';
-import type { DocumentDTO, Currency, ListQuery } from '../../../shared/schemas.js';
+import type { DocumentDTO, Currency, ListQuery, RevisionDTO, DocumentUpdate } from '../../../shared/schemas.js';
 
 interface DocumentRow {
   id: string;
@@ -76,6 +76,14 @@ function shortNoteToLike(pattern: string): string {
   return withWildcards.includes('%') ? withWildcards : `%${withWildcards}%`;
 }
 
+function str(v: unknown): string | null {
+  return v === null || v === undefined ? null : String(v);
+}
+
+function joinTagNames(names: string[]): string | null {
+  return names.length === 0 ? null : [...names].sort().join(', ');
+}
+
 export function createDocumentsRepo(db: DB) {
   const insertStmt = db.prepare(`
     INSERT INTO documents (
@@ -99,6 +107,22 @@ export function createDocumentsRepo(db: DB) {
   const selectTagByNameStmt = db.prepare(`SELECT id, name FROM tags WHERE name = ? COLLATE NOCASE`);
   const linkTagStmt = db.prepare(
     `INSERT OR IGNORE INTO document_tags (document_id, tag_id) VALUES (?, ?)`,
+  );
+
+  const updateStmt = db.prepare(`
+    UPDATE documents SET
+      document_name = @documentName, type = @type, category_id = @categoryId,
+      document_date = @documentDate, invoice_date = @invoiceDate, amount = @amount,
+      currency = @currency, short_note = @shortNote, note = @note
+    WHERE id = @id
+  `);
+  const deleteTagLinksStmt = db.prepare(`DELETE FROM document_tags WHERE document_id = ?`);
+  const insertRevisionStmt = db.prepare(`
+    INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
+    VALUES (@id, @documentId, @field, @oldValue, @newValue, @changedBy, @changedAt)
+  `);
+  const selectRevisionsStmt = db.prepare(
+    `SELECT * FROM document_revisions WHERE document_id = ? ORDER BY changed_at DESC, rowid DESC`,
   );
 
   function buildListSQL(q: ListQuery): { sql: string; countSQL: string; params: unknown[] } {
@@ -292,6 +316,111 @@ export function createDocumentsRepo(db: DB) {
       return (db.prepare('SELECT id FROM documents').all() as Array<{ id: string }>).map(
         (r) => r.id,
       );
+    },
+
+    update(id: string, patch: DocumentUpdate): DocumentDTO | null {
+      const cur = getStmt.get(id) as DocumentRow | undefined;
+      if (!cur) return null;
+
+      const curTags = (
+        db
+          .prepare(
+            `SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ?`,
+          )
+          .all(id) as Array<{ name: string }>
+      ).map((r) => r.name);
+      const curCatName = cur.category_id
+        ? ((getCategoryStmt.get(cur.category_id) as { name: string } | undefined)?.name ?? null)
+        : null;
+
+      const next = {
+        id,
+        documentName: patch.documentName ?? cur.document_name,
+        type: patch.type ?? cur.type,
+        categoryId: 'categoryId' in patch ? (patch.categoryId ?? null) : cur.category_id,
+        documentDate: patch.documentDate ?? cur.document_date,
+        invoiceDate: 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : cur.invoice_date,
+        amount: 'amount' in patch ? (patch.amount ?? null) : cur.amount,
+        currency: 'currency' in patch ? (patch.currency ?? null) : cur.currency,
+        shortNote: 'shortNote' in patch ? (patch.shortNote ?? null) : cur.short_note,
+        note: 'note' in patch ? (patch.note ?? null) : cur.note,
+      };
+
+      const nextTags =
+        'tagNames' in patch && patch.tagNames
+          ? [...new Set(patch.tagNames.map((t) => t.trim().toLowerCase()).filter(Boolean))]
+          : curTags;
+      const nextCatName = next.categoryId
+        ? ((getCategoryStmt.get(next.categoryId) as { name: string } | undefined)?.name ?? null)
+        : null;
+
+      const changedAt = new Date().toISOString();
+      const revisions: Array<{ field: string; oldValue: string | null; newValue: string | null }> =
+        [];
+      const log = (field: string, oldV: string | null, newV: string | null) => {
+        if (oldV !== newV) revisions.push({ field, oldValue: oldV, newValue: newV });
+      };
+      log('documentName', cur.document_name, next.documentName);
+      log('type', cur.type, next.type);
+      log('documentDate', cur.document_date, next.documentDate);
+      log('invoiceDate', str(cur.invoice_date), str(next.invoiceDate));
+      log('amount', str(cur.amount), str(next.amount));
+      log('currency', str(cur.currency), str(next.currency));
+      log('shortNote', str(cur.short_note), str(next.shortNote));
+      log('note', str(cur.note), str(next.note));
+      log('category', curCatName, nextCatName);
+      log('tags', joinTagNames(curTags), joinTagNames(nextTags));
+
+      const txn = db.transaction(() => {
+        updateStmt.run(next);
+        if ('tagNames' in patch && patch.tagNames) {
+          deleteTagLinksStmt.run(id);
+          const seen = new Set<string>();
+          for (const name of nextTags) {
+            if (seen.has(name)) continue;
+            seen.add(name);
+            upsertTagStmt.run({ id: uuidv4(), name, created_at: changedAt });
+            const tagRow = selectTagByNameStmt.get(name) as { id: string } | undefined;
+            if (tagRow) linkTagStmt.run(id, tagRow.id);
+          }
+        }
+        for (const rev of revisions) {
+          insertRevisionStmt.run({
+            id: uuidv4(),
+            documentId: id,
+            field: rev.field,
+            oldValue: rev.oldValue,
+            newValue: rev.newValue,
+            changedBy: null,
+            changedAt,
+          });
+        }
+      });
+      txn();
+
+      const row = getStmt.get(id) as DocumentRow;
+      return attachJoins([row])[0] ?? null;
+    },
+
+    getRevisions(id: string): RevisionDTO[] {
+      const rows = selectRevisionsStmt.all(id) as Array<{
+        id: string;
+        document_id: string;
+        field: string;
+        old_value: string | null;
+        new_value: string | null;
+        changed_by: string | null;
+        changed_at: string;
+      }>;
+      return rows.map((r) => ({
+        id: r.id,
+        documentId: r.document_id,
+        field: r.field,
+        oldValue: r.old_value,
+        newValue: r.new_value,
+        changedBy: r.changed_by,
+        changedAt: r.changed_at,
+      }));
     },
   };
 }
