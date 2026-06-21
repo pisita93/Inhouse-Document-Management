@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   DocumentCreateSchema,
   DocumentDTOSchema,
+  DocumentUpdateSchema,
   ListQuerySchema,
   DOCUMENT_TYPES,
 } from './schemas.js';
@@ -99,6 +100,19 @@ describe('DocumentDTOSchema', () => {
         createdAt: '2026-05-16T00:00:00.000Z',
       }),
     ).not.toThrow();
+  });
+});
+
+describe('DocumentUpdateSchema', () => {
+  it('accepts a partial patch and allows clearing nullable fields', () => {
+    const parsed = DocumentUpdateSchema.parse({ documentName: 'New', amount: null, note: null });
+    expect(parsed.documentName).toBe('New');
+    expect(parsed.amount).toBeNull();
+    expect('shortNote' in parsed).toBe(false);
+  });
+
+  it('rejects a negative amount', () => {
+    expect(() => DocumentUpdateSchema.parse({ amount: -1 })).toThrow();
   });
 });
 

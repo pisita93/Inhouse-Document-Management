@@ -44,6 +44,20 @@ export const DocumentCreateSchema = z.object({
 });
 export type DocumentCreate = z.infer<typeof DocumentCreateSchema>;
 
+export const DocumentUpdateSchema = z.object({
+  documentName: z.string().min(1).max(200).optional(),
+  type: DocumentTypeIdSchema.optional(),
+  categoryId: z.string().uuid().nullish(),
+  tagNames: z.array(TagNameSchema).max(20).optional(),
+  documentDate: isoDate.optional(),
+  invoiceDate: isoDate.nullish(),
+  amount: z.number().int().nonnegative().nullish(),
+  currency: z.enum(CURRENCIES).nullish(),
+  shortNote: z.string().max(30).nullish(),
+  note: z.string().max(2000).nullish(),
+});
+export type DocumentUpdate = z.infer<typeof DocumentUpdateSchema>;
+
 export const DocumentDTOSchema = z.object({
   id: z.string().uuid(),
   documentName: z.string(),
@@ -63,6 +77,17 @@ export const DocumentDTOSchema = z.object({
   createdAt: z.string(),
 });
 export type DocumentDTO = z.infer<typeof DocumentDTOSchema>;
+
+export const RevisionDTOSchema = z.object({
+  id: z.string(),
+  documentId: z.string().uuid(),
+  field: z.string(),
+  oldValue: z.string().nullable(),
+  newValue: z.string().nullable(),
+  changedBy: z.string().nullable(),
+  changedAt: z.string(),
+});
+export type RevisionDTO = z.infer<typeof RevisionDTOSchema>;
 
 export const ListQuerySchema = z.object({
   type: z.enum(DOCUMENT_TYPES).optional(),
