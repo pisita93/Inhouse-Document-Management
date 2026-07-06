@@ -1,7 +1,11 @@
 import { Router, type Request } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import path from 'node:path';
-import { DocumentCreateSchema, ListQuerySchema } from '../../../shared/schemas.js';
+import {
+  DocumentCreateSchema,
+  DocumentUpdateSchema,
+  ListQuerySchema,
+} from '../../../shared/schemas.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.js';
@@ -29,6 +33,26 @@ function parseMetadata(raw: unknown): unknown {
   }
 }
 
+function loadValidType(typeId: string, deps: Deps) {
+  const type = deps.documentTypesRepo.getById(typeId);
+  if (!type || type.disabledAt) {
+    throw new ApiError(400, 'UNKNOWN_OR_DISABLED_TYPE', `type '${typeId}' is not available`);
+  }
+  return type;
+}
+
+function assertValidCategory(categoryId: string | null, deps: Deps): void {
+  if (!categoryId) return;
+  const cat = deps.categoriesRepo.getById(categoryId);
+  if (!cat || cat.disabledAt) {
+    throw new ApiError(
+      400,
+      'UNKNOWN_OR_DISABLED_CATEGORY',
+      `category '${categoryId}' is not available`,
+    );
+  }
+}
+
 export function documentsRouter(deps: Deps): Router {
   const { repo, documentTypesRepo, categoriesRepo, store } = deps;
   const r = Router();
@@ -46,25 +70,8 @@ export function documentsRouter(deps: Deps): Router {
         const rawMeta = parseMetadata((req.body as Record<string, unknown>).metadata);
         const meta = DocumentCreateSchema.parse(rawMeta);
 
-        const type = documentTypesRepo.getById(meta.type);
-        if (!type || type.disabledAt) {
-          throw new ApiError(
-            400,
-            'UNKNOWN_OR_DISABLED_TYPE',
-            `type '${meta.type}' is not available`,
-          );
-        }
-
-        if (meta.categoryId) {
-          const cat = categoriesRepo.getById(meta.categoryId);
-          if (!cat || cat.disabledAt) {
-            throw new ApiError(
-              400,
-              'UNKNOWN_OR_DISABLED_CATEGORY',
-              `category '${meta.categoryId}' is not available`,
-            );
-          }
-        }
+        const type = loadValidType(meta.type, deps);
+        assertValidCategory(meta.categoryId ?? null, deps);
 
         if (type.requiresFinancial) {
           if (
@@ -179,6 +186,57 @@ export function documentsRouter(deps: Deps): Router {
       repo.delete(id);
       await store.unlink(id, ext, dto.createdAt);
       res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.patch('/:id', (req, res, next) => {
+    try {
+      const id = req.params.id ?? '';
+      const current = repo.getById(id);
+      if (!current) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+
+      const patch = DocumentUpdateSchema.parse(req.body);
+      const type = loadValidType(patch.type ?? current.type, deps);
+
+      const effCategoryId =
+        'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
+      assertValidCategory(effCategoryId, deps);
+
+      const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
+      const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;
+      const effCurrency = 'currency' in patch ? (patch.currency ?? null) : current.currency;
+
+      if (type.requiresFinancial) {
+        if (effInvoice == null || effAmount == null || effCurrency == null) {
+          throw new ApiError(
+            400,
+            'FINANCIAL_FIELDS_REQUIRED',
+            `type '${type.id}' requires invoice_date, amount, currency`,
+          );
+        }
+      } else if (effInvoice != null || effAmount != null || effCurrency != null) {
+        throw new ApiError(
+          400,
+          'FINANCIAL_FIELDS_NOT_ALLOWED',
+          `type '${type.id}' must not carry invoice_date, amount, or currency`,
+        );
+      }
+
+      const updated = repo.update(id, patch);
+      if (!updated) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      res.json(updated);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.get('/:id/revisions', (req, res, next) => {
+    try {
+      const id = req.params.id ?? '';
+      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      res.json({ items: repo.getRevisions(id) });
     } catch (e) {
       next(e);
     }
