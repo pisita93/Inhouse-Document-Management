@@ -356,21 +356,21 @@ import type { DocumentDTO, Currency, ListQuery, RevisionDTO } from '../../../sha
 Inside `createDocumentsRepo`, after `linkTagStmt` (line 102), add:
 
 ```ts
-  const updateStmt = db.prepare(`
+const updateStmt = db.prepare(`
     UPDATE documents SET
       document_name = @documentName, type = @type, category_id = @categoryId,
       document_date = @documentDate, invoice_date = @invoiceDate, amount = @amount,
       currency = @currency, short_note = @shortNote, note = @note
     WHERE id = @id
   `);
-  const deleteTagLinksStmt = db.prepare(`DELETE FROM document_tags WHERE document_id = ?`);
-  const insertRevisionStmt = db.prepare(`
+const deleteTagLinksStmt = db.prepare(`DELETE FROM document_tags WHERE document_id = ?`);
+const insertRevisionStmt = db.prepare(`
     INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
     VALUES (@id, @documentId, @field, @oldValue, @newValue, @changedBy, @changedAt)
   `);
-  const selectRevisionsStmt = db.prepare(
-    `SELECT * FROM document_revisions WHERE document_id = ? ORDER BY changed_at DESC, rowid DESC`,
-  );
+const selectRevisionsStmt = db.prepare(
+  `SELECT * FROM document_revisions WHERE document_id = ? ORDER BY changed_at DESC, rowid DESC`,
+);
 ```
 
 - [ ] **Step 4: Add the diff helpers (module scope, above `createDocumentsRepo`)**
@@ -564,7 +564,9 @@ describe('PATCH /api/documents/:id', () => {
     const env = makeTestEnv();
     try {
       const id = await uploadInvoice(env, 'Old');
-      const res = await request(env.app).patch(`/api/documents/${id}`).send({ documentName: 'New' });
+      const res = await request(env.app)
+        .patch(`/api/documents/${id}`)
+        .send({ documentName: 'New' });
       expect(res.status).toBe(200);
       expect(res.body.documentName).toBe('New');
       const revs = await request(env.app).get(`/api/documents/${id}/revisions`);
@@ -639,7 +641,11 @@ Expected: FAIL (PATCH route returns 404 for all — route not defined).
 In `server/src/routes/documents.ts`, line 4, add `DocumentUpdateSchema`:
 
 ```ts
-import { DocumentCreateSchema, DocumentUpdateSchema, ListQuerySchema } from '../../../shared/schemas.js';
+import {
+  DocumentCreateSchema,
+  DocumentUpdateSchema,
+  ListQuerySchema,
+} from '../../../shared/schemas.js';
 ```
 
 Add these module-scope helpers after `parseMetadata` (line 30):
@@ -669,8 +675,8 @@ function assertValidCategory(categoryId: string | null, deps: Deps): void {
 Refactor the POST handler to use them (replace lines 49-67, the inline type + category checks) with:
 
 ```ts
-        const type = loadValidType(meta.type, deps);
-        assertValidCategory(meta.categoryId ?? null, deps);
+const type = loadValidType(meta.type, deps);
+assertValidCategory(meta.categoryId ?? null, deps);
 ```
 
 (Leave the existing `if (type.requiresFinancial) { ... FINANCIAL_FIELDS_REQUIRED ... }` block below unchanged — it still reads `type.requiresFinancial`.)
@@ -680,56 +686,56 @@ Refactor the POST handler to use them (replace lines 49-67, the inline type + ca
 In `server/src/routes/documents.ts`, before `return r;` (line 187), add:
 
 ```ts
-  r.patch('/:id', (req, res, next) => {
-    try {
-      const id = req.params.id ?? '';
-      const current = repo.getById(id);
-      if (!current) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+r.patch('/:id', (req, res, next) => {
+  try {
+    const id = req.params.id ?? '';
+    const current = repo.getById(id);
+    if (!current) throw new ApiError(404, 'NOT_FOUND', 'document not found');
 
-      const patch = DocumentUpdateSchema.parse(req.body);
-      const type = loadValidType(patch.type ?? current.type, deps);
+    const patch = DocumentUpdateSchema.parse(req.body);
+    const type = loadValidType(patch.type ?? current.type, deps);
 
-      const effCategoryId =
-        'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
-      assertValidCategory(effCategoryId, deps);
+    const effCategoryId =
+      'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
+    assertValidCategory(effCategoryId, deps);
 
-      const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
-      const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;
-      const effCurrency = 'currency' in patch ? (patch.currency ?? null) : current.currency;
+    const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
+    const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;
+    const effCurrency = 'currency' in patch ? (patch.currency ?? null) : current.currency;
 
-      if (type.requiresFinancial) {
-        if (effInvoice == null || effAmount == null || effCurrency == null) {
-          throw new ApiError(
-            400,
-            'FINANCIAL_FIELDS_REQUIRED',
-            `type '${type.id}' requires invoice_date, amount, currency`,
-          );
-        }
-      } else if (effInvoice != null || effAmount != null || effCurrency != null) {
+    if (type.requiresFinancial) {
+      if (effInvoice == null || effAmount == null || effCurrency == null) {
         throw new ApiError(
           400,
-          'FINANCIAL_FIELDS_NOT_ALLOWED',
-          `type '${type.id}' must not carry invoice_date, amount, or currency`,
+          'FINANCIAL_FIELDS_REQUIRED',
+          `type '${type.id}' requires invoice_date, amount, currency`,
         );
       }
-
-      const updated = repo.update(id, patch);
-      if (!updated) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      res.json(updated);
-    } catch (e) {
-      next(e);
+    } else if (effInvoice != null || effAmount != null || effCurrency != null) {
+      throw new ApiError(
+        400,
+        'FINANCIAL_FIELDS_NOT_ALLOWED',
+        `type '${type.id}' must not carry invoice_date, amount, or currency`,
+      );
     }
-  });
 
-  r.get('/:id/revisions', (req, res, next) => {
-    try {
-      const id = req.params.id ?? '';
-      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      res.json({ items: repo.getRevisions(id) });
-    } catch (e) {
-      next(e);
-    }
-  });
+    const updated = repo.update(id, patch);
+    if (!updated) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+    res.json(updated);
+  } catch (e) {
+    next(e);
+  }
+});
+
+r.get('/:id/revisions', (req, res, next) => {
+  try {
+    const id = req.params.id ?? '';
+    if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+    res.json({ items: repo.getRevisions(id) });
+  } catch (e) {
+    next(e);
+  }
+});
 ```
 
 Note: `loadValidType` / `assertValidCategory` take the whole `deps` object; the POST handler currently destructures `const { repo, documentTypesRepo, categoriesRepo, store } = deps;` (line 33). Keep that destructure for `repo`/`store`, and pass `deps` to the two helpers.
@@ -776,7 +782,9 @@ Add to `client/src/api.test.ts`:
 it('PATCHes a metadata update', async () => {
   const fetchMock = vi
     .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response(JSON.stringify({ id: 'd1', documentName: 'New' }), { status: 200 }));
+    .mockResolvedValue(
+      new Response(JSON.stringify({ id: 'd1', documentName: 'New' }), { status: 200 }),
+    );
   await api.update('d1', { documentName: 'New' });
   const [url, init] = fetchMock.mock.calls[0];
   expect(String(url)).toBe('/api/documents/d1');
@@ -927,8 +935,22 @@ describe('DocumentDetailPage edit', () => {
     mockCategories.list.mockResolvedValue({ items: [] });
     mockTypes.list.mockResolvedValue({
       items: [
-        { id: 'report', label: 'Report', requiresFinancial: false, sortOrder: 0, disabledAt: null, createdAt: '' },
-        { id: 'invoice', label: 'Invoice', requiresFinancial: true, sortOrder: 0, disabledAt: null, createdAt: '' },
+        {
+          id: 'report',
+          label: 'Report',
+          requiresFinancial: false,
+          sortOrder: 0,
+          disabledAt: null,
+          createdAt: '',
+        },
+        {
+          id: 'invoice',
+          label: 'Invoice',
+          requiresFinancial: true,
+          sortOrder: 0,
+          disabledAt: null,
+          createdAt: '',
+        },
       ],
     });
   });
@@ -939,7 +961,10 @@ describe('DocumentDetailPage edit', () => {
     fireEvent.change(screen.getByLabelText('Document Name'), { target: { value: 'New Name' } });
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() =>
-      expect(mockApi.update).toHaveBeenCalledWith('d1', expect.objectContaining({ documentName: 'New Name' })),
+      expect(mockApi.update).toHaveBeenCalledWith(
+        'd1',
+        expect.objectContaining({ documentName: 'New Name' }),
+      ),
     );
   });
 
@@ -1161,7 +1186,9 @@ function EditForm({ dto, types, categories, onCancel, onSaved }: EditFormProps) 
   const [categoryId, setCategoryId] = useState(dto.category?.id ?? '');
   const [tagNames, setTagNames] = useState(dto.tags.map((t) => t.name));
   const [invoiceDate, setInvoiceDate] = useState(dto.invoiceDate ?? '');
-  const [amountMajor, setAmountMajor] = useState(dto.amount != null ? String(dto.amount / 100) : '');
+  const [amountMajor, setAmountMajor] = useState(
+    dto.amount != null ? String(dto.amount / 100) : '',
+  );
   const [currency, setCurrency] = useState<Currency>((dto.currency as Currency) ?? 'THB');
   const [shortNote, setShortNote] = useState(dto.shortNote ?? '');
   const [note, setNote] = useState(dto.note ?? '');

@@ -1,6 +1,12 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { DB } from './connection.js';
-import type { DocumentDTO, Currency, ListQuery, RevisionDTO, DocumentUpdate } from '../../../shared/schemas.js';
+import type {
+  DocumentDTO,
+  Currency,
+  ListQuery,
+  RevisionDTO,
+  DocumentUpdate,
+} from '../../../shared/schemas.js';
 
 interface DocumentRow {
   id: string;
@@ -325,7 +331,9 @@ export function createDocumentsRepo(db: DB) {
       const cur = getStmt.get(id) as DocumentRow | undefined;
       if (!cur) return null;
 
-      const curTags = (selectTagNamesByDocStmt.all(id) as Array<{ name: string }>).map((r) => r.name);
+      const curTags = (selectTagNamesByDocStmt.all(id) as Array<{ name: string }>).map(
+        (r) => r.name,
+      );
       const curCatName = cur.category_id
         ? ((getCategoryStmt.get(cur.category_id) as { name: string } | undefined)?.name ?? null)
         : null;
