@@ -3,7 +3,9 @@ import type {
   DocumentCreate,
   DocumentDTO,
   DocumentTypeDTO,
+  DocumentUpdate,
   ListQuery,
+  RevisionDTO,
   TagDTO,
 } from './types.js';
 
@@ -104,6 +106,18 @@ export const api = {
 
   async getById(id: string): Promise<DocumentDTO> {
     return request<DocumentDTO>(`/api/documents/${id}`);
+  },
+
+  async update(id: string, patch: DocumentUpdate): Promise<DocumentDTO> {
+    return request<DocumentDTO>(`/api/documents/${id}`, {
+      method: 'PATCH',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(patch),
+    });
+  },
+
+  async revisions(id: string): Promise<{ items: RevisionDTO[] }> {
+    return request<{ items: RevisionDTO[] }>(`/api/documents/${id}/revisions`);
   },
 
   fileUrl(id: string, opts: { inline?: boolean } = {}): string {

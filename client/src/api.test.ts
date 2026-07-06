@@ -91,6 +91,23 @@ describe('api', () => {
     await expect(api.getById('x')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((global.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1);
   });
+
+  it('update PATCHes /api/documents/:id with the patch body', async () => {
+    mockResponses({ status: 200, jsonBody: { id: 'd1', documentName: 'New' } });
+    const res = await api.update('d1', { documentName: 'New' });
+    expect(res.documentName).toBe('New');
+    const [url, init] = lastFetchCall();
+    expect(url).toBe('/api/documents/d1');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({ documentName: 'New' });
+  });
+
+  it('revisions GETs /api/documents/:id/revisions', async () => {
+    mockResponses({ status: 200, jsonBody: { items: [] } });
+    const res = await api.revisions('d1');
+    expect(res.items).toEqual([]);
+    expect(lastFetchCall()[0]).toBe('/api/documents/d1/revisions');
+  });
 });
 
 describe('tagsApi', () => {
