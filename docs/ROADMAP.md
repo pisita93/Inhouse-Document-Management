@@ -17,6 +17,11 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   orphan-file sweep (Settings → Maintenance), and browse-list thumbnails.
   ([spec](./superpowers/specs/2026-06-20-backlog-features-design.md),
   [plan](./superpowers/plans/2026-06-20-backlog-features.md))
+- **Edit document metadata + change history.** Edit any metadata field after
+  upload (including type) on the Document Detail page, with an append-only
+  per-field history. File replacement remains a later Phase 3 item.
+  ([spec](./superpowers/specs/2026-06-20-document-edit-metadata-design.md),
+  [plan](./superpowers/plans/2026-06-20-document-edit-metadata.md))
 
 ## Phase 3 — Planned
 
@@ -24,8 +29,6 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 > The Phase 2 design notes that re-renaming columns after Phase 3 ships means
 > another heavy migration, so schema sign-off gates this work.
 
-- **Edit document metadata after upload.** Today mis-tagged documents must be
-  deleted and re-uploaded.
 - **Versioning / file replacement / revisions.**
 - **Authentication & authorization.**
 - **Rate limiting.**

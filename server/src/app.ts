@@ -29,6 +29,7 @@ export function buildApp(deps: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
+  app.use(express.json());
   app.use('/api/health', healthRouter());
   if (deps.testResetEnabled) {
     app.post('/api/test/reset', async (_req, res, next) => {
