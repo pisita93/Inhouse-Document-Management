@@ -117,6 +117,9 @@ export function createDocumentsRepo(db: DB) {
     WHERE id = @id
   `);
   const deleteTagLinksStmt = db.prepare(`DELETE FROM document_tags WHERE document_id = ?`);
+  const selectTagNamesByDocStmt = db.prepare(
+    `SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ?`,
+  );
   const insertRevisionStmt = db.prepare(`
     INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
     VALUES (@id, @documentId, @field, @oldValue, @newValue, @changedBy, @changedAt)
@@ -322,13 +325,7 @@ export function createDocumentsRepo(db: DB) {
       const cur = getStmt.get(id) as DocumentRow | undefined;
       if (!cur) return null;
 
-      const curTags = (
-        db
-          .prepare(
-            `SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ?`,
-          )
-          .all(id) as Array<{ name: string }>
-      ).map((r) => r.name);
+      const curTags = (selectTagNamesByDocStmt.all(id) as Array<{ name: string }>).map((r) => r.name);
       const curCatName = cur.category_id
         ? ((getCategoryStmt.get(cur.category_id) as { name: string } | undefined)?.name ?? null)
         : null;
@@ -375,10 +372,7 @@ export function createDocumentsRepo(db: DB) {
         updateStmt.run(next);
         if ('tagNames' in patch && patch.tagNames) {
           deleteTagLinksStmt.run(id);
-          const seen = new Set<string>();
           for (const name of nextTags) {
-            if (seen.has(name)) continue;
-            seen.add(name);
             upsertTagStmt.run({ id: uuidv4(), name, created_at: changedAt });
             const tagRow = selectTagByNameStmt.get(name) as { id: string } | undefined;
             if (tagRow) linkTagStmt.run(id, tagRow.id);
