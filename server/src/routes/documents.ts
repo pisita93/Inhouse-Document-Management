@@ -54,7 +54,7 @@ function assertValidCategory(categoryId: string | null, deps: Deps): void {
 }
 
 export function documentsRouter(deps: Deps): Router {
-  const { repo, documentTypesRepo, categoriesRepo, store } = deps;
+  const { repo, store } = deps;
   const r = Router();
 
   r.post('/', (req, res, next) => {
