@@ -2,7 +2,7 @@ import multer from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
 import { ApiError } from './errorHandler.js';
 
-export const MAX_FILE_SIZE = 200 * 1024 * 1024; // 200 MB
+export const MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4 GB
 
 const DOCUMENT_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -79,7 +79,7 @@ export async function sniffOrThrow(
 export function multerErrorAsApiError(err: unknown): ApiError | null {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return new ApiError(413, 'FILE_TOO_LARGE', 'File exceeds 200 MB');
+      return new ApiError(413, 'FILE_TOO_LARGE', 'File exceeds 4 GB');
     }
     return new ApiError(400, 'VALIDATION', err.message);
   }
