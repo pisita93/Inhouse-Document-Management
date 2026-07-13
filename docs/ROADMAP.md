@@ -12,7 +12,8 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   filtering, and the admin/settings surface.
   ([spec](./superpowers/specs/2026-05-19-inhouse-dms-phase2-design.md))
 - **Media upload.** Audio/video formats accepted; upload size limit raised to
-  200 MB. ([spec](./superpowers/specs/2026-06-18-media-upload-design.md))
+  200 MB, later raised to 4 GB.
+  ([spec](./superpowers/specs/2026-06-18-media-upload-design.md))
 - **Backlog features.** Multi-tag filtering with AND/OR match, a manual
   orphan-file sweep (Settings → Maintenance), and browse-list thumbnails.
   ([spec](./superpowers/specs/2026-06-20-backlog-features-design.md),
