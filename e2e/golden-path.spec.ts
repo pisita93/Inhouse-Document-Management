@@ -2,7 +2,7 @@ import { test, expect } from './test-helpers';
 import path from 'node:path';
 
 test('upload → browse → detail → download (invoice)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/upload');
 
   await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
 
@@ -12,16 +12,16 @@ test('upload → browse → detail → download (invoice)', async ({ page }) => 
 
   await page.getByRole('button', { name: /^Upload$/ }).click();
 
-  await expect(page.locator('h2', { hasText: 'E2E Test Doc' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'E2E Test Doc' })).toBeVisible();
   await expect(page.locator('text=199.99 THB')).toBeVisible();
 
-  await page.goto('/browse');
+  await page.goto('/');
   await expect(page.locator('text=E2E Test Doc')).toBeVisible();
 
-  const detailLink = page.getByRole('link', { name: 'View' });
-  await detailLink.click();
+  await page.getByRole('link', { name: 'E2E Test Doc' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'E2E Test Doc' })).toBeVisible();
   const dl = page.waitForEvent('download');
-  await page.getByRole('link', { name: /Download original/ }).click();
+  await page.getByRole('link', { name: 'Download', exact: true }).click();
   const download = await dl;
   expect(download.suggestedFilename()).toMatch(/sample\.pdf/);
 });
