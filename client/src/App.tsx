@@ -1,27 +1,35 @@
-import { Routes, Route } from 'react-router-dom';
-import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { UploadPage } from './pages/UploadPage.js';
 import { BrowsePage } from './pages/BrowsePage.js';
 import { DocumentDetailPage } from './pages/DocumentDetailPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
-import { ShellBar } from './components/ShellBar.js';
+import { NotFoundPage } from './pages/NotFoundPage.js';
+import { AppBar } from './components/AppBar.js';
+
+/** Old /browse links keep working, filters included. */
+function BrowseRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/', search }} replace />;
+}
 
 export function App() {
-  useEffect(() => {
-    document.title = 'Inhouse DMS';
-  }, []);
-
   return (
-    <div>
-      <ShellBar />
-      <main>
+    <>
+      <a href="#main" className="dms-skip-link">
+        Skip to content
+      </a>
+      <AppBar />
+      <main id="main" tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<UploadPage />} />
-          <Route path="/browse" element={<BrowsePage />} />
+          <Route path="/" element={<BrowsePage />} />
+          <Route path="/browse" element={<BrowseRedirect />} />
+          <Route path="/upload" element={<UploadPage />} />
           <Route path="/documents/:id" element={<DocumentDetailPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/:tab" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-    </div>
+    </>
   );
 }

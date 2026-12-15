@@ -43,6 +43,7 @@ function renderPage() {
     <MemoryRouter initialEntries={['/documents/d1']}>
       <Routes>
         <Route path="/documents/:id" element={<DocumentDetailPage />} />
+        <Route path="/" element={<p>documents list</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -79,9 +80,9 @@ describe('DocumentDetailPage edit', () => {
 
   it('saves an edited name via api.update', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /edit/i }));
-    fireEvent.change(screen.getByLabelText('Document Name'), { target: { value: 'New Name' } });
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'New Name' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(mockApi.update).toHaveBeenCalledWith(
         'd1',
@@ -105,8 +106,70 @@ describe('DocumentDetailPage edit', () => {
       ],
     });
     renderPage();
-    const entry = (await screen.findByText(/documentName/)).closest('li');
+    const entry = (await screen.findByText(/Name changed from/)).closest('li');
     expect(entry?.textContent).toContain('Old Name');
     expect(entry?.textContent).toContain('New Name');
+  });
+
+  it('shows the title once as the page heading with readable metadata', async () => {
+    mockApi.getById.mockResolvedValue({
+      ...DOC,
+      type: 'invoice',
+      invoiceDate: '2026-04-15',
+      amount: 1999900,
+      currency: 'THB',
+      category: { id: 'c1', name: 'Finance' },
+      tags: [{ id: 't1', name: 'q2' }],
+    });
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Old Name' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: 'Old Name' })).toHaveLength(1);
+    expect(screen.getByText('19,999.00 THB')).toBeTruthy();
+    expect(screen.getByText('15 Apr 2026')).toBeTruthy();
+    expect(screen.getByText('Finance')).toBeTruthy();
+    expect(screen.getByText('q2')).toBeTruthy();
+    expect(screen.getByText('1.0 KB')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Invoice')).toBeTruthy());
+    expect(document.title).toBe('Old Name · Inhouse DMS');
+  });
+
+  it('rejects an invalid amount when editing a financial document', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Invoice' })).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-04-15' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: 'lots' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter an amount like 1,250.00')).toBeTruthy();
+    expect(mockApi.update).not.toHaveBeenCalled();
+  });
+
+  it('confirms before deleting, then returns to the list', async () => {
+    mockApi.remove.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete “Old Name”?' });
+    expect(dialog).toBeTruthy();
+    expect(mockApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete document' }));
+    expect(await screen.findByText('documents list')).toBeTruthy();
+    expect(mockApi.remove).toHaveBeenCalledWith('d1');
+  });
+
+  it('keeps the dialog open with an error when delete fails', async () => {
+    mockApi.remove.mockRejectedValue({ code: 'DB_BUSY', message: 'busy' });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete document' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/busy/i);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('shows a not-found state for a missing document', async () => {
+    mockApi.getById.mockRejectedValue({ code: 'NOT_FOUND', message: 'document not found' });
+    renderPage();
+    expect(await screen.findByText('Document not found')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to documents' })).toBeTruthy();
   });
 });
