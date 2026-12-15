@@ -1,60 +1,62 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
-import { api, categoriesApi, documentTypesApi } from '../api.js';
-import { SubBar } from '../components/SubBar.js';
-import { TypeChip } from '../components/TypeChip.js';
-import { TagChipInput } from '../components/TagChipInput.js';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Download, FileX, Pencil, Trash2 } from 'lucide-react';
+import { api, categoriesApi } from '../api.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Button, buttonClass } from '../components/ui/Button.js';
+import { EmptyState } from '../components/ui/EmptyState.js';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { DocumentPreview } from '../components/DocumentPreview.js';
-import {
-  CURRENCIES,
-  type CategoryDTO,
-  type Currency,
-  type DocumentDTO,
-  type DocumentType,
-  type DocumentTypeDTO,
-  type DocumentUpdate,
-  type RevisionDTO,
-} from '../types.js';
+import { HistoryPanel } from '../components/HistoryPanel.js';
+import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+import { errorMessage } from '../lib/errors.js';
+import type { CategoryDTO, DocumentDTO, RevisionDTO } from '../types.js';
+import { MetadataList } from './detail/MetadataList.js';
+import { EditForm } from './detail/EditForm.js';
+import './detail/detail.css';
 
-function errorText(e: unknown): string {
-  return (e as { message?: string }).message ?? 'Request failed';
+interface LoadError {
+  code?: string;
+  message: string;
 }
 
 export function DocumentDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { all: types, labelFor } = useDocumentTypes();
   const [dto, setDto] = useState<DocumentDTO | null>(null);
   const [revisions, setRevisions] = useState<RevisionDTO[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<CategoryDTO[]>([]);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [types, setTypes] = useState<DocumentTypeDTO[]>([]);
-  const [categories, setCategories] = useState<CategoryDTO[]>([]);
+  const [status, setStatus] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  function loadRevisions() {
+  useDocumentTitle(dto?.documentName ?? (loadError ? 'Document not found' : 'Document'));
+
+  const loadRevisions = useCallback(() => {
     api
       .revisions(id)
       .then((r) => setRevisions(r.items))
-      .catch(() => {});
-  }
+      .catch(() => setRevisions([]));
+  }, [id]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     api
       .getById(id)
       .then((d) => !cancelled && setDto(d))
-      .catch((e) => !cancelled && setError(errorText(e)))
+      .catch((e: { code?: string }) => {
+        if (!cancelled) setLoadError({ code: e.code, message: errorMessage(e) });
+      })
       .finally(() => !cancelled && setLoading(false));
-    api
-      .revisions(id)
-      .then((r) => !cancelled && setRevisions(r.items))
-      .catch(() => {});
-    documentTypesApi
-      .list()
-      .then((r) => !cancelled && setTypes(r.items))
-      .catch(() => {});
+    loadRevisions();
     categoriesApi
       .list()
       .then((r) => !cancelled && setCategories(r.items))
@@ -62,317 +64,132 @@ export function DocumentDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, loadRevisions]);
 
   async function onDelete() {
-    if (!confirm('Delete this document? This cannot be undone.')) return;
+    setDeleting(true);
+    setDeleteError(null);
     try {
       await api.remove(id);
-      navigate('/browse');
+      navigate('/', { replace: true });
     } catch (e) {
-      setError(errorText(e));
+      setDeleteError(errorMessage(e));
+      setDeleting(false);
     }
   }
 
-  if (loading) return <p style={{ padding: 16 }}>Loading…</p>;
-  if (error)
+  if (loading) {
     return (
-      <p style={{ padding: 16, color: '#c00' }}>
-        {error} (<Link to="/browse">back</Link>)
+      <p className="dms-page dms-muted" role="status">
+        Loading document…
       </p>
     );
-  if (!dto) return null;
+  }
 
-  const showFinancials = dto.invoiceDate != null || dto.amount != null || dto.currency != null;
+  if (loadError || !dto) {
+    const notFound = loadError?.code === 'NOT_FOUND';
+    return (
+      <div className="dms-page">
+        <div className="dms-card">
+          <EmptyState
+            icon={<FileX size={32} strokeWidth={1.5} />}
+            title={notFound ? 'Document not found' : "Couldn't load this document"}
+            action={
+              <Link to="/" className={buttonClass('secondary')}>
+                Back to documents
+              </Link>
+            }
+          >
+            {notFound ? 'It may have been deleted.' : loadError?.message}
+          </EmptyState>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
-      <SubBar
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Link to="/browse">Browse</Link>
-            <span>/</span>
-            <span>{dto.documentName}</span>
-          </span>
+      <PageHeader
+        title={dto.documentName}
+        breadcrumb={[{ label: 'Documents', to: '/' }]}
+        actions={
+          <>
+            <a href={api.fileUrl(dto.id)} className={buttonClass('secondary')}>
+              <Download size={16} aria-hidden />
+              Download
+            </a>
+            {!editing && (
+              <Button icon={<Pencil size={16} aria-hidden />} onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
+            <Button
+              variant="danger-ghost"
+              icon={<Trash2 size={16} aria-hidden />}
+              onClick={() => setConfirmingDelete(true)}
+            >
+              Delete
+            </Button>
+          </>
         }
       />
-      <div
-        style={{
-          padding: 16,
-          maxWidth: 720,
-          margin: '24px auto',
-          background: 'var(--fi-surface)',
-          border: '1px solid var(--fi-line)',
-          borderRadius: 'var(--fi-radius)',
+
+      <div className="dms-page detail-layout">
+        <section className="dms-card detail-preview" aria-label="Preview">
+          <DocumentPreview doc={dto} />
+        </section>
+
+        <div className="detail-side">
+          <section className="dms-card dms-card__section" aria-labelledby="details-heading">
+            <h2 id="details-heading" className="dms-section-title">
+              {editing ? 'Edit details' : 'Details'}
+            </h2>
+            {editing ? (
+              <EditForm
+                dto={dto}
+                types={types}
+                categories={categories}
+                onCancel={() => setEditing(false)}
+                onSaved={(updated) => {
+                  setDto(updated);
+                  setEditing(false);
+                  setStatus('Changes saved.');
+                  loadRevisions();
+                }}
+              />
+            ) : (
+              <MetadataList doc={dto} typeLabel={labelFor(dto.type)} />
+            )}
+          </section>
+
+          <section className="dms-card dms-card__section" aria-labelledby="history-heading">
+            <h2 id="history-heading" className="dms-section-title">
+              History
+            </h2>
+            <HistoryPanel revisions={revisions} labelForType={labelFor} />
+          </section>
+        </div>
+      </div>
+
+      <p role="status" className="dms-visually-hidden">
+        {status}
+      </p>
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title={`Delete “${dto.documentName}”?`}
+        confirmLabel="Delete document"
+        tone="danger"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={onDelete}
+        onCancel={() => {
+          setConfirmingDelete(false);
+          setDeleteError(null);
         }}
       >
-        <h2 style={{ marginTop: 0 }}>
-          {dto.documentName} <TypeChip type={dto.type as DocumentType} />
-        </h2>
-        <DocumentPreview doc={dto} />
-
-        {editing ? (
-          <EditForm
-            dto={dto}
-            types={types}
-            categories={categories}
-            onCancel={() => setEditing(false)}
-            onSaved={(updated) => {
-              setDto(updated);
-              setEditing(false);
-              loadRevisions();
-            }}
-          />
-        ) : (
-          <>
-            <dl>
-              <dt>Type</dt>
-              <dd>{dto.type}</dd>
-              <dt>Document Date</dt>
-              <dd>{dto.documentDate}</dd>
-              {showFinancials && (
-                <>
-                  <dt>Invoice Date</dt>
-                  <dd>{dto.invoiceDate}</dd>
-                  <dt>Amount</dt>
-                  <dd>
-                    {dto.amount != null && dto.currency
-                      ? `${(dto.amount / 100).toFixed(2)} ${dto.currency}`
-                      : '—'}
-                  </dd>
-                </>
-              )}
-              {dto.note && (
-                <>
-                  <dt>Note</dt>
-                  <dd>{dto.note}</dd>
-                </>
-              )}
-              <dt>Original file</dt>
-              <dd>
-                {dto.originalName} ({Math.round(dto.sizeBytes / 1024)} KB)
-              </dd>
-              <dt>Uploaded</dt>
-              <dd>{new Date(dto.createdAt).toLocaleString()}</dd>
-            </dl>
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button className="fi-primary" onClick={() => setEditing(true)}>
-                Edit
-              </button>
-              <a href={api.fileUrl(dto.id)}>Download original</a>
-              <button onClick={onDelete} style={{ color: '#c00' }}>
-                Delete
-              </button>
-              <Link to="/browse">Back to list</Link>
-            </div>
-          </>
-        )}
-
-        <HistoryPanel revisions={revisions} />
-      </div>
+        The file and its history are removed permanently. This can&apos;t be undone.
+      </ConfirmDialog>
     </>
-  );
-}
-
-interface EditFormProps {
-  dto: DocumentDTO;
-  types: DocumentTypeDTO[];
-  categories: CategoryDTO[];
-  onCancel: () => void;
-  onSaved: (updated: DocumentDTO) => void;
-}
-
-function EditForm({ dto, types, categories, onCancel, onSaved }: EditFormProps) {
-  const [documentName, setDocumentName] = useState(dto.documentName);
-  const [type, setType] = useState<string>(dto.type);
-  const [categoryId, setCategoryId] = useState(dto.category?.id ?? '');
-  const [tagNames, setTagNames] = useState(dto.tags.map((t) => t.name));
-  const [invoiceDate, setInvoiceDate] = useState(dto.invoiceDate ?? '');
-  const [amountMajor, setAmountMajor] = useState(
-    dto.amount != null ? String(dto.amount / 100) : '',
-  );
-  const [currency, setCurrency] = useState<Currency>((dto.currency as Currency) ?? 'THB');
-  const [shortNote, setShortNote] = useState(dto.shortNote ?? '');
-  const [note, setNote] = useState(dto.note ?? '');
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const requiresFinancial = types.find((t) => t.id === type)?.requiresFinancial ?? false;
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setServerError(null);
-    const patch: DocumentUpdate = {
-      documentName,
-      type,
-      categoryId: categoryId || null,
-      tagNames,
-      shortNote: shortNote || null,
-      note: note || null,
-    };
-    if (requiresFinancial) {
-      patch.invoiceDate = invoiceDate;
-      patch.amount = Math.round(Number(amountMajor) * 100);
-      patch.currency = currency;
-    } else {
-      patch.invoiceDate = null;
-      patch.amount = null;
-      patch.currency = null;
-    }
-    setSaving(true);
-    try {
-      onSaved(await api.update(dto.id, patch));
-    } catch (err) {
-      setServerError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form onSubmit={onSubmit}>
-      <label htmlFor="edit-document-name">Document Name</label>
-      <input
-        id="edit-document-name"
-        aria-label="Document Name"
-        value={documentName}
-        onChange={(e) => setDocumentName(e.target.value)}
-        required
-        style={{ width: '100%' }}
-      />
-
-      <label htmlFor="edit-type">Type</label>
-      <select
-        id="edit-type"
-        aria-label="Type"
-        value={type}
-        onChange={(e) => setType(e.target.value)}
-        style={{ width: '100%' }}
-      >
-        {types.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.label}
-          </option>
-        ))}
-      </select>
-
-      <label htmlFor="edit-category">Category</label>
-      <select
-        id="edit-category"
-        aria-label="Category"
-        value={categoryId}
-        onChange={(e) => setCategoryId(e.target.value)}
-        style={{ width: '100%' }}
-      >
-        <option value="">— None —</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-
-      {requiresFinancial && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: 12,
-            marginTop: 12,
-          }}
-        >
-          <div>
-            <label htmlFor="edit-invoice-date">Invoice Date</label>
-            <input
-              id="edit-invoice-date"
-              type="date"
-              value={invoiceDate}
-              onChange={(e) => setInvoiceDate(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="edit-amount">Amount</label>
-            <input
-              id="edit-amount"
-              value={amountMajor}
-              onChange={(e) => setAmountMajor(e.target.value)}
-              placeholder="0.00"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="edit-currency">Currency</label>
-            <select
-              id="edit-currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-
-      <label>Tags</label>
-      <TagChipInput value={tagNames} onChange={setTagNames} />
-
-      <label htmlFor="edit-short-note">Short Note</label>
-      <input
-        id="edit-short-note"
-        value={shortNote}
-        onChange={(e) => setShortNote(e.target.value.slice(0, 30))}
-        maxLength={30}
-        style={{ width: '100%' }}
-      />
-
-      <label htmlFor="edit-note">Note</label>
-      <textarea
-        id="edit-note"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        rows={3}
-        style={{ width: '100%' }}
-      />
-
-      {serverError && <p style={{ color: '#c00' }}>{serverError}</p>}
-
-      <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-        <button className="fi-primary" type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function HistoryPanel({ revisions }: { revisions: RevisionDTO[] }) {
-  return (
-    <section style={{ marginTop: 24, borderTop: '1px solid var(--fi-line)', paddingTop: 12 }}>
-      <h3 style={{ fontSize: 13, textTransform: 'uppercase', color: 'var(--fi-ink-soft)' }}>
-        History
-      </h3>
-      {revisions.length === 0 ? (
-        <p style={{ color: 'var(--fi-ink-soft)' }}>No edits yet.</p>
-      ) : (
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {revisions.map((r) => (
-            <li key={r.id} style={{ padding: '4px 0' }}>
-              <strong>{r.field}</strong>: {r.oldValue ?? '(none)'} → {r.newValue ?? '(none)'}{' '}
-              <span style={{ color: 'var(--fi-ink-soft)', fontSize: 12 }}>
-                {new Date(r.changedAt).toLocaleString()}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

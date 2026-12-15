@@ -1,16 +1,15 @@
 import { useState } from 'react';
+import { Eraser } from 'lucide-react';
 import { maintenanceApi } from '../../api.js';
+import { Button } from '../../components/ui/Button.js';
+import { errorMessage } from '../../lib/errors.js';
+import { formatBytes } from '../../lib/format.js';
+import { SettingsSection } from './common.js';
 
 interface Report {
   scanned: number;
   removed: number;
   bytesFreed: number;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 export function MaintenanceTab() {
@@ -24,26 +23,45 @@ export function MaintenanceTab() {
     try {
       setReport(await maintenanceApi.sweepOrphans());
     } catch (e) {
-      setError((e as { message: string }).message);
+      setError(errorMessage(e));
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <div>
-      <h2>Maintenance</h2>
-      <p>Remove files left on disk that no longer have a document record.</p>
-      <button type="button" onClick={run} disabled={running}>
-        {running ? 'Running…' : 'Run orphan-file cleanup'}
-      </button>
+    <SettingsSection
+      title="Maintenance"
+      description="Housekeeping tasks for the file store. They never touch documents that still exist."
+      error={error}
+    >
+      <div className="dms-card__section settings-task">
+        <div>
+          <h3>Orphan-file cleanup</h3>
+          <p className="dms-muted">
+            Removes files left on disk that no longer belong to any document, for example after an
+            interrupted upload.
+          </p>
+        </div>
+        <Button icon={<Eraser size={16} aria-hidden />} onClick={run} loading={running}>
+          Run orphan-file cleanup
+        </Button>
+      </div>
       {report && (
-        <p>
-          Scanned {report.scanned} files, removed {report.removed} orphans (
-          {formatBytes(report.bytesFreed)}).
-        </p>
+        <div className="dms-card__section" role="status">
+          <h3 className="dms-visually-hidden">Last run</h3>
+          <dl className="dms-dl">
+            <dt>Files scanned</dt>
+            <dd className="dms-mono">{report.scanned}</dd>
+            <dt>Orphans removed</dt>
+            <dd className="dms-mono">
+              {report.removed} {report.removed === 1 ? 'orphan' : 'orphans'}
+            </dd>
+            <dt>Space freed</dt>
+            <dd className="dms-mono">{formatBytes(report.bytesFreed)}</dd>
+          </dl>
+        </div>
       )}
-      {error && <p style={{ color: '#c00' }}>{error}</p>}
-    </div>
+    </SettingsSection>
   );
 }

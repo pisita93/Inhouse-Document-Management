@@ -29,63 +29,70 @@ describe('CategoriesTab', () => {
     mockApi.list.mockResolvedValue({ items: [FINANCE] });
   });
 
-  it('renders categories from list including disabled', async () => {
+  it('renders categories from list including disabled, with a status', async () => {
     render(<CategoriesTab />);
     expect(await screen.findByText('Finance')).toBeTruthy();
+    expect(screen.getByText('Active')).toBeTruthy();
     expect(mockApi.list).toHaveBeenCalledWith(true);
   });
 
-  it('+ New creates a category', async () => {
+  it('shows an empty state when there are no categories', async () => {
+    mockApi.list.mockResolvedValue({ items: [] });
+    render(<CategoriesTab />);
+    expect(await screen.findByText('No categories yet')).toBeTruthy();
+  });
+
+  it('New category creates a category from an inline row', async () => {
     mockApi.list.mockResolvedValue({ items: [] });
     mockApi.create.mockResolvedValue(FINANCE);
     render(<CategoriesTab />);
-    fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
-    fireEvent.change(screen.getByLabelText('new name'), { target: { value: 'Finance' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'New category' }));
+    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: ' Finance ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
       expect(mockApi.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Finance' })),
     );
   });
 
-  it('rename calls patch with the new name', async () => {
+  it('rename uses an action named after the category and calls patch', async () => {
     mockApi.patch.mockResolvedValue({ ...FINANCE, name: 'Ops' });
     render(<CategoriesTab />);
-    await screen.findByText('Finance');
-    fireEvent.click(screen.getByRole('button', { name: 'edit c1' }));
-    fireEvent.change(screen.getByLabelText('name for c1'), { target: { value: 'Ops' } });
-    fireEvent.click(screen.getByRole('button', { name: 'save c1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Finance' }));
+    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Ops' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mockApi.patch).toHaveBeenCalledWith('c1', expect.objectContaining({ name: 'Ops' })),
     );
   });
 
-  it('disable toggle calls patch with a non-null disabledAt for an active row', async () => {
+  it('disable calls patch with a non-null disabledAt for an active row', async () => {
     mockApi.patch.mockResolvedValue({ ...FINANCE, disabledAt: '2026-05-26T00:00:00.000Z' });
     render(<CategoriesTab />);
-    await screen.findByText('Finance');
-    fireEvent.click(screen.getByRole('button', { name: 'disable c1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Disable Finance' }));
     await waitFor(() => expect(mockApi.patch).toHaveBeenCalled());
     const [id, patch] = mockApi.patch.mock.calls[0]!;
     expect(id).toBe('c1');
     expect(patch.disabledAt).toEqual(expect.any(String));
   });
 
-  it('delete calls remove after confirmation', async () => {
+  it('delete asks for confirmation in a dialog, then calls remove', async () => {
     mockApi.remove.mockResolvedValue(undefined);
     render(<CategoriesTab />);
-    await screen.findByText('Finance');
-    fireEvent.click(screen.getByRole('button', { name: 'delete c1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'confirm delete c1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Finance' }));
+    expect(screen.getByRole('alertdialog', { name: 'Delete category “Finance”?' })).toBeTruthy();
+    expect(mockApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete category' }));
     await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('c1'));
   });
 
-  it('surfaces NAME_TAKEN when creating a duplicate name', async () => {
+  it('explains a duplicate name in words, not an error code', async () => {
     mockApi.list.mockResolvedValue({ items: [] });
     mockApi.create.mockRejectedValue({ code: 'NAME_TAKEN', message: 'category already exists' });
     render(<CategoriesTab />);
-    fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
-    fireEvent.change(screen.getByLabelText('new name'), { target: { value: 'Finance' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'New category' }));
+    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Finance' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('NAME_TAKEN');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A category with this name already exists.');
   });
 });

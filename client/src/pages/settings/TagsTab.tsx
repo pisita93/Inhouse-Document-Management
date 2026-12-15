@@ -1,131 +1,164 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Pencil, Tags, Trash2 } from 'lucide-react';
 import { tagsApi } from '../../api.js';
+import { Button } from '../../components/ui/Button.js';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
+import { EmptyState } from '../../components/ui/EmptyState.js';
+import { errorMessage } from '../../lib/errors.js';
 import type { TagDTO } from '../../types.js';
+import { IconAction, SettingsSection } from './common.js';
 
-function errorText(e: unknown): string {
-  const err = e as { code?: string; message?: string };
-  return err.code ?? err.message ?? String(e);
-}
+const MESSAGES = { NAME_TAKEN: 'A tag with this name already exists.' };
+const fail = (e: unknown) => errorMessage(e, MESSAGES);
+
+const usage = (n: number) => `${n} ${n === 1 ? 'document' : 'documents'}`;
 
 export function TagsTab() {
   const [items, setItems] = useState<TagDTO[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<TagDTO | null>(null);
 
-  async function reload() {
+  const reload = useCallback(async () => {
     const res = await tagsApi.list();
     setItems(res.items);
-  }
-
-  useEffect(() => {
-    reload().catch((e) => setError(errorText(e)));
+    setLoaded(true);
   }, []);
 
+  useEffect(() => {
+    reload().catch((e) => setError(fail(e)));
+  }, [reload]);
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setError(null);
+    try {
+      await action();
+      await reload();
+      return true;
+    } catch (e) {
+      setError(fail(e));
+      return false;
+    }
+  }
+
   return (
-    <div>
-      {error && (
-        <p role="alert" className="settings-tab__error">
-          {error}
-        </p>
+    <SettingsSection
+      title="Tags"
+      description="Tags are created from the upload form. Rename one here to fix a typo everywhere it's used."
+      error={error}
+    >
+      {loaded && items.length === 0 ? (
+        <EmptyState icon={<Tags size={28} strokeWidth={1.5} />} title="No tags yet">
+          Add tags while uploading a document and they will appear here.
+        </EmptyState>
+      ) : (
+        <table className="dms-table">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col" className="is-num">
+                Used by
+              </th>
+              <th scope="col" className="is-actions">
+                <span className="dms-visually-hidden">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((t) => (
+              <TagRow
+                key={t.id}
+                item={t}
+                onRename={(name) => run(() => tagsApi.rename(t.id, name))}
+                onDelete={() => setDeleting(t)}
+              />
+            ))}
+          </tbody>
+        </table>
       )}
-      <table className="settings-tab__table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Usage</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((t) => (
-            <TagRow key={t.id} item={t} onChange={reload} onError={setError} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+
+      <ConfirmDialog
+        open={deleting != null}
+        title={`Delete tag “${deleting?.name ?? ''}”?`}
+        confirmLabel="Delete tag"
+        tone="danger"
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          const target = deleting!;
+          setDeleting(null);
+          await run(() => tagsApi.remove(target.id));
+        }}
+      >
+        It will be removed from {usage(deleting?.usageCount ?? 0)}. The documents themselves are
+        kept.
+      </ConfirmDialog>
+    </SettingsSection>
   );
 }
 
 interface TagRowProps {
   item: TagDTO;
-  onChange: () => Promise<void>;
-  onError: (msg: string) => void;
+  onRename: (name: string) => Promise<boolean>;
+  onDelete: () => void;
 }
 
-function TagRow({ item, onChange, onError }: TagRowProps) {
+function TagRow({ item, onRename, onDelete }: TagRowProps) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  async function save() {
-    try {
-      await tagsApi.rename(item.id, name);
-      setEditing(false);
-      await onChange();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  }
-
-  async function remove() {
-    try {
-      await tagsApi.remove(item.id);
-      await onChange();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  }
 
   return (
     <tr>
       <td>
         {editing ? (
           <input
-            aria-label={`name for ${item.id}`}
+            className="dms-input"
+            aria-label="Tag name"
             value={name}
+            autoFocus
             onChange={(e) => setName(e.target.value)}
           />
         ) : (
-          item.name
+          <span className="dms-tag">{item.name}</span>
         )}
       </td>
-      <td>{item.usageCount ?? 0}</td>
-      <td>
+      <td className="is-num dms-muted">{usage(item.usageCount ?? 0)}</td>
+      <td className="is-actions">
         {editing ? (
           <>
-            <button aria-label={`save ${item.id}`} onClick={save}>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={async () => {
+                if (await onRename(name.trim())) setEditing(false);
+              }}
+            >
               Save
-            </button>
-            <button
-              aria-label={`cancel ${item.id}`}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
               onClick={() => {
                 setName(item.name);
                 setEditing(false);
               }}
             >
               Cancel
-            </button>
+            </Button>
           </>
         ) : (
-          <button aria-label={`edit ${item.id}`} onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
-        {confirmingDelete ? (
           <>
-            <button aria-label={`confirm delete ${item.id}`} onClick={remove}>
-              Confirm
-            </button>
-            <button
-              aria-label={`cancel delete ${item.id}`}
-              onClick={() => setConfirmingDelete(false)}
-            >
-              Keep
-            </button>
+            <IconAction
+              icon={<Pencil size={15} aria-hidden />}
+              label={`Rename ${item.name}`}
+              onClick={() => setEditing(true)}
+            />
+            <IconAction
+              icon={<Trash2 size={15} aria-hidden />}
+              label={`Delete ${item.name}`}
+              tone="danger-ghost"
+              onClick={onDelete}
+            />
           </>
-        ) : (
-          <button aria-label={`delete ${item.id}`} onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </button>
         )}
       </td>
     </tr>

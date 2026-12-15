@@ -1,213 +1,264 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { categoriesApi } from '../../api.js';
+import { Button } from '../../components/ui/Button.js';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
+import { EmptyState } from '../../components/ui/EmptyState.js';
+import { errorMessage } from '../../lib/errors.js';
 import type { CategoryDTO } from '../../types.js';
+import { IconAction, SettingsSection, StatusCell, nextSortOrder } from './common.js';
 
-function errorText(e: unknown): string {
-  const err = e as { code?: string; message?: string };
-  return err.code ?? err.message ?? String(e);
-}
+const MESSAGES = { NAME_TAKEN: 'A category with this name already exists.' };
+const fail = (e: unknown) => errorMessage(e, MESSAGES);
 
 export function CategoriesTab() {
   const [items, setItems] = useState<CategoryDTO[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<CategoryDTO | null>(null);
 
-  async function reload() {
+  const reload = useCallback(async () => {
     const res = await categoriesApi.list(true);
     setItems(res.items);
-  }
-
-  useEffect(() => {
-    reload().catch((e) => setError(errorText(e)));
+    setLoaded(true);
   }, []);
 
+  useEffect(() => {
+    reload().catch((e) => setError(fail(e)));
+  }, [reload]);
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setError(null);
+    try {
+      await action();
+      await reload();
+      return true;
+    } catch (e) {
+      setError(fail(e));
+      return false;
+    }
+  }
+
   return (
-    <div>
-      {error && (
-        <p role="alert" className="settings-tab__error">
-          {error}
-        </p>
+    <SettingsSection
+      title="Categories"
+      description="Group documents by department or purpose. Disabled categories stay on existing documents but can't be chosen for new uploads."
+      error={error}
+      action={
+        <Button
+          variant="primary"
+          icon={<Plus size={16} aria-hidden />}
+          onClick={() => setCreating(true)}
+          disabled={creating}
+        >
+          New category
+        </Button>
+      }
+    >
+      {loaded && items.length === 0 && !creating ? (
+        <EmptyState icon={<FolderTree size={28} strokeWidth={1.5} />} title="No categories yet">
+          Create one to start grouping documents.
+        </EmptyState>
+      ) : (
+        <table className="dms-table">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col" className="is-num">
+                Sort order
+              </th>
+              <th scope="col">Status</th>
+              <th scope="col" className="is-actions">
+                <span className="dms-visually-hidden">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {creating && (
+              <NewCategoryRow
+                initialSortOrder={nextSortOrder(items)}
+                onCancel={() => setCreating(false)}
+                onCreate={async (input) => {
+                  if (await run(() => categoriesApi.create(input))) setCreating(false);
+                }}
+              />
+            )}
+            {items.map((c) => (
+              <CategoryRow
+                key={c.id}
+                item={c}
+                onSave={(patch) => run(() => categoriesApi.patch(c.id, patch))}
+                onToggle={() =>
+                  run(() =>
+                    categoriesApi.patch(c.id, {
+                      disabledAt: c.disabledAt ? null : new Date().toISOString(),
+                    }),
+                  )
+                }
+                onDelete={() => setDeleting(c)}
+              />
+            ))}
+          </tbody>
+        </table>
       )}
-      <table className="settings-tab__table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Sort</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((c) => (
-            <CategoryRow key={c.id} item={c} onChange={reload} onError={setError} />
-          ))}
-        </tbody>
-      </table>
-      <button onClick={() => setCreating(true)}>+ New</button>
-      {creating && (
-        <NewCategoryForm
-          onDone={() => {
-            setCreating(false);
-            reload().catch((e) => setError(errorText(e)));
-          }}
-          onError={setError}
-        />
-      )}
-    </div>
+
+      <ConfirmDialog
+        open={deleting != null}
+        title={`Delete category “${deleting?.name ?? ''}”?`}
+        confirmLabel="Delete category"
+        tone="danger"
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          const target = deleting!;
+          setDeleting(null);
+          await run(() => categoriesApi.remove(target.id));
+        }}
+      >
+        Documents in this category keep their files but lose the category. To only hide it from
+        uploads, disable it instead.
+      </ConfirmDialog>
+    </SettingsSection>
   );
 }
 
-interface CategoryRowProps {
-  item: CategoryDTO;
-  onChange: () => Promise<void>;
-  onError: (msg: string) => void;
+interface CategoryInput {
+  name: string;
+  sortOrder: number;
 }
 
-function CategoryRow({ item, onChange, onError }: CategoryRowProps) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(item.name);
-  const [sortOrder, setSortOrder] = useState(item.sortOrder);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  function resetEdits() {
-    setName(item.name);
-    setSortOrder(item.sortOrder);
-  }
-
-  async function save() {
-    try {
-      await categoriesApi.patch(item.id, { name, sortOrder });
-      setEditing(false);
-      await onChange();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  }
-
-  async function toggleDisabled() {
-    try {
-      await categoriesApi.patch(item.id, {
-        disabledAt: item.disabledAt ? null : new Date().toISOString(),
-      });
-      await onChange();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  }
-
-  async function remove() {
-    try {
-      await categoriesApi.remove(item.id);
-      await onChange();
-    } catch (e) {
-      onError(errorText(e));
-    }
-  }
-
+function CategoryFields({
+  value,
+  onChange,
+  autoFocus,
+}: {
+  value: CategoryInput;
+  onChange: (v: CategoryInput) => void;
+  autoFocus?: boolean;
+}) {
   return (
-    <tr>
+    <>
       <td>
-        {editing ? (
-          <input
-            aria-label={`name for ${item.id}`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        ) : (
-          item.name
-        )}
+        <input
+          className="dms-input"
+          aria-label="Category name"
+          value={value.name}
+          autoFocus={autoFocus}
+          required
+          onChange={(e) => onChange({ ...value, name: e.target.value })}
+        />
       </td>
-      <td>
-        {editing ? (
-          <input
-            type="number"
-            aria-label={`sort order for ${item.id}`}
-            value={sortOrder}
-            onChange={(e) => setSortOrder(Number(e.target.value))}
-          />
-        ) : (
-          item.sortOrder
-        )}
+      <td className="is-num">
+        <input
+          type="number"
+          className="dms-input settings-sort-input"
+          aria-label="Sort order"
+          value={value.sortOrder}
+          onChange={(e) => onChange({ ...value, sortOrder: Number(e.target.value) })}
+        />
       </td>
-      <td>{item.disabledAt ? 'Disabled' : 'Active'}</td>
-      <td>
-        {editing ? (
-          <>
-            <button aria-label={`save ${item.id}`} onClick={save}>
-              Save
-            </button>
-            <button
-              aria-label={`cancel ${item.id}`}
-              onClick={() => {
-                resetEdits();
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button aria-label={`edit ${item.id}`} onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
-        <button
-          aria-label={`${item.disabledAt ? 'enable' : 'disable'} ${item.id}`}
-          onClick={toggleDisabled}
-        >
-          {item.disabledAt ? 'Enable' : 'Disable'}
-        </button>
-        {confirmingDelete ? (
-          <>
-            <button aria-label={`confirm delete ${item.id}`} onClick={remove}>
-              Confirm
-            </button>
-            <button
-              aria-label={`cancel delete ${item.id}`}
-              onClick={() => setConfirmingDelete(false)}
-            >
-              Keep
-            </button>
-          </>
-        ) : (
-          <button aria-label={`delete ${item.id}`} onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </button>
-        )}
+    </>
+  );
+}
+
+function NewCategoryRow({
+  initialSortOrder,
+  onCreate,
+  onCancel,
+}: {
+  initialSortOrder: number;
+  onCreate: (v: CategoryInput) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState<CategoryInput>({ name: '', sortOrder: initialSortOrder });
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (value.name.trim()) onCreate({ ...value, name: value.name.trim() });
+  };
+  return (
+    <tr className="settings-row--editing">
+      <CategoryFields value={value} onChange={setValue} autoFocus />
+      <td className="dms-muted">New</td>
+      <td className="is-actions">
+        <Button size="sm" variant="primary" onClick={() => submit()}>
+          Create
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
       </td>
     </tr>
   );
 }
 
-interface NewCategoryFormProps {
-  onDone: () => void;
-  onError: (msg: string) => void;
+interface CategoryRowProps {
+  item: CategoryDTO;
+  onSave: (patch: CategoryInput) => Promise<boolean>;
+  onToggle: () => void;
+  onDelete: () => void;
 }
 
-function NewCategoryForm({ onDone, onError }: NewCategoryFormProps) {
-  const [name, setName] = useState('');
-  const [sortOrder, setSortOrder] = useState(0);
+function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState<CategoryInput>({ name: item.name, sortOrder: item.sortOrder });
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await categoriesApi.create({ name, sortOrder });
-      onDone();
-    } catch (err) {
-      onError(errorText(err));
-    }
+  if (editing) {
+    return (
+      <tr className="settings-row--editing">
+        <CategoryFields value={value} onChange={setValue} autoFocus />
+        <td>
+          <StatusCell disabledAt={item.disabledAt} />
+        </td>
+        <td className="is-actions">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={async () => {
+              if (await onSave(value)) setEditing(false);
+            }}
+          >
+            Save
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setValue({ name: item.name, sortOrder: item.sortOrder });
+              setEditing(false);
+            }}
+          >
+            Cancel
+          </Button>
+        </td>
+      </tr>
+    );
   }
 
   return (
-    <form onSubmit={submit} className="settings-tab__new-form">
-      <input aria-label="new name" value={name} onChange={(e) => setName(e.target.value)} />
-      <input
-        type="number"
-        aria-label="new sort order"
-        value={sortOrder}
-        onChange={(e) => setSortOrder(Number(e.target.value))}
-      />
-      <button type="submit">Create</button>
-    </form>
+    <tr className={item.disabledAt ? 'settings-row--disabled' : undefined}>
+      <td>{item.name}</td>
+      <td className="is-num dms-mono">{item.sortOrder}</td>
+      <td>
+        <StatusCell disabledAt={item.disabledAt} />
+      </td>
+      <td className="is-actions">
+        <IconAction
+          icon={<Pencil size={15} aria-hidden />}
+          label={`Edit ${item.name}`}
+          onClick={() => setEditing(true)}
+        />
+        <IconAction
+          icon={item.disabledAt ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}
+          label={`${item.disabledAt ? 'Enable' : 'Disable'} ${item.name}`}
+          onClick={onToggle}
+        />
+        <IconAction
+          icon={<Trash2 size={15} aria-hidden />}
+          label={`Delete ${item.name}`}
+          tone="danger-ghost"
+          onClick={onDelete}
+        />
+      </td>
+    </tr>
   );
 }

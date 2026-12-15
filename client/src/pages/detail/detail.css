@@ -1,0 +1,109 @@
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  gap: var(--dms-space-5);
+  align-items: start;
+}
+
+.detail-preview {
+  position: sticky;
+  top: var(--dms-space-4);
+  overflow: hidden;
+}
+
+.detail-side {
+  display: grid;
+  gap: var(--dms-space-4);
+  min-width: 0;
+}
+
+.detail-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.detail-amount {
+  font-weight: 500;
+}
+.detail-note {
+  white-space: pre-wrap;
+}
+.detail-file-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.detail-file-meta {
+  display: block;
+  font-size: var(--dms-text-sm);
+}
+
+.detail-edit {
+  display: grid;
+  gap: var(--dms-space-4);
+}
+.detail-edit .financial-fields__grid {
+  grid-template-columns: 1fr 1fr;
+}
+.detail-edit .financial-fields__grid > :first-child {
+  grid-column: 1 / -1;
+}
+.detail-edit__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--dms-space-2);
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--dms-text-sm);
+}
+.history__item {
+  display: grid;
+  gap: 2px;
+  padding: var(--dms-space-2) 0 var(--dms-space-2) var(--dms-space-4);
+  border-left: 2px solid var(--dms-line);
+  position: relative;
+}
+.history__item::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dms-surface);
+  border: 2px solid var(--dms-line-strong);
+}
+.history__text q {
+  quotes: '“' '”';
+  overflow-wrap: anywhere;
+}
+.history__time {
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-xs);
+  font-family: var(--dms-font-mono);
+}
+.history__more {
+  margin-top: var(--dms-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dms-accent);
+  font-size: var(--dms-text-sm);
+  cursor: pointer;
+}
+.history__more:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1023px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-preview {
+    position: static;
+  }
+}

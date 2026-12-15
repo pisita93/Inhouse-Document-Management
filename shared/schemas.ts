@@ -90,7 +90,7 @@ export const RevisionDTOSchema = z.object({
 export type RevisionDTO = z.infer<typeof RevisionDTOSchema>;
 
 export const ListQuerySchema = z.object({
-  type: z.enum(DOCUMENT_TYPES).optional(),
+  type: DocumentTypeIdSchema.optional(),
   categoryId: z.string().uuid().optional(),
   tagIds: z.array(z.string().uuid()).max(20).optional(),
   tagMatch: z.enum(['all', 'any']).default('all'),

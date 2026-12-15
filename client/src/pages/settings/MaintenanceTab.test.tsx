@@ -11,6 +11,7 @@ describe('MaintenanceTab', () => {
     );
     render(<MaintenanceTab />);
     fireEvent.click(screen.getByRole('button', { name: /run orphan-file cleanup/i }));
-    expect(await screen.findByText(/removed 2 orphans/i)).toBeTruthy();
+    expect(await screen.findByText('2 orphans')).toBeTruthy();
+    expect(screen.getByText('2.0 KB')).toBeTruthy();
   });
 });

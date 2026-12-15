@@ -1,261 +1,286 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
+import { api, categoriesApi } from '../api.js';
 import { Dropzone } from '../components/Dropzone.js';
-import { SubBar } from '../components/SubBar.js';
 import { TagChipInput } from '../components/TagChipInput.js';
-import { api, categoriesApi, documentTypesApi } from '../api.js';
-import {
-  CURRENCIES,
-  type CategoryDTO,
-  type Currency,
-  type DocumentCreate,
-  type DocumentTypeDTO,
-} from '../types.js';
+import { UploadProgress } from '../components/UploadProgress.js';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Field } from '../components/ui/Field.js';
+import { Button, buttonClass } from '../components/ui/Button.js';
+import { FileTypeIcon } from '../components/ui/FileTypeIcon.js';
+import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+import { stripExtension } from '../lib/acceptedFiles.js';
+import { errorMessage } from '../lib/errors.js';
+import { formatBytes } from '../lib/format.js';
+import type { UploadProgress as Progress } from '../lib/xhrUpload.js';
+import { CURRENCIES, type CategoryDTO, type Currency, type DocumentCreate } from '../types.js';
+import { FinancialFields, parseAmount } from './upload/FinancialFields.js';
+import './upload/upload.css';
 
+const SHORT_NOTE_MAX = 30;
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-function errorText(e: unknown): string {
-  const err = e as { message?: string };
-  return err.message ?? 'Request failed';
+interface UploadForm {
+  documentName: string;
+  type: string;
+  categoryId: string;
+  invoiceDate: string;
+  amountMajor: string;
+  currency: Currency;
+  shortNote: string;
+  note: string;
 }
 
 export function UploadPage() {
+  useDocumentTitle('Upload');
   const navigate = useNavigate();
-  const [file, setFile] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [types, setTypes] = useState<DocumentTypeDTO[]>([]);
+  const { active: types, error: typesError } = useDocumentTypes();
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [nameTouched, setNameTouched] = useState(false);
   const [tagNames, setTagNames] = useState<string[]>([]);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<UploadForm>({
     documentName: '',
     type: '',
     categoryId: '',
     invoiceDate: todayISO(),
     amountMajor: '',
-    currency: 'THB' as Currency,
+    currency: CURRENCIES[0],
     shortNote: '',
     note: '',
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    documentTypesApi
-      .list()
-      .then((r) => {
-        setTypes(r.items);
-        setForm((s) => (s.type ? s : { ...s, type: r.items[0]?.id ?? '' }));
-      })
-      .catch((e) => setServerError(errorText(e)));
     categoriesApi
       .list()
       .then((r) => setCategories(r.items))
-      .catch((e) => setServerError(errorText(e)));
+      .catch((e) => setServerError(errorMessage(e)));
   }, []);
 
-  const selectedType = types.find((t) => t.id === form.type);
-  const showFinancials = selectedType?.requiresFinancial ?? false;
+  useEffect(() => {
+    if (!form.type && types.length > 0) setForm((s) => ({ ...s, type: types[0]!.id }));
+  }, [types, form.type]);
 
-  function update<K extends keyof typeof form>(k: K, v: (typeof form)[K]) {
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const showFinancials = types.find((t) => t.id === form.type)?.requiresFinancial ?? false;
+
+  function update<K extends keyof UploadForm>(k: K, v: UploadForm[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setServerError(null);
-    setFieldErrors({});
-    if (!file) {
-      setServerError('Please choose a file');
-      return;
-    }
+  function chooseFile(next: File) {
+    setFile(next);
+    setNotice(null);
+    if (!nameTouched) update('documentName', stripExtension(next.name));
+  }
 
+  function buildMeta(): DocumentCreate | null {
     const meta: DocumentCreate = {
-      documentName: form.documentName,
+      documentName: form.documentName.trim(),
       type: form.type,
       categoryId: form.categoryId || null,
       tagNames,
       shortNote: form.shortNote || undefined,
       note: form.note || undefined,
     };
-
-    if (showFinancials) {
-      const amountNum = Number(form.amountMajor);
-      if (!Number.isFinite(amountNum) || amountNum < 0) {
-        setFieldErrors({ amountMajor: 'Must be a positive number' });
-        return;
-      }
-      meta.invoiceDate = form.invoiceDate;
-      meta.amount = Math.round(amountNum * 100);
-      meta.currency = form.currency;
+    if (!showFinancials) return meta;
+    const minor = parseAmount(form.amountMajor);
+    if (minor == null) {
+      setFieldErrors({ amountMajor: 'Enter an amount like 1,250.00' });
+      return null;
     }
+    return { ...meta, invoiceDate: form.invoiceDate, amount: minor, currency: form.currency };
+  }
 
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setServerError(null);
+    setNotice(null);
+    setFieldErrors({});
+    if (!file) {
+      setServerError('Choose a file to upload.');
+      return;
+    }
+    const meta = buildMeta();
+    if (!meta) return;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSubmitting(true);
+    setProgress(null);
     try {
-      const dto = await api.upload(file, meta);
+      const dto = await api.upload(file, meta, {
+        onProgress: setProgress,
+        signal: controller.signal,
+      });
       navigate(`/documents/${dto.id}`);
     } catch (err) {
-      const e = err as { code?: string; message?: string; fields?: Record<string, string> };
-      if (e.fields) setFieldErrors(e.fields);
-      setServerError(e.message ?? 'Upload failed');
+      const apiErr = err as { code?: string; fields?: Record<string, string> };
+      if (apiErr.code === 'ABORTED') {
+        setNotice('Upload cancelled. Your details are kept, so you can try again.');
+      } else {
+        if (apiErr.fields) setFieldErrors(apiErr.fields);
+        setServerError(errorMessage(err));
+      }
     } finally {
+      abortRef.current = null;
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
   return (
     <>
-      <SubBar title="Upload Document" />
-      <form
-        onSubmit={onSubmit}
-        style={{
-          maxWidth: 720,
-          margin: '24px auto',
-          padding: 16,
-          background: 'var(--fi-surface)',
-          border: '1px solid var(--fi-line)',
-          borderRadius: 'var(--fi-radius)',
-        }}
-      >
-        {file ? (
-          <div
-            style={{
-              padding: 12,
-              background: 'var(--fi-accent-dim)',
-              borderRadius: 'var(--fi-radius)',
-            }}
-          >
-            Selected: <strong>{file.name}</strong>{' '}
-            <button type="button" onClick={() => setFile(null)}>
-              Change
-            </button>
-          </div>
-        ) : (
-          <Dropzone onFile={setFile} />
-        )}
-
-        <label htmlFor="upload-document-name">Document Name</label>
-        <input
-          id="upload-document-name"
-          value={form.documentName}
-          onChange={(e) => update('documentName', e.target.value)}
-          required
-          style={{ width: '100%' }}
-        />
-        {fieldErrors.documentName && <p style={{ color: '#c00' }}>{fieldErrors.documentName}</p>}
-
-        <label htmlFor="upload-type">Type</label>
-        <select
-          id="upload-type"
-          value={form.type}
-          onChange={(e) => update('type', e.target.value)}
-          style={{ width: '100%' }}
-        >
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="upload-category">Category</label>
-        <select
-          id="upload-category"
-          value={form.categoryId}
-          onChange={(e) => update('categoryId', e.target.value)}
-          style={{ width: '100%' }}
-        >
-          <option value="">— None —</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        {showFinancials && (
-          <div className="fi-financial-group">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: 12,
-                marginTop: 12,
-              }}
-            >
-              <div>
-                <label htmlFor="upload-invoice-date">Invoice Date</label>
-                <input
-                  id="upload-invoice-date"
-                  type="date"
-                  value={form.invoiceDate}
-                  onChange={(e) => update('invoiceDate', e.target.value)}
-                  required
-                />
+      <PageHeader title="Upload document" breadcrumb={[{ label: 'Documents', to: '/' }]} />
+      <form className="dms-page upload-layout" onSubmit={onSubmit}>
+        <section className="upload-file" aria-label="File">
+          {file ? (
+            <div className="dms-card upload-file__selected">
+              <FileTypeIcon mimeType={file.type} size={28} />
+              <div className="upload-file__meta">
+                <p className="upload-file__name">{file.name}</p>
+                <p className="dms-muted dms-mono">{formatBytes(file.size)}</p>
               </div>
-              <div>
-                <label htmlFor="upload-amount">Amount</label>
-                <input
-                  id="upload-amount"
-                  value={form.amountMajor}
-                  onChange={(e) => update('amountMajor', e.target.value)}
-                  placeholder="0.00"
-                  required
-                />
-                {fieldErrors.amountMajor && (
-                  <p style={{ color: '#c00' }}>{fieldErrors.amountMajor}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="upload-currency">Currency</label>
+              <Button
+                size="sm"
+                icon={<RefreshCw size={14} aria-hidden />}
+                onClick={() => setFile(null)}
+                disabled={submitting}
+              >
+                Choose another file
+              </Button>
+            </div>
+          ) : (
+            <Dropzone onFile={chooseFile} />
+          )}
+          {submitting && file && (
+            <UploadProgress
+              fileName={file.name}
+              progress={progress}
+              onCancel={() => abortRef.current?.abort()}
+            />
+          )}
+        </section>
+
+        <section className="dms-card upload-form" aria-label="Details">
+          <fieldset className="upload-form__fields" disabled={submitting}>
+            <Field id="upload-document-name" label="Document name" error={fieldErrors.documentName}>
+              <input
+                className="dms-input"
+                value={form.documentName}
+                onChange={(e) => {
+                  setNameTouched(true);
+                  update('documentName', e.target.value);
+                }}
+                required
+                maxLength={200}
+              />
+            </Field>
+
+            <div className="dms-form-row">
+              <Field id="upload-type" label="Type" error={typesError}>
                 <select
-                  id="upload-currency"
-                  value={form.currency}
-                  onChange={(e) => update('currency', e.target.value as Currency)}
+                  className="dms-select"
+                  value={form.type}
+                  onChange={(e) => update('type', e.target.value)}
                 >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {types.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
-              </div>
+              </Field>
+              <Field id="upload-category" label="Category" optional>
+                <select
+                  className="dms-select"
+                  value={form.categoryId}
+                  onChange={(e) => update('categoryId', e.target.value)}
+                >
+                  <option value="">None</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </div>
+
+            {showFinancials && (
+              <FinancialFields
+                idPrefix="upload"
+                invoiceDate={form.invoiceDate}
+                amount={form.amountMajor}
+                currency={form.currency}
+                amountError={fieldErrors.amountMajor}
+                onInvoiceDate={(v) => update('invoiceDate', v)}
+                onAmount={(v) => update('amountMajor', v)}
+                onCurrency={(v) => update('currency', v)}
+              />
+            )}
+
+            <div className="dms-field">
+              <label className="dms-field__label" htmlFor="upload-tags">
+                Tags <span className="dms-field__optional">(optional)</span>
+              </label>
+              <TagChipInput id="upload-tags" value={tagNames} onChange={setTagNames} />
+            </div>
+
+            <Field
+              id="upload-short-note"
+              label="Short note"
+              optional
+              hint={`${form.shortNote.length} / ${SHORT_NOTE_MAX} · shown in the document list`}
+              error={fieldErrors.shortNote}
+            >
+              <input
+                className="dms-input"
+                value={form.shortNote}
+                onChange={(e) => update('shortNote', e.target.value.slice(0, SHORT_NOTE_MAX))}
+                maxLength={SHORT_NOTE_MAX}
+              />
+            </Field>
+
+            <Field id="upload-note" label="Note" optional>
+              <textarea
+                className="dms-textarea"
+                value={form.note}
+                onChange={(e) => update('note', e.target.value)}
+                rows={3}
+              />
+            </Field>
+          </fieldset>
+
+          {serverError && (
+            <p role="alert" className="dms-alert dms-alert--danger">
+              {serverError}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="dms-muted">
+              {notice}
+            </p>
+          )}
+
+          <div className="upload-form__actions">
+            <Link to="/" className={buttonClass('ghost')}>
+              Cancel
+            </Link>
+            <Button variant="primary" type="submit" disabled={!file} loading={submitting}>
+              Upload
+            </Button>
           </div>
-        )}
-
-        <label>Tags</label>
-        <TagChipInput value={tagNames} onChange={setTagNames} />
-
-        <label htmlFor="upload-short-note">Short Note</label>
-        <input
-          id="upload-short-note"
-          value={form.shortNote}
-          onChange={(e) => update('shortNote', e.target.value.slice(0, 30))}
-          maxLength={30}
-          placeholder="Up to 30 characters"
-          style={{ width: '100%' }}
-        />
-        {fieldErrors.shortNote && <p style={{ color: '#c00' }}>{fieldErrors.shortNote}</p>}
-
-        <label htmlFor="upload-note">Note</label>
-        <textarea
-          id="upload-note"
-          value={form.note}
-          onChange={(e) => update('note', e.target.value)}
-          rows={3}
-          style={{ width: '100%' }}
-        />
-
-        {serverError && <p style={{ color: '#c00' }}>{serverError}</p>}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 16 }}>
-          <button type="button" onClick={() => navigate('/browse')}>
-            Cancel
-          </button>
-          <button className="fi-primary" type="submit" disabled={submitting || !file}>
-            {submitting ? 'Uploading…' : 'Upload'}
-          </button>
-        </div>
+        </section>
       </form>
     </>
   );
