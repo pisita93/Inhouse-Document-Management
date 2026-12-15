@@ -36,8 +36,8 @@ describe('DocumentPreview', () => {
     expect(frame.getAttribute('src')).toBe('/api/documents/doc-1/file?inline=1');
   });
 
-  it('renders nothing for unsupported MIME types', () => {
-    const { container } = render(
+  it('renders a download fallback for unsupported MIME types', () => {
+    render(
       <DocumentPreview
         doc={{
           ...baseDoc,
@@ -46,14 +46,25 @@ describe('DocumentPreview', () => {
         }}
       />,
     );
-    expect(container.firstChild).toBeNull();
+    expect(screen.getByText('No preview for this file type')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Download memo.docx/ }).getAttribute('href')).toBe(
+      '/api/documents/doc-1/file',
+    );
   });
 
-  it('does NOT inline image/svg+xml (script-execution risk) — renders nothing', () => {
+  it('does NOT inline image/svg+xml (script-execution risk) — offers download only', () => {
     const { container } = render(
       <DocumentPreview doc={{ ...baseDoc, mimeType: 'image/svg+xml', originalName: 'icon.svg' }} />,
     );
-    expect(container.firstChild).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('No preview for this file type')).toBeTruthy();
+  });
+
+  it('appends a cache key to the inline URL', () => {
+    render(<DocumentPreview doc={baseDoc} cacheKey={3} />);
+    expect(screen.getByTitle('sample.pdf').getAttribute('src')).toBe(
+      '/api/documents/doc-1/file?inline=1&v=3',
+    );
   });
 
   it('falls back to a default iframe title when originalName is empty', () => {

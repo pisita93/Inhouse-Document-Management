@@ -1,17 +1,16 @@
 .thumbnail {
-  width: 44px;
-  height: 44px;
+  flex: none;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  background: var(--fi-surface);
-  border: 1px solid var(--fi-line);
+  border-radius: var(--dms-radius);
+  background: var(--dms-surface-sunk);
+  border: 1px solid var(--dms-line);
   overflow: hidden;
+  color: var(--dms-ink-soft);
 }
 .thumbnail--image {
   object-fit: cover;
-}
-.thumbnail--icon {
-  font-size: 22px;
 }

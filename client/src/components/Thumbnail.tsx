@@ -1,19 +1,12 @@
 import { api } from '../api.js';
 import { isPreviewableImage } from '../lib/mediaTypes.js';
+import { FileTypeIcon, fileKindLabel } from './ui/FileTypeIcon.js';
 import './thumbnail.css';
 
 interface ThumbnailProps {
   id: string;
   mimeType: string;
   originalName: string;
-}
-
-function iconFor(mime: string): string {
-  if (mime === 'application/pdf') return '📄';
-  if (mime.startsWith('audio/')) return '🎵';
-  if (mime.startsWith('video/')) return '🎬';
-  if (mime.startsWith('image/')) return '🖼';
-  return '📁';
 }
 
 export function Thumbnail({ id, mimeType, originalName }: ThumbnailProps) {
@@ -29,8 +22,8 @@ export function Thumbnail({ id, mimeType, originalName }: ThumbnailProps) {
     );
   }
   return (
-    <span className="thumbnail thumbnail--icon" role="img" aria-label={mimeType}>
-      {iconFor(mimeType)}
+    <span className="thumbnail thumbnail--icon">
+      <FileTypeIcon mimeType={mimeType} size={20} label={fileKindLabel(mimeType)} />
     </span>
   );
 }
