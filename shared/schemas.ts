@@ -89,6 +89,16 @@ export const RevisionDTOSchema = z.object({
 });
 export type RevisionDTO = z.infer<typeof RevisionDTOSchema>;
 
+export const FileVersionDTOSchema = z.object({
+  versionNo: z.number().int().min(1),
+  originalName: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  uploadedAt: z.string(),
+  isCurrent: z.boolean(),
+});
+export type FileVersionDTO = z.infer<typeof FileVersionDTOSchema>;
+
 export const ListQuerySchema = z.object({
   type: DocumentTypeIdSchema.optional(),
   categoryId: z.string().uuid().optional(),
