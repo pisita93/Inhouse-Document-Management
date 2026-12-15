@@ -1,0 +1,34 @@
+.versions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions__row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--dms-space-2);
+  padding: var(--dms-space-2) 0;
+  border-top: 1px solid var(--dms-line);
+}
+.versions__row:first-child {
+  border-top: 0;
+}
+.versions__no {
+  min-width: 2.5ch;
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-sm);
+}
+.versions__main {
+  display: grid;
+  min-width: 0;
+}
+.versions__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versions__meta {
+  font-size: var(--dms-text-xs);
+}
