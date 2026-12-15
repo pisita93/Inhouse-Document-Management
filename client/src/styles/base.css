@@ -1,0 +1,161 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--dms-bg);
+  color: var(--dms-ink);
+  font-family: var(--dms-font-sans);
+  font-size: var(--dms-text-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--dms-text-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: var(--dms-text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+}
+h3 {
+  font-size: var(--dms-text-md);
+  font-weight: 600;
+}
+
+a {
+  color: var(--dms-accent);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--dms-accent);
+  outline-offset: 2px;
+}
+
+.dms-mono {
+  font-family: var(--dms-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95em;
+}
+
+.dms-muted {
+  color: var(--dms-ink-soft);
+}
+
+.dms-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.dms-skip-link {
+  position: absolute;
+  left: var(--dms-space-2);
+  top: -40px;
+  z-index: 1000;
+  padding: var(--dms-space-2) var(--dms-space-3);
+  background: var(--dms-surface);
+  border-radius: var(--dms-radius);
+}
+.dms-skip-link:focus {
+  top: var(--dms-space-2);
+}
+
+/* ---------- Form controls ---------- */
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.dms-input,
+.dms-select,
+.dms-textarea {
+  width: 100%;
+  min-height: var(--dms-control-h);
+  padding: 6px 10px;
+  background: var(--dms-surface);
+  border: 1px solid var(--dms-line-strong);
+  border-radius: var(--dms-radius);
+  transition: border-color var(--dms-dur) var(--dms-ease);
+}
+.dms-input:hover,
+.dms-select:hover,
+.dms-textarea:hover {
+  border-color: var(--dms-ink-faint);
+}
+.dms-input:focus-visible,
+.dms-select:focus-visible,
+.dms-textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--dms-accent);
+}
+.dms-input[aria-invalid='true'],
+.dms-select[aria-invalid='true'],
+.dms-textarea[aria-invalid='true'] {
+  border-color: var(--dms-danger);
+}
+.dms-input::placeholder,
+.dms-textarea::placeholder {
+  color: var(--dms-ink-faint);
+}
+.dms-textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.dms-select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b5e63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+@media (max-width: 767px) {
+  /* 16px stops iOS Safari from zooming into focused fields. */
+  .dms-input,
+  .dms-select,
+  .dms-textarea {
+    font-size: var(--dms-text-lg);
+    min-height: var(--dms-touch);
+  }
+}
+
+main:focus {
+  outline: none;
+}

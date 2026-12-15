@@ -1,0 +1,31 @@
+const FALLBACK = 'Something went wrong. Try again.';
+
+const MESSAGES: Record<string, string> = {
+  NAME_TAKEN: 'That name is already in use. Choose a different one.',
+  NOT_FOUND: 'This item no longer exists. It may have been deleted.',
+  FILE_GONE: 'The stored file is missing from disk. Ask an administrator to check the server.',
+  FILE_TOO_LARGE: 'This file is larger than the 4 GB limit.',
+  UNSUPPORTED_MEDIA_TYPE: "This file type isn't supported.",
+  DB_BUSY: 'The server is busy. Wait a moment and try again.',
+  NETWORK: 'Could not reach the server. Check your connection and try again.',
+  ABORTED: 'Upload cancelled.',
+};
+
+interface CodedError {
+  code?: unknown;
+  message?: unknown;
+}
+
+/** Turns an API error (or anything thrown) into a sentence fit for the UI. */
+export function errorMessage(err: unknown, overrides: Record<string, string> = {}): string {
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const { code, message } = err as CodedError;
+    if (typeof code === 'string') {
+      const mapped = overrides[code] ?? MESSAGES[code];
+      if (mapped) return mapped;
+    }
+    if (typeof message === 'string' && message.length > 0) return message;
+  }
+  return FALLBACK;
+}

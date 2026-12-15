@@ -1,0 +1,112 @@
+import { describe, it, expect } from 'vitest';
+import {
+  EMPTY_FILTERS,
+  countActiveFilters,
+  hasAnyFilter,
+  parseFilters,
+  rangeLabel,
+  serializeFilters,
+  toListQuery,
+} from './browseQuery.js';
+
+describe('parseFilters', () => {
+  it('returns defaults for an empty URL', () => {
+    expect(parseFilters(new URLSearchParams())).toEqual(EMPTY_FILTERS);
+  });
+
+  it('reads every field, repeated tags and tagMatch', () => {
+    const f = parseFilters(
+      new URLSearchParams(
+        'q=beta&type=invoice&categoryId=c1&tag=a&tag=b&tagMatch=any&shortNote=x&invoiceFrom=2026-01-01&invoiceTo=2026-02-01&uploadFrom=2026-03-01&uploadTo=2026-04-01&page=3',
+      ),
+    );
+    expect(f).toEqual({
+      q: 'beta',
+      type: 'invoice',
+      categoryId: 'c1',
+      tags: ['a', 'b'],
+      tagMatch: 'any',
+      shortNote: 'x',
+      invoiceFrom: '2026-01-01',
+      invoiceTo: '2026-02-01',
+      uploadFrom: '2026-03-01',
+      uploadTo: '2026-04-01',
+      page: 3,
+    });
+  });
+
+  it('falls back to page 1 for invalid pages', () => {
+    expect(parseFilters(new URLSearchParams('page=0')).page).toBe(1);
+    expect(parseFilters(new URLSearchParams('page=abc')).page).toBe(1);
+    expect(parseFilters(new URLSearchParams('page=1.5')).page).toBe(1);
+  });
+});
+
+describe('serializeFilters', () => {
+  it('writes nothing for defaults', () => {
+    expect(serializeFilters(EMPTY_FILTERS).toString()).toBe('');
+  });
+
+  it('round-trips through parseFilters', () => {
+    const f = { ...EMPTY_FILTERS, q: 'x', tags: ['a', 'b'], tagMatch: 'any' as const, page: 2 };
+    expect(parseFilters(serializeFilters(f))).toEqual(f);
+  });
+
+  it('drops tagMatch when there are no tags', () => {
+    expect(serializeFilters({ ...EMPTY_FILTERS, tagMatch: 'any' }).toString()).toBe('');
+  });
+});
+
+describe('toListQuery', () => {
+  it('maps tag names to ids, trims text and omits empty values', () => {
+    const q = toListQuery(
+      { ...EMPTY_FILTERS, q: '  beta ', tags: ['alpha', 'unknown'], type: 'tax_form' },
+      new Map([['alpha', 'id-a']]),
+    );
+    expect(q).toEqual(
+      expect.objectContaining({
+        q: 'beta',
+        type: 'tax_form',
+        tagIds: ['id-a'],
+        tagMatch: 'all',
+        page: 1,
+        pageSize: 20,
+      }),
+    );
+    expect(q.categoryId).toBeUndefined();
+    expect(q.shortNote).toBeUndefined();
+  });
+
+  it('omits tagIds when no names resolve', () => {
+    expect(toListQuery({ ...EMPTY_FILTERS, tags: ['x'] }, new Map()).tagIds).toBeUndefined();
+  });
+});
+
+describe('countActiveFilters / hasAnyFilter', () => {
+  it('counts each set filter, date ranges once, and each tag', () => {
+    const f = {
+      ...EMPTY_FILTERS,
+      type: 'invoice',
+      invoiceFrom: '2026-01-01',
+      invoiceTo: '2026-02-01',
+      tags: ['a', 'b'],
+    };
+    expect(countActiveFilters(f)).toBe(4);
+    expect(hasAnyFilter(f)).toBe(true);
+  });
+
+  it('treats a search term as a filter for empty-state purposes only', () => {
+    const f = { ...EMPTY_FILTERS, q: 'x' };
+    expect(countActiveFilters(f)).toBe(0);
+    expect(hasAnyFilter(f)).toBe(true);
+    expect(hasAnyFilter(EMPTY_FILTERS)).toBe(false);
+  });
+});
+
+describe('rangeLabel', () => {
+  it('formats the visible range', () => {
+    expect(rangeLabel(1, 143)).toBe('1–20 of 143');
+    expect(rangeLabel(8, 143)).toBe('141–143 of 143');
+    expect(rangeLabel(1, 0)).toBe('0 of 0');
+  });
+});
