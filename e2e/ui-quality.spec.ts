@@ -1,5 +1,6 @@
 import { test, expect } from './test-helpers';
 import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 
@@ -140,6 +141,18 @@ test.describe('accessibility and layout', () => {
 
   test.beforeEach(async ({ page }) => {
     detailUrl = await uploadInvoice(page, 'A11y doc');
+    // Replace the file once so the Detail page also shows the Versions panel.
+    const id = detailUrl.split('/').pop();
+    const res = await page.request.post(`/api/documents/${id}/file`, {
+      multipart: {
+        file: {
+          name: 'sample.png',
+          mimeType: 'image/png',
+          buffer: fs.readFileSync(path.resolve('e2e/fixtures/sample.png')),
+        },
+      },
+    });
+    expect(res.ok()).toBe(true);
   });
 
   const routes = () => [
