@@ -9,6 +9,7 @@ import { createCategoriesRepo } from '../src/db/categoriesRepo.js';
 import { createDocumentsRepo } from '../src/db/documentsRepo.js';
 import { createDocumentTypesRepo } from '../src/db/documentTypesRepo.js';
 import { createTagsRepo } from '../src/db/tagsRepo.js';
+import { createFileVersionsRepo } from '../src/db/fileVersionsRepo.js';
 import { createFileStore } from '../src/storage/fileStore.js';
 
 const PNG_1x1 = Buffer.from(
@@ -81,12 +82,14 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
   const documentTypesRepo = createDocumentTypesRepo(db);
   const categoriesRepo = createCategoriesRepo(db);
   const tagsRepo = createTagsRepo(db);
+  const fileVersionsRepo = createFileVersionsRepo(db);
   const store = createFileStore(path.join(tmp, 'file'));
   const app: Express = buildApp({
     repo,
     documentTypesRepo,
     categoriesRepo,
     tagsRepo,
+    fileVersionsRepo,
     store,
     fileRoot: path.join(tmp, 'file'),
     testResetEnabled: opts.testResetEnabled,
@@ -98,6 +101,7 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     documentTypesRepo,
     categoriesRepo,
     tagsRepo,
+    fileVersionsRepo,
     store,
     app,
     cleanup() {

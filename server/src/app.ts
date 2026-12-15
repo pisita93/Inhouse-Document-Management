@@ -12,6 +12,7 @@ import type { createCategoriesRepo } from './db/categoriesRepo.js';
 import type { createDocumentsRepo } from './db/documentsRepo.js';
 import type { createDocumentTypesRepo } from './db/documentTypesRepo.js';
 import type { createTagsRepo } from './db/tagsRepo.js';
+import type { FileVersionsRepo } from './db/fileVersionsRepo.js';
 import type { FileStore } from './storage/fileStore.js';
 
 export interface AppDeps {
@@ -19,6 +20,7 @@ export interface AppDeps {
   documentTypesRepo: ReturnType<typeof createDocumentTypesRepo>;
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
+  fileVersionsRepo: FileVersionsRepo;
   store: FileStore;
   fileRoot: string;
   staticDir?: string;

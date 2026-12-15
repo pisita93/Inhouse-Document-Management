@@ -17,6 +17,7 @@ import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
 import type { createCategoriesRepo } from '../db/categoriesRepo.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
+import type { FileVersionsRepo } from '../db/fileVersionsRepo.js';
 import { splitFilename, type FileStore } from '../storage/fileStore.js';
 
 interface Deps {
@@ -24,6 +25,7 @@ interface Deps {
   documentTypesRepo: ReturnType<typeof createDocumentTypesRepo>;
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
+  fileVersionsRepo: FileVersionsRepo;
   store: FileStore;
 }
 
@@ -131,6 +133,57 @@ export function documentsRouter(deps: Deps): Router {
         }
 
         res.status(201).json(dto);
+      } catch (e) {
+        next(e);
+      }
+    });
+  });
+
+  // Replace the file. The existence check runs before the upload middleware, so an
+  // unknown id never buffers a (possibly 4 GB) body.
+  r.post('/:id/file', (req, res, next) => {
+    const id = req.params.id ?? '';
+    const doc = repo.getById(id);
+    if (!doc) {
+      next(new ApiError(404, 'NOT_FOUND', 'document not found'));
+      return;
+    }
+    uploadMiddleware(req, res, async (err) => {
+      try {
+        const mapped = multerErrorAsApiError(err);
+        if (mapped) throw mapped;
+        if (err) throw err;
+
+        const file = (req as Request & { file?: Express.Multer.File }).file;
+        if (!file) throw new ApiError(400, 'VALIDATION', 'file is required');
+        const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
+
+        // New files go in the document's created_at folder, next to its other versions.
+        const stem = uuidv4();
+        await store.write(stem, ext, doc.createdAt, file.buffer);
+
+        let replaced;
+        try {
+          replaced = deps.fileVersionsRepo.replaceFile(
+            id,
+            {
+              filename: `${stem}.${ext}`,
+              originalName: decodeOriginalName(file.originalname),
+              mimeType: mime,
+              sizeBytes: file.size,
+            },
+            new Date().toISOString(),
+          );
+        } catch (e) {
+          await store.unlink(stem, ext, doc.createdAt);
+          throw e;
+        }
+        if (!replaced) {
+          // Deleted while the upload was in flight.
+          await store.unlink(stem, ext, doc.createdAt);
+          throw new ApiError(404, 'NOT_FOUND', 'document not found');
+        }
+        res.json(repo.getById(id));
       } catch (e) {
         next(e);
       }

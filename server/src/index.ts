@@ -7,6 +7,7 @@ import { createCategoriesRepo } from './db/categoriesRepo.js';
 import { createDocumentsRepo } from './db/documentsRepo.js';
 import { createDocumentTypesRepo } from './db/documentTypesRepo.js';
 import { createTagsRepo } from './db/tagsRepo.js';
+import { createFileVersionsRepo } from './db/fileVersionsRepo.js';
 import { createFileStore } from './storage/fileStore.js';
 import { buildApp } from './app.js';
 import path from 'node:path';
@@ -31,6 +32,7 @@ function main(): void {
   const documentTypesRepo = createDocumentTypesRepo(db);
   const categoriesRepo = createCategoriesRepo(db);
   const tagsRepo = createTagsRepo(db);
+  const fileVersionsRepo = createFileVersionsRepo(db);
   const store = createFileStore(cfg.fileRoot);
 
   const staticDir = path.resolve(process.cwd(), 'client/dist');
@@ -39,6 +41,7 @@ function main(): void {
     documentTypesRepo,
     categoriesRepo,
     tagsRepo,
+    fileVersionsRepo,
     store,
     fileRoot: cfg.fileRoot,
     staticDir: fs.existsSync(staticDir) ? staticDir : undefined,
