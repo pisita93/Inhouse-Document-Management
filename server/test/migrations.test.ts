@@ -255,4 +255,63 @@ describe('migrations', () => {
       expect(after).toBe(before);
     });
   });
+
+  describe('migration 006', () => {
+    const DOC_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+    function insertDocument(): void {
+      db.prepare(
+        `INSERT INTO documents (id, document_name, type, document_date, filename, original_name,
+           mime_type, size_bytes, created_at)
+         VALUES (?, 'Doc', 'contract', '2026-01-01', ?, 'a.pdf', 'application/pdf', 10,
+           '2026-01-01T00:00:00.000Z')`,
+      ).run(DOC_ID, `${DOC_ID}.pdf`);
+    }
+
+    function insertVersion(id: string, versionNo: number): void {
+      db.prepare(
+        `INSERT INTO document_file_versions (id, document_id, version_no, filename, original_name,
+           mime_type, size_bytes, replaced_at)
+         VALUES (?, ?, ?, 'x.pdf', 'x.pdf', 'application/pdf', 1, '2026-02-01T00:00:00.000Z')`,
+      ).run(id, DOC_ID, versionNo);
+    }
+
+    it('006 creates document_file_versions with a unique (document_id, version_no)', () => {
+      runMigrations(db);
+      insertDocument();
+      insertVersion('v-1', 1);
+      expect(() => insertVersion('v-2', 1)).toThrow(/UNIQUE constraint failed/);
+    });
+
+    it('006 applies to a database that already has documents and leaves them untouched', () => {
+      const partialDir = path.join(tmp, 'migrations-005');
+      fs.mkdirSync(partialDir);
+      const allDir = path.resolve(process.cwd(), 'migrations');
+      for (const f of fs.readdirSync(allDir).filter((name) => name < '006')) {
+        fs.copyFileSync(path.join(allDir, f), path.join(partialDir, f));
+      }
+      runMigrations(db, partialDir);
+      insertDocument();
+      const before = db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID);
+
+      runMigrations(db);
+
+      expect(db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID)).toEqual(before);
+      const versions = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
+        c: number;
+      };
+      expect(versions.c).toBe(0);
+    });
+
+    it('deleting a document cascades to its archived versions', () => {
+      runMigrations(db);
+      insertDocument();
+      insertVersion('v-1', 1);
+      db.prepare('DELETE FROM documents WHERE id = ?').run(DOC_ID);
+      const left = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
+        c: number;
+      };
+      expect(left.c).toBe(0);
+    });
+  });
 });
