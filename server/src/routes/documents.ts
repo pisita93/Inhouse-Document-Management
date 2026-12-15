@@ -224,6 +224,43 @@ export function documentsRouter(deps: Deps): Router {
     }
   });
 
+  r.get('/:id/versions', (req, res, next) => {
+    try {
+      const id = req.params.id ?? '';
+      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      res.json({ items: deps.fileVersionsRepo.listVersions(id) });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.get('/:id/versions/:n/file', (req, res, next) => {
+    try {
+      const id = req.params.id ?? '';
+      const dto = repo.getById(id);
+      const n = /^\d+$/.test(req.params.n ?? '') ? Number(req.params.n) : 0;
+      if (!dto || n < 1) throw new ApiError(404, 'NOT_FOUND', 'version not found');
+      const inline = req.query.inline === '1';
+
+      const currentNo = deps.fileVersionsRepo.listVersions(id)[0]?.versionNo;
+      if (n === currentNo) {
+        res.redirect(302, `/api/documents/${id}/file${inline ? '?inline=1' : ''}`);
+        return;
+      }
+      const version = deps.fileVersionsRepo.getVersion(id, n);
+      if (!version) throw new ApiError(404, 'NOT_FOUND', 'version not found');
+      // Every version lives in the document's created_at folder.
+      sendStoredFile(
+        res,
+        store,
+        { ...version, createdAt: dto.createdAt },
+        inline ? 'inline' : 'attachment',
+      );
+    } catch (e) {
+      next(e);
+    }
+  });
+
   r.delete('/:id', async (req, res, next) => {
     try {
       const id = req.params.id ?? '';
