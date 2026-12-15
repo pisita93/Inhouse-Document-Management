@@ -6,6 +6,7 @@ import type {
   DocumentUpdate,
   ListQuery,
   RevisionDTO,
+  FileVersionDTO,
   TagDTO,
 } from './types.js';
 
@@ -98,6 +99,21 @@ export const api = {
 
   fileUrl(id: string, opts: { inline?: boolean } = {}): string {
     return `/api/documents/${id}/file${opts.inline ? '?inline=1' : ''}`;
+  },
+
+  /** Replaces the document's file; the old one is kept as an earlier version. */
+  async replaceFile(id: string, file: File, opts: UploadOptions = {}): Promise<DocumentDTO> {
+    const fd = new FormData();
+    fd.append('file', file);
+    return xhrUpload<DocumentDTO>(`/api/documents/${id}/file`, fd, opts);
+  },
+
+  async listVersions(id: string): Promise<{ items: FileVersionDTO[] }> {
+    return request<{ items: FileVersionDTO[] }>(`/api/documents/${id}/versions`);
+  },
+
+  versionFileUrl(id: string, versionNo: number, opts: { inline?: boolean } = {}): string {
+    return `/api/documents/${id}/versions/${versionNo}/file${opts.inline ? '?inline=1' : ''}`;
   },
 
   async remove(id: string): Promise<void> {

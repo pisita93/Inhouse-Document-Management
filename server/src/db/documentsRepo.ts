@@ -322,12 +322,6 @@ export function createDocumentsRepo(db: DB) {
       db.prepare('DELETE FROM documents').run();
     },
 
-    allIds(): string[] {
-      return (db.prepare('SELECT id FROM documents').all() as Array<{ id: string }>).map(
-        (r) => r.id,
-      );
-    },
-
     update(id: string, patch: DocumentUpdate): DocumentDTO | null {
       const cur = getStmt.get(id) as DocumentRow | undefined;
       if (!cur) return null;

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { createFileStore } from '../src/storage/fileStore.js';
+import { createFileStore, splitFilename } from '../src/storage/fileStore.js';
 
 describe('fileStore', () => {
   let root: string;
@@ -77,5 +77,12 @@ describe('fileStore', () => {
     expect(fs.existsSync(root)).toBe(true);
     await store.write(id, 'pdf', t, Buffer.from('after'));
     expect(store.exists(id, 'pdf', t)).toBe(true);
+  });
+});
+
+describe('splitFilename', () => {
+  it('splits a stored filename into stem and extension', () => {
+    expect(splitFilename('3f2a.pdf')).toEqual({ stem: '3f2a', ext: 'pdf' });
+    expect(splitFilename('x.tar.gz')).toEqual({ stem: 'x.tar', ext: 'gz' });
   });
 });

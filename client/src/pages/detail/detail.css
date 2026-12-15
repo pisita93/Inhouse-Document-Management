@@ -107,3 +107,36 @@
     position: static;
   }
 }
+
+/* Replace file dialog: current file → new file */
+.replace-file {
+  display: grid;
+  gap: var(--dms-space-3);
+}
+.replace-file p {
+  margin: 0;
+}
+.replace-file__compare {
+  display: grid;
+  gap: var(--dms-space-1);
+  justify-items: start;
+}
+.replace-file__compare > svg {
+  color: var(--dms-ink-soft);
+  margin-left: 1px;
+}
+.replace-file__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--dms-space-2);
+  width: 100%;
+}
+.replace-file__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.replace-file > .dms-btn {
+  justify-self: start;
+}

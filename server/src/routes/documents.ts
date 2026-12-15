@@ -1,24 +1,31 @@
 import { Router, type Request } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import path from 'node:path';
 import {
   DocumentCreateSchema,
   DocumentUpdateSchema,
   ListQuerySchema,
 } from '../../../shared/schemas.js';
 import { ApiError } from '../middleware/errorHandler.js';
-import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
+import {
+  uploadMiddleware,
+  sniffOrThrow,
+  multerErrorAsApiError,
+  decodeOriginalName,
+} from '../middleware/upload.js';
+import { sendStoredFile } from './fileResponse.js';
 import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.js';
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
 import type { createCategoriesRepo } from '../db/categoriesRepo.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
-import type { FileStore } from '../storage/fileStore.js';
+import type { FileVersionsRepo } from '../db/fileVersionsRepo.js';
+import { splitFilename, type FileStore } from '../storage/fileStore.js';
 
 interface Deps {
   repo: ReturnType<typeof createDocumentsRepo>;
   documentTypesRepo: ReturnType<typeof createDocumentTypesRepo>;
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
+  fileVersionsRepo: FileVersionsRepo;
   store: FileStore;
 }
 
@@ -107,7 +114,7 @@ export function documentsRouter(deps: Deps): Router {
           shortNote: meta.shortNote ?? null,
           note: meta.note ?? null,
           filename,
-          originalName: file.originalname,
+          originalName: decodeOriginalName(file.originalname),
           mimeType: mime,
           sizeBytes: file.size,
           createdAt: now,
@@ -126,6 +133,57 @@ export function documentsRouter(deps: Deps): Router {
         }
 
         res.status(201).json(dto);
+      } catch (e) {
+        next(e);
+      }
+    });
+  });
+
+  // Replace the file. The existence check runs before the upload middleware, so an
+  // unknown id never buffers a (possibly 4 GB) body.
+  r.post('/:id/file', (req, res, next) => {
+    const id = req.params.id ?? '';
+    const doc = repo.getById(id);
+    if (!doc) {
+      next(new ApiError(404, 'NOT_FOUND', 'document not found'));
+      return;
+    }
+    uploadMiddleware(req, res, async (err) => {
+      try {
+        const mapped = multerErrorAsApiError(err);
+        if (mapped) throw mapped;
+        if (err) throw err;
+
+        const file = (req as Request & { file?: Express.Multer.File }).file;
+        if (!file) throw new ApiError(400, 'VALIDATION', 'file is required');
+        const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
+
+        // New files go in the document's created_at folder, next to its other versions.
+        const stem = uuidv4();
+        await store.write(stem, ext, doc.createdAt, file.buffer);
+
+        let replaced;
+        try {
+          replaced = deps.fileVersionsRepo.replaceFile(
+            id,
+            {
+              filename: `${stem}.${ext}`,
+              originalName: decodeOriginalName(file.originalname),
+              mimeType: mime,
+              sizeBytes: file.size,
+            },
+            new Date().toISOString(),
+          );
+        } catch (e) {
+          await store.unlink(stem, ext, doc.createdAt);
+          throw e;
+        }
+        if (!replaced) {
+          // Deleted while the upload was in flight.
+          await store.unlink(stem, ext, doc.createdAt);
+          throw new ApiError(404, 'NOT_FOUND', 'document not found');
+        }
+        res.json(repo.getById(id));
       } catch (e) {
         next(e);
       }
@@ -158,20 +216,47 @@ export function documentsRouter(deps: Deps): Router {
 
   r.get('/:id/file', (req, res, next) => {
     try {
+      const dto = repo.getById(req.params.id ?? '');
+      if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      sendStoredFile(res, store, dto, req.query.inline === '1' ? 'inline' : 'attachment', next);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.get('/:id/versions', (req, res, next) => {
+    try {
+      const id = req.params.id ?? '';
+      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      res.json({ items: deps.fileVersionsRepo.listVersions(id) });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.get('/:id/versions/:n/file', (req, res, next) => {
+    try {
       const id = req.params.id ?? '';
       const dto = repo.getById(id);
-      if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      const ext = path.extname(dto.filename).slice(1);
-      if (!store.exists(id, ext, dto.createdAt)) {
-        throw new ApiError(410, 'FILE_GONE', 'file is no longer in storage');
+      const n = /^\d+$/.test(req.params.n ?? '') ? Number(req.params.n) : 0;
+      if (!dto || n < 1) throw new ApiError(404, 'NOT_FOUND', 'version not found');
+      const inline = req.query.inline === '1';
+
+      const currentNo = deps.fileVersionsRepo.listVersions(id)[0]?.versionNo;
+      if (n === currentNo) {
+        res.redirect(302, `/api/documents/${id}/file${inline ? '?inline=1' : ''}`);
+        return;
       }
-      res.setHeader('Content-Type', dto.mimeType);
-      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
-      res.setHeader(
-        'Content-Disposition',
-        `${disposition}; filename="${dto.originalName.replace(/"/g, '')}"`,
+      const version = deps.fileVersionsRepo.getVersion(id, n);
+      if (!version) throw new ApiError(404, 'NOT_FOUND', 'version not found');
+      // Every version lives in the document's created_at folder.
+      sendStoredFile(
+        res,
+        store,
+        { ...version, createdAt: dto.createdAt },
+        inline ? 'inline' : 'attachment',
+        next,
       );
-      store.openStream(id, ext, dto.createdAt).pipe(res);
     } catch (e) {
       next(e);
     }
@@ -182,9 +267,13 @@ export function documentsRouter(deps: Deps): Router {
       const id = req.params.id ?? '';
       const dto = repo.getById(id);
       if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      const ext = path.extname(dto.filename).slice(1);
+      // Read the archived names first: deleting the row cascades to the archive rows.
+      const filenames = [dto.filename, ...deps.fileVersionsRepo.archivedFilenames(id)];
       repo.delete(id);
-      await store.unlink(id, ext, dto.createdAt);
+      for (const filename of filenames) {
+        const { stem, ext } = splitFilename(filename);
+        await store.unlink(stem, ext, dto.createdAt);
+      }
       res.status(204).end();
     } catch (e) {
       next(e);

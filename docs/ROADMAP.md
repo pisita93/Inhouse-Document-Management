@@ -30,6 +30,12 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   have their own URLs, and accessibility is checked by axe-core in the e2e
   suite.
   ([plan](./superpowers/plans/2026-12-15-ui-polish.md))
+- **File versioning.** Replace a document's file from the Detail page, with
+  upload progress and cancel. Every earlier file is kept and can be downloaded
+  from a Versions panel; replacements appear in the history. Also fixes Thai
+  and other non-ASCII file names, which were stored garbled.
+  ([spec](./superpowers/specs/2026-12-15-file-versioning-design.md),
+  [plan](./superpowers/plans/2026-12-15-file-versioning.md))
 
 ## Phase 3 — Planned
 
@@ -37,8 +43,6 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 > remaining Phase 3 work only adds tables or columns
 > ([sign-off](./superpowers/specs/2026-12-15-phase2-schema-signoff.md)).
 
-- **Versioning / file replacement / revisions.** Old files go to a new
-  `document_file_versions` archive table (see sign-off).
 - **Authentication & authorization.**
 - **Rate limiting.**
 - **Virus scanning** on upload.
@@ -50,4 +54,6 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 Not yet assigned to a phase.
 
-_All previously-listed backlog items have shipped (see Shipped above)._
+- **Repair garbled file names.** Thai and other non-English file names uploaded before file versioning were stored
+  as scrambled characters. A check-then-fix action in Settings → Maintenance, with a database backup first
+  ([plan](./superpowers/plans/2026-12-15-file-name-repair.md)).

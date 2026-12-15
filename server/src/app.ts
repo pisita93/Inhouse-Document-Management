@@ -12,6 +12,7 @@ import type { createCategoriesRepo } from './db/categoriesRepo.js';
 import type { createDocumentsRepo } from './db/documentsRepo.js';
 import type { createDocumentTypesRepo } from './db/documentTypesRepo.js';
 import type { createTagsRepo } from './db/tagsRepo.js';
+import type { FileVersionsRepo } from './db/fileVersionsRepo.js';
 import type { FileStore } from './storage/fileStore.js';
 
 export interface AppDeps {
@@ -19,6 +20,7 @@ export interface AppDeps {
   documentTypesRepo: ReturnType<typeof createDocumentTypesRepo>;
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
+  fileVersionsRepo: FileVersionsRepo;
   store: FileStore;
   fileRoot: string;
   staticDir?: string;
@@ -46,7 +48,10 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));
-  app.use('/api/maintenance', maintenanceRouter({ repo: deps.repo, fileRoot: deps.fileRoot }));
+  app.use(
+    '/api/maintenance',
+    maintenanceRouter({ fileVersionsRepo: deps.fileVersionsRepo, fileRoot: deps.fileRoot }),
+  );
   if (deps.staticDir) {
     app.use(express.static(deps.staticDir));
     app.get('*', (_req, res) => res.sendFile('index.html', { root: deps.staticDir }));

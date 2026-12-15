@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sniffOrThrow } from '../src/middleware/upload.js';
+import { sniffOrThrow, decodeOriginalName } from '../src/middleware/upload.js';
 import { makeTestEnv } from './helpers.js';
 
 describe('sniffOrThrow', () => {
@@ -58,5 +58,26 @@ describe('sniffOrThrow', () => {
     await expect(sniffOrThrow(Buffer.from('plain text'), 'foo.bin')).rejects.toMatchObject({
       status: 415,
     });
+  });
+});
+
+describe('decodeOriginalName', () => {
+  const latin1 = (utf8: string) => Buffer.from(utf8, 'utf8').toString('latin1');
+
+  it('re-decodes a UTF-8 name that busboy read as Latin-1', () => {
+    expect(decodeOriginalName(latin1('ใบเสนอราคา.pdf'))).toBe('ใบเสนอราคา.pdf');
+    expect(decodeOriginalName(latin1('café.pdf'))).toBe('café.pdf');
+  });
+
+  it('leaves ASCII names alone', () => {
+    expect(decodeOriginalName('invoice 2026.pdf')).toBe('invoice 2026.pdf');
+  });
+
+  it('leaves a name that is already decoded alone', () => {
+    expect(decodeOriginalName('ใบเสนอราคา.pdf')).toBe('ใบเสนอราคา.pdf');
+  });
+
+  it('leaves real Latin-1 text that is not valid UTF-8 alone', () => {
+    expect(decodeOriginalName('café.pdf')).toBe('café.pdf');
   });
 });

@@ -3,6 +3,7 @@ import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeTestEnv } from './helpers.js';
+import { splitFilename } from '../src/storage/fileStore.js';
 
 describe('DELETE /api/documents/:id', () => {
   let env: ReturnType<typeof makeTestEnv>;
@@ -63,5 +64,28 @@ describe('DELETE /api/documents/:id', () => {
     await request(env.app).delete(`/api/documents/${id}`);
     const search = await request(env.app).get('/api/documents?q=D');
     expect(search.body.total).toBe(0);
+  });
+
+  it('removes the current and every archived file', async () => {
+    const id = await uploadAndGetId();
+    const first = env.repo.getById(id)!;
+    await request(env.app)
+      .post(`/api/documents/${id}/file`)
+      .attach('file', env.fixtures.PNG_1x1, 'v2.png');
+    const second = await request(env.app)
+      .post(`/api/documents/${id}/file`)
+      .attach('file', env.fixtures.PDF_MIN, 'v3.pdf');
+    const filenames = [
+      first.filename,
+      env.fileVersionsRepo.getVersion(id, 2)!.filename,
+      second.body.filename,
+    ];
+
+    const res = await request(env.app).delete(`/api/documents/${id}`);
+    expect(res.status).toBe(204);
+    for (const name of filenames) {
+      const { stem, ext } = splitFilename(name);
+      expect(env.store.exists(stem, ext, first.createdAt), name).toBe(false);
+    }
   });
 });
