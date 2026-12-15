@@ -201,4 +201,14 @@ describe('documentsRepo', () => {
       .get(baseInvoice.id) as { c: number };
     expect(links.c).toBe(2);
   });
+
+  it("returns a document's tags sorted by name, so they render in a stable order", () => {
+    const names = ['warehouse', 'lease', 'renewal', 'legal', 'zoning', 'audit'];
+    const sorted = [...names].sort();
+    insert(baseInvoice, { tagNames: names });
+
+    expect(repo.getById(baseInvoice.id)?.tags.map((t) => t.name)).toEqual(sorted);
+    const [listed] = repo.list({ page: 1, pageSize: 20 }).items;
+    expect(listed.tags.map((t) => t.name)).toEqual(sorted);
+  });
 });

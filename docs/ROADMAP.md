@@ -23,6 +23,13 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   per-field history. File replacement remains a later Phase 3 item.
   ([spec](./superpowers/specs/2026-06-20-document-edit-metadata-design.md),
   [plan](./superpowers/plans/2026-06-20-document-edit-metadata.md))
+- **UI/UX polish.** A restrained "paper and ink" design system (tokens, IBM Plex
+  fonts served from the app itself, Lucide icons). Browse is now the home page at `/` with
+  filters stored in the URL; Upload moves to `/upload`. Upload shows progress and
+  can be cancelled, deleting asks for confirmation in a dialog, Settings tabs
+  have their own URLs, and accessibility is checked by axe-core in the e2e
+  suite.
+  ([plan](./superpowers/plans/2026-12-15-ui-polish.md))
 
 ## Phase 3 — Planned
 

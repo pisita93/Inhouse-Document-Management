@@ -21,6 +21,7 @@ npm run test:coverage             # coverage gate: 80% on all metrics
 
 npm run build                     # client (vite) + server (tsc) — REQUIRED before e2e
 npm run test:e2e                  # playwright; serves compiled server/dist, so build first
+npm run test:visual:update        # regenerate screenshot baselines in the Playwright Docker image (needs Docker)
 
 npm run lint                      # eslint — CI gates on this separately from typecheck
 npm run format:check              # prettier — CI gates on this too (includes *.md)
@@ -36,7 +37,7 @@ Full `npm test` occasionally prints a spurious tinypool "Worker exited unexpecte
 Single npm package with three TypeScript roots sharing one `node_modules`:
 
 - **`server/src/`** — Express API. `index.ts` wires config + real deps; `app.ts` exports `buildApp(deps: AppDeps)` taking repos and the file store as injected dependencies — integration tests build the app with an in-memory/temp setup instead of mocking HTTP.
-- **`client/src/`** — React 18 + react-router. `api.ts` is the single fetch wrapper for all server calls; pages under `pages/`, presentational pieces under `components/`.
+- **`client/src/`** — React 18 + react-router. `api.ts` is the single fetch wrapper for all server calls (uploads go through `lib/xhrUpload.ts` for progress and cancel); pages under `pages/` (page-specific pieces in `pages/<page>/`), shared pieces under `components/`, building blocks under `components/ui/`, pure helpers under `lib/`. Routes: `/` Browse, `/upload`, `/documents/:id`, `/settings/:tab?`; `/browse` redirects to `/`. Browse filter state lives in the URL (`lib/browseQuery.ts`).
 - **`shared/`** — Zod schemas (`shared/schemas.ts`) used by both server routes (request validation) and client (types). Imported via the `@shared` alias (configured in vite/vitest configs and tsconfigs).
 
 Server layering: route (`routes/*.ts`, Zod-validates input) → repo (`db/*Repo.ts`, factory functions over better-sqlite3, fully synchronous) → SQLite. File bytes live on disk under `DATA_DIR/file` via `storage/fileStore.ts`; metadata in `DATA_DIR/db/receipts.db`. Errors flow to `middleware/errorHandler.ts` as `{ error: { code, message } }`.
@@ -47,10 +48,19 @@ Migrations: plain SQL files in `migrations/`, applied in filename order at start
 
 E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a temp `DATA_DIR` and `E2E_RESET_ENABLED=1`, which exposes `POST /api/test/reset` for per-test cleanup. Single worker, no parallelism.
 
+## UI conventions
+
+- Styles use the `--dms-*` tokens in `client/src/styles/tokens.css` and the `dms-*` classes in `components.css`. ESLint rejects inline `style` props in `client/src/**/*.tsx`.
+- Use the shared helpers in `lib/` instead of formatting by hand: `format.ts` for money, dates and bytes; `errors.ts` to turn API error codes into user-facing messages; `fieldLabels.ts` for field names.
+- Icons come from `lucide-react`; don't use emoji. Icon-only buttons need an `aria-label` that names the record ("Edit Finance"), not its id.
+- Destructive actions go through `components/ui/ConfirmDialog.tsx`, never `window.confirm`.
+
 ## Testing conventions
 
 - Vitest everywhere; `client/**` tests run in jsdom, everything else in node (`environmentMatchGlobs`).
 - Tests sit next to the code (`foo.test.ts` beside `foo.ts`), except e2e specs in `e2e/`.
+- `e2e/visual.spec.ts` compares screenshots against baselines in `e2e/visual.spec.ts-snapshots/`. It runs only on Linux with Chromium (CI), so it is skipped locally on Windows. After an intended visual change, run `npm run test:visual:update` and review the new PNGs before committing.
+- `e2e/ui-quality.spec.ts` runs axe-core (WCAG 2.1 A/AA) and a 375px horizontal-scroll check on each route; new pages should be added to its route list.
 - Coverage excludes pages and entry points (see `vitest.config.ts`) but gates 80% on the rest — new repo/route/component code needs tests to keep the gate green.
 
 ## Domain rules worth knowing

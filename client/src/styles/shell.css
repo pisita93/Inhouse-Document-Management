@@ -88,6 +88,9 @@
 }
 @media (max-width: 420px) {
   .app-bar__brand {
+    justify-content: center;
+    min-width: var(--dms-touch);
+    min-height: var(--dms-touch);
     font-size: 0;
     gap: 0;
   }

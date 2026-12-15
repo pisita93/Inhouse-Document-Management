@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:visual:update": "bash scripts/update-visual-baselines.sh"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

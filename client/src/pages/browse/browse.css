@@ -188,14 +188,20 @@
     display: flex;
     min-width: 0;
   }
-  .browse-table td.is-empty {
-    display: none;
+  .browse-table__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--dms-touch);
   }
   .browse-table td[data-label] {
     display: flex;
     justify-content: space-between;
     gap: var(--dms-space-3);
     font-size: var(--dms-text-sm);
+  }
+  /* After the [data-label] rule, which has the same specificity. */
+  .browse-table td.is-empty {
+    display: none;
   }
   .browse-table td[data-label]::before {
     content: attr(data-label);

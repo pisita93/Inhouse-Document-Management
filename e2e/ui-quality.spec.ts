@@ -21,33 +21,81 @@ async function uploadInvoice(page: Page, name: string): Promise<string> {
   return page.url();
 }
 
-async function tabUntilFocused(page: Page, name: RegExp, max = 25): Promise<void> {
+/** Accessible-ish name of the focused element: aria-label, its <label>, or its text. */
+async function focusedName(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return '';
+    const labelled = el as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
+    return (
+      el.getAttribute('aria-label') ??
+      labelled.labels?.[0]?.textContent ??
+      el.textContent ??
+      ''
+    ).trim();
+  });
+}
+
+async function tabUntilFocused(page: Page, name: RegExp, max = 60): Promise<void> {
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement | null;
-      return el ? (el.getAttribute('aria-label') ?? el.textContent ?? '').trim() : '';
-    });
-    if (name.test(focused)) return;
+    if (name.test(await focusedName(page))) return;
   }
   throw new Error(`Never reached ${name} with Tab`);
 }
 
-test('the file picker and the delete flow work from the keyboard', async ({ page }) => {
+async function replaceFocusedText(page: Page, text: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(text);
+}
+
+test('upload, find, open, edit and delete a document using only the keyboard', async ({ page }) => {
+  const s = stamp();
+  const name = `Keyboard doc ${s}`;
+  const renamed = `Keyboard renamed ${s}`;
+
+  // Upload: the dropzone is a real button that opens the file chooser.
   await page.goto('/upload');
   await tabUntilFocused(page, /Drag & drop/);
-  await expect(page.getByTestId('dropzone')).toBeFocused();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(SAMPLE);
 
-  const url = await uploadInvoice(page, 'Keyboard doc');
-  await page.goto(url);
+  await tabUntilFocused(page, /^Document name/);
+  await replaceFocusedText(page, name);
+  await tabUntilFocused(page, /^Type/);
+  await page.keyboard.type('Report');
+  await expect(page.getByLabel('Type')).toHaveValue('report');
+  await tabUntilFocused(page, /^Upload$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
+  // Find it from Browse with the search box, then open it.
+  await page.goto('/');
+  await tabUntilFocused(page, /^Search documents$/);
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/q=/);
+  await tabUntilFocused(page, new RegExp(`^${name}$`));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+  // Edit the name.
+  await tabUntilFocused(page, /^Edit$/);
+  await page.keyboard.press('Enter');
+  await tabUntilFocused(page, /^Document name/);
+  await replaceFocusedText(page, renamed);
+  await tabUntilFocused(page, /^Save changes$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible();
+
+  // Delete: Esc cancels and returns focus; Enter on the confirm button deletes.
   const deleteButton = page.getByRole('button', { name: 'Delete', exact: true });
   await tabUntilFocused(page, /^Delete$/);
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(deleteButton).toBeFocused();
@@ -57,6 +105,7 @@ test('the file picker and the delete flow work from the keyboard', async ({ page
   await expect(page.getByRole('button', { name: 'Delete document' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: renamed })).toHaveCount(0);
 });
 
 test('documents of a custom type show its label and can be filtered by it', async ({ page }) => {
@@ -117,15 +166,44 @@ test.describe('accessibility and layout', () => {
     }
   });
 
-  test('pages do not scroll horizontally on a 375px phone', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 740 });
+  for (const width of [375, 768, 1024, 1440]) {
+    test(`pages do not scroll horizontally at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [name, url] of routes()) {
+        await page.goto(url!);
+        await page.waitForLoadState('networkidle');
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${name} overflows by ${overflow}px`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  test('controls are at least 44px tall on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const small: string[] = [];
     for (const [name, url] of routes()) {
       await page.goto(url!);
       await page.waitForLoadState('networkidle');
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, `${name} overflows by ${overflow}px`).toBeLessThanOrEqual(0);
+      const found = await page.evaluate((min) => {
+        const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [role=tab]';
+        return [...document.querySelectorAll<HTMLElement>(selector)]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false; // not rendered
+            if (el.closest('.dms-visually-hidden, .dms-skip-link')) return false;
+            // Links inside running text are exempt (WCAG 2.5.8 inline exception).
+            if (el.tagName === 'A' && el.closest('p, li, dd, .dms-breadcrumb')) return false;
+            return r.height < min;
+          })
+          .map((el) => {
+            const label = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+            return `${el.tagName.toLowerCase()} "${label.slice(0, 30)}" ${Math.round(el.getBoundingClientRect().height)}px`;
+          });
+      }, 44);
+      small.push(...found.map((f) => `${name}: ${f}`));
     }
+    expect(small).toEqual([]);
   });
 });

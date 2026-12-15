@@ -76,6 +76,8 @@ describe('UploadPage', () => {
   it('hides the financial trio for a non-financial type', async () => {
     renderPage();
     const select = (await screen.findByLabelText('Type')) as HTMLSelectElement;
+    // Types load asynchronously; changing the value before the option exists is a no-op.
+    await screen.findByRole('option', { name: 'Contract' });
     fireEvent.change(select, { target: { value: 'contract' } });
     await waitFor(() => expect(screen.queryByLabelText('Amount')).toBeNull());
   });
@@ -97,6 +99,8 @@ describe('UploadPage', () => {
     const { container } = renderPage();
 
     const typeSelect = (await screen.findByLabelText('Type')) as HTMLSelectElement;
+    // Types load asynchronously; changing the value before the option exists is a no-op.
+    await screen.findByRole('option', { name: 'Contract' });
     fireEvent.change(typeSelect, { target: { value: 'contract' } });
 
     fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'My Contract' } });
