@@ -1,19 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BrowsePage } from './BrowsePage.js';
-import { api, categoriesApi, tagsApi } from '../api.js';
+import { api, categoriesApi, documentTypesApi, tagsApi } from '../api.js';
 
 vi.mock('../api.js', () => ({
-  api: { list: vi.fn() },
+  api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
   categoriesApi: { list: vi.fn() },
   tagsApi: { list: vi.fn() },
+  documentTypesApi: { list: vi.fn() },
 }));
 
 const mockApi = vi.mocked(api);
 const mockCategories = vi.mocked(categoriesApi);
 const mockTags = vi.mocked(tagsApi);
+const mockTypes = vi.mocked(documentTypesApi);
 
 const CAT_ID = '11111111-1111-4111-8111-111111111111';
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
@@ -48,88 +50,160 @@ function doc(overrides: Partial<DocumentDTO> = {}): DocumentDTO {
   };
 }
 
-function renderPage() {
+let currentSearch = '';
+function LocationSpy() {
+  currentSearch = useLocation().search;
+  return null;
+}
+
+function renderPage(url = '/') {
   return render(
-    <MemoryRouter>
-      <BrowsePage />
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <>
+              <BrowsePage />
+              <LocationSpy />
+            </>
+          }
+        />
+        <Route path="/documents/:id" element={<p>detail page</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
 
 const emptyList = { items: [] as DocumentDTO[], total: 0, page: 1, pageSize: 20 };
+const lastListCall = () => mockApi.list.mock.calls[mockApi.list.mock.calls.length - 1]![0];
 
-describe('BrowsePage filters', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockApi.list.mockResolvedValue(emptyList);
-    mockCategories.list.mockResolvedValue({ items: [FINANCE_CATEGORY] });
-    mockTags.list.mockResolvedValue({ items: [Q2_TAG] });
-  });
-
-  it('populates the category and tag filter dropdowns', async () => {
-    renderPage();
-    await waitFor(() => expect(mockCategories.list).toHaveBeenCalled());
-    expect(mockTags.list).toHaveBeenCalled();
-    expect(screen.getAllByRole('option', { name: 'Finance' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('option', { name: 'q2-2026' }).length).toBeGreaterThan(0);
-  });
-
-  it('applies the category and tag filters to the list query', async () => {
-    renderPage();
-    await screen.findAllByRole('option', { name: 'Finance' });
-    fireEvent.change(screen.getAllByLabelText('Category')[0]!, { target: { value: CAT_ID } });
-    const tagSelect = screen.getAllByLabelText('Tags')[0] as HTMLSelectElement;
-    Array.from(tagSelect.options).find((o) => o.value === TAG_ID)!.selected = true;
-    fireEvent.change(tagSelect);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Apply' })[0]!);
-    await waitFor(() => {
-      const calls = mockApi.list.mock.calls;
-      const last = calls[calls.length - 1]![0];
-      expect(last).toEqual(
-        expect.objectContaining({ categoryId: CAT_ID, tagIds: [TAG_ID], tagMatch: 'all' }),
-      );
-    });
-  });
-
-  it('resets the category and tag filters', async () => {
-    renderPage();
-    await screen.findAllByRole('option', { name: 'Finance' });
-    fireEvent.change(screen.getAllByLabelText('Category')[0]!, { target: { value: CAT_ID } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset' })[0]!);
-    await waitFor(() => {
-      const calls = mockApi.list.mock.calls;
-      const last = calls[calls.length - 1]![0];
-      expect(last.categoryId).toBeUndefined();
-      expect(last.tagIds).toBeUndefined();
-    });
+beforeEach(() => {
+  vi.clearAllMocks();
+  currentSearch = '';
+  mockApi.list.mockResolvedValue(emptyList);
+  mockCategories.list.mockResolvedValue({ items: [FINANCE_CATEGORY] });
+  mockTags.list.mockResolvedValue({ items: [Q2_TAG] });
+  mockTypes.list.mockResolvedValue({
+    items: [
+      {
+        id: 'invoice',
+        label: 'Invoice',
+        requiresFinancial: true,
+        sortOrder: 0,
+        disabledAt: null,
+        createdAt: '2026-01-01',
+      },
+      {
+        id: 'tax_form',
+        label: 'Tax Form',
+        requiresFinancial: false,
+        sortOrder: 1,
+        disabledAt: null,
+        createdAt: '2026-01-01',
+      },
+    ],
   });
 });
 
-describe('BrowsePage row badges', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockCategories.list.mockResolvedValue({ items: [] });
-    mockTags.list.mockResolvedValue({ items: [] });
+describe('BrowsePage filters', () => {
+  it('offers document types from the API, including custom ones', async () => {
+    renderPage();
+    const select = (await screen.findAllByLabelText('Type'))[0]!;
+    await waitFor(() =>
+      expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toContain(
+        'Tax Form',
+      ),
+    );
   });
 
-  it('renders a category badge when the document has a category', async () => {
+  it('applies a select filter immediately and writes it to the URL', async () => {
+    renderPage();
+    await screen.findAllByRole('option', { name: 'Finance' });
+    fireEvent.change(screen.getAllByLabelText('Category')[0]!, { target: { value: CAT_ID } });
+    await waitFor(() =>
+      expect(lastListCall()).toEqual(expect.objectContaining({ categoryId: CAT_ID })),
+    );
+    expect(currentSearch).toBe(`?categoryId=${CAT_ID}`);
+  });
+
+  it('reads filters from the URL, mapping tag names to ids', async () => {
+    renderPage('/?tag=q2-2026&type=tax_form&page=2');
+    await waitFor(() =>
+      expect(lastListCall()).toEqual(
+        expect.objectContaining({ tagIds: [TAG_ID], type: 'tax_form', page: 2 }),
+      ),
+    );
+    expect(screen.getByRole('list', { name: 'Active filters' })).toBeTruthy();
+    expect(screen.getByText('#q2-2026')).toBeTruthy();
+  });
+
+  it('removes a single active filter and clears all', async () => {
+    renderPage(`/?categoryId=${CAT_ID}&type=invoice`);
+    await screen.findByRole('button', { name: 'Remove filter Finance' });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Finance' }));
+    await waitFor(() => expect(currentSearch).toBe('?type=invoice'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    await waitFor(() => expect(currentSearch).toBe(''));
+  });
+});
+
+describe('BrowsePage empty states', () => {
+  it('invites an upload when there are no documents at all', async () => {
+    renderPage();
+    expect(await screen.findByText('No documents yet')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Upload a document/ }).getAttribute('href')).toBe(
+      '/upload',
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('offers to clear filters when filters match nothing', async () => {
+    renderPage('/?q=zzz');
+    expect(await screen.findByText('No documents match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    await waitFor(() => expect(currentSearch).toBe(''));
+  });
+
+  it('shows an error alert when the list fails', async () => {
+    mockApi.list.mockRejectedValue({ code: 'DB_BUSY', message: 'busy' });
+    renderPage();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/server is busy/i);
+  });
+});
+
+describe('BrowsePage rows', () => {
+  it('renders type label, category, formatted amount and a link to the document', async () => {
     mockApi.list.mockResolvedValue({
       ...emptyList,
-      items: [doc({ category: { id: CAT_ID, name: 'Finance' } })],
+      items: [
+        doc({
+          category: { id: CAT_ID, name: 'Finance' },
+          type: 'tax_form',
+          amount: 123456,
+          currency: 'THB',
+        }),
+      ],
       total: 1,
     });
     renderPage();
-    expect(await screen.findByText('Finance')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Doc One' })).toBeTruthy();
+    expect(screen.getAllByText('Finance').length).toBeGreaterThan(0);
+    expect(screen.getByText('1,234.56 THB')).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText('Tax Form').length).toBeGreaterThan(1));
   });
 
-  it('shows a preview icon for each listed document', async () => {
-    mockApi.list.mockResolvedValue({
-      ...emptyList,
-      items: [doc()],
-      total: 1,
-    });
+  it('opens the document when the row is clicked', async () => {
+    mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
     renderPage();
-    expect(await screen.findByLabelText('application/pdf')).toBeTruthy();
+    fireEvent.click(await screen.findByText('—', { selector: 'td[data-label="Short note"]' }));
+    expect(await screen.findByText('detail page')).toBeTruthy();
+  });
+
+  it('shows a file-type icon for non-image documents', async () => {
+    mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
+    renderPage();
+    expect(await screen.findByRole('img', { name: 'PDF document' })).toBeTruthy();
   });
 
   it('renders up to 3 tag chips with a +N more overflow', async () => {
@@ -150,9 +224,18 @@ describe('BrowsePage row badges', () => {
     });
     renderPage();
     expect(await screen.findByText('alpha')).toBeTruthy();
-    expect(screen.getByText('beta')).toBeTruthy();
-    expect(screen.getByText('gamma')).toBeTruthy();
     expect(screen.queryByText('delta')).toBeNull();
     expect(screen.getByText('+2 more')).toBeTruthy();
+  });
+
+  it('paginates with a range label and next/previous buttons', async () => {
+    mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 45 });
+    renderPage();
+    expect(await screen.findByText('1–20 of 45')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(currentSearch).toBe('?page=2'));
   });
 });

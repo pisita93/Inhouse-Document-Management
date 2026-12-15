@@ -1,93 +1,75 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
+import { Upload } from 'lucide-react';
+import { ACCEPT_ATTRIBUTE, isAcceptedFileName } from '../lib/acceptedFiles.js';
+import './dropzone.css';
 
-const ALLOWED_EXT = [
-  '.pdf',
-  '.jpg',
-  '.jpeg',
-  '.png',
-  '.txt',
-  // audio
-  '.mp3',
-  '.m4a',
-  '.aac',
-  '.wav',
-  '.ogg',
-  '.oga',
-  '.opus',
-  '.flac',
-  '.aif',
-  '.aiff',
-  '.wma',
-  '.amr',
-  // video
-  '.mp4',
-  '.m4v',
-  '.mov',
-  '.webm',
-  '.ogv',
-  '.mpg',
-  '.mpeg',
-  '.avi',
-  '.mkv',
-  '.flv',
-  '.3gp',
-  '.3g2',
-  '.ts',
-  '.wmv',
-];
+interface DropzoneProps {
+  onFile: (file: File) => void;
+  /** id for the hidden file input, so a <label> can point at it. */
+  inputId?: string;
+}
 
-export function Dropzone({ onFile }: { onFile: (file: File) => void }) {
+export function Dropzone({ onFile, inputId = 'dropzone-file' }: DropzoneProps) {
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleFiles(files: FileList | null) {
     setError(null);
     if (!files || files.length === 0) return;
     const file = files[0]!;
-    const lower = file.name.toLowerCase();
-    if (!ALLOWED_EXT.some((ext) => lower.endsWith(ext))) {
-      setError('Unsupported file type');
+    if (!isAcceptedFileName(file.name)) {
+      setError('Unsupported file type. Use PDF, JPG, PNG, TXT, or an audio or video file.');
       return;
     }
     onFile(file);
   }
 
+  function onDragOver(e: DragEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    if (!dragging) setDragging(true);
+  }
+
   return (
-    <div>
-      <div
+    <div className="dropzone">
+      <button
+        type="button"
         data-testid="dropzone"
-        onDragOver={(e) => e.preventDefault()}
+        className={`dropzone__target${dragging ? ' is-dragging' : ''}`}
+        aria-describedby={error ? `${inputId}-error` : `${inputId}-hint`}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={onDragOver}
+        onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
           e.preventDefault();
+          setDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        onClick={() => inputRef.current?.click()}
-        style={{
-          border: '2px dashed #aaa',
-          borderRadius: 8,
-          padding: 32,
-          textAlign: 'center',
-          background: '#fafafa',
-          cursor: 'pointer',
-        }}
       >
-        <div style={{ fontSize: 28, opacity: 0.5 }}>📄</div>
-        <p>Drag &amp; drop a file here</p>
-        <p style={{ fontSize: 13, opacity: 0.6 }}>
-          or click to browse — documents, images, audio, video
-        </p>
-      </div>
+        <Upload size={24} strokeWidth={1.75} aria-hidden className="dropzone__icon" />
+        <span className="dropzone__title">Drag & drop a file here, or browse</span>
+        <span id={`${inputId}-hint`} className="dropzone__hint">
+          PDF, images, text, audio or video · up to 4 GB
+        </span>
+      </button>
       <input
         ref={inputRef}
+        id={inputId}
         type="file"
-        // List every extension explicitly (plus wildcards for desktop). iOS greys out
-        // audio/video files when accept relies on bare audio/*/video/* wildcards, so the
-        // explicit extensions in ALLOWED_EXT are what keep .m4a/.wav/.mov selectable there.
-        accept={[...ALLOWED_EXT, 'image/*', 'audio/*', 'video/*', 'application/pdf'].join(',')}
-        style={{ display: 'none' }}
-        onChange={(e) => handleFiles(e.target.files)}
+        accept={ACCEPT_ATTRIBUTE}
+        className="dms-visually-hidden"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = '';
+        }}
       />
-      {error && <p style={{ color: '#c00' }}>{error}</p>}
+      {error && (
+        <p id={`${inputId}-error`} role="alert" className="dms-field__error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

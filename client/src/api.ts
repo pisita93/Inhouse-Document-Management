@@ -9,24 +9,14 @@ import type {
   TagDTO,
 } from './types.js';
 
+import { ApiClientError, apiErrorFromBody } from './lib/apiError.js';
+import { xhrUpload, type UploadOptions } from './lib/xhrUpload.js';
+
+export { ApiClientError } from './lib/apiError.js';
+export type { ApiErrorShape } from './lib/apiError.js';
+export type { UploadProgress, UploadOptions } from './lib/xhrUpload.js';
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
-
-export interface ApiErrorShape {
-  code: string;
-  message: string;
-  fields?: Record<string, string>;
-}
-
-export class ApiClientError extends Error implements ApiErrorShape {
-  constructor(
-    public code: string,
-    message: string,
-    public fields?: Record<string, string>,
-    public status?: number,
-  ) {
-    super(message);
-  }
-}
 
 async function request<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   const doFetch = () => fetch(input, init);
@@ -42,15 +32,8 @@ async function request<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
     }
   }
   if (!res.ok) {
-    const body = await res
-      .json()
-      .catch(() => ({ error: { code: 'INTERNAL', message: res.statusText } }));
-    throw new ApiClientError(
-      body.error?.code ?? 'INTERNAL',
-      body.error?.message ?? 'Request failed',
-      body.error?.fields,
-      res.status,
-    );
+    const body: unknown = await res.json().catch(() => null);
+    throw apiErrorFromBody(body, res.status, res.statusText);
   }
   return (await res.json()) as T;
 }
@@ -58,15 +41,8 @@ async function request<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
 async function requestVoid(input: RequestInfo, init?: RequestInit): Promise<void> {
   const res = await fetch(input, init);
   if (!res.ok) {
-    const body = await res
-      .json()
-      .catch(() => ({ error: { code: 'INTERNAL', message: res.statusText } }));
-    throw new ApiClientError(
-      body.error?.code ?? 'INTERNAL',
-      body.error?.message ?? 'Request failed',
-      body.error?.fields,
-      res.status,
-    );
+    const body: unknown = await res.json().catch(() => null);
+    throw apiErrorFromBody(body, res.status, res.statusText);
   }
 }
 
@@ -91,11 +67,11 @@ function buildQuery(q: Partial<ListQuery>): string {
 }
 
 export const api = {
-  async upload(file: File, meta: DocumentCreate): Promise<DocumentDTO> {
+  async upload(file: File, meta: DocumentCreate, opts: UploadOptions = {}): Promise<DocumentDTO> {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('metadata', JSON.stringify(meta));
-    return request<DocumentDTO>('/api/documents', { method: 'POST', body: fd });
+    return xhrUpload<DocumentDTO>('/api/documents', fd, opts);
   },
 
   async list(q: Partial<ListQuery>) {

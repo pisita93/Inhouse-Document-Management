@@ -1,52 +1,55 @@
-import { useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { PageHeader } from '../components/ui/PageHeader.js';
+import { Tabs, panelId, tabId, type TabItem } from '../components/ui/Tabs.js';
+import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { DocumentTypesTab } from './settings/DocumentTypesTab.js';
 import { CategoriesTab } from './settings/CategoriesTab.js';
 import { TagsTab } from './settings/TagsTab.js';
 import { MaintenanceTab } from './settings/MaintenanceTab.js';
+import './settings/settings.css';
 
-type Tab = 'tags' | 'categories' | 'document-types' | 'maintenance';
+type Tab = 'document-types' | 'categories' | 'tags' | 'maintenance';
+
+const TABS: TabItem<Tab>[] = [
+  { id: 'document-types', label: 'Document types' },
+  { id: 'categories', label: 'Categories' },
+  { id: 'tags', label: 'Tags' },
+  { id: 'maintenance', label: 'Maintenance' },
+];
+const DEFAULT_TAB: Tab = 'document-types';
+
+const isTab = (v: string | undefined): v is Tab => TABS.some((t) => t.id === v);
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>('document-types');
+  const { tab: param } = useParams();
+  const navigate = useNavigate();
+  const tab: Tab = isTab(param) ? param : DEFAULT_TAB;
+  useDocumentTitle(`${TABS.find((t) => t.id === tab)!.label} · Settings`);
+
+  if (param !== undefined && !isTab(param)) return <Navigate to="/settings" replace />;
+
   return (
-    <div className="settings-page">
-      <header>
-        <h1>
-          Settings <span className="settings-page__hint">(Admin)</span>
-        </h1>
-      </header>
-      <nav className="settings-page__tabs" role="tablist">
-        <button
-          role="tab"
-          aria-selected={tab === 'document-types'}
-          onClick={() => setTab('document-types')}
-        >
-          Document Types
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'categories'}
-          onClick={() => setTab('categories')}
-        >
-          Categories
-        </button>
-        <button role="tab" aria-selected={tab === 'tags'} onClick={() => setTab('tags')}>
-          Tags
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'maintenance'}
-          onClick={() => setTab('maintenance')}
-        >
-          Maintenance
-        </button>
-      </nav>
-      <section role="tabpanel" className="settings-page__panel">
+    <>
+      <PageHeader title="Settings">
+        <Tabs
+          items={TABS}
+          value={tab}
+          label="Settings sections"
+          onChange={(next) => navigate(next === DEFAULT_TAB ? '/settings' : `/settings/${next}`)}
+        />
+      </PageHeader>
+      <section
+        className="dms-page"
+        role="tabpanel"
+        id={panelId(tab)}
+        aria-labelledby={tabId(tab)}
+        tabIndex={0}
+      >
         {tab === 'document-types' && <DocumentTypesTab />}
         {tab === 'categories' && <CategoriesTab />}
         {tab === 'tags' && <TagsTab />}
         {tab === 'maintenance' && <MaintenanceTab />}
       </section>
-    </div>
+    </>
   );
 }

@@ -1,37 +1,12 @@
-import type { DocumentType } from '../types.js';
-
-const TYPE_VARIANT: Record<DocumentType, string> = {
-  invoice: 'fi-chip--accent',
-  receipt: 'fi-chip--accent',
-  quotation: 'fi-chip--accent',
-  contract: 'fi-chip--ok',
-  certificate: 'fi-chip--ok',
-  policy: 'fi-chip--warn',
-  hr_document: 'fi-chip--purple',
-  meeting_minutes: '',
-  report: '',
-  other: '',
-};
-
-const TYPE_LABEL: Record<DocumentType, string> = {
-  invoice: 'Invoice',
-  receipt: 'Receipt',
-  quotation: 'Quotation',
-  contract: 'Contract',
-  policy: 'Policy',
-  hr_document: 'HR Document',
-  meeting_minutes: 'Meeting Minutes',
-  report: 'Report',
-  certificate: 'Certificate',
-  other: 'Other',
-};
+import { humanizeTypeId } from '../hooks/useDocumentTypes.js';
 
 interface TypeChipProps {
-  type: DocumentType;
+  type: string;
+  /** Label from the document-types list; falls back to a humanised id. */
+  label?: string;
 }
 
-export function TypeChip({ type }: TypeChipProps) {
-  const variant = TYPE_VARIANT[type];
-  const cls = ['fi-chip', variant].filter(Boolean).join(' ');
-  return <span className={cls}>{TYPE_LABEL[type]}</span>;
+/** Neutral by design: document types carry no colour meaning. */
+export function TypeChip({ type, label }: TypeChipProps) {
+  return <span className="dms-chip">{label ?? humanizeTypeId(type)}</span>;
 }

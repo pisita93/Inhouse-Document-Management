@@ -17,5 +17,20 @@ module.exports = {
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
     ],
   },
+  overrides: [
+    {
+      // Styling lives in CSS with design tokens; inline style objects drift (see the UI polish plan).
+      files: ['client/src/**/*.tsx'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector: "JSXAttribute[name.name='style']",
+            message: 'Use a CSS class with design tokens instead of an inline style.',
+          },
+        ],
+      },
+    },
+  ],
   ignorePatterns: ['dist', 'node_modules', 'coverage', '.superpowers'],
 };

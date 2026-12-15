@@ -10,8 +10,11 @@ describe('Thumbnail', () => {
     expect(img.getAttribute('src')).toContain('/api/documents/abc/file');
   });
 
-  it('renders a type icon for non-image types', () => {
-    render(<Thumbnail id="abc" mimeType="application/pdf" originalName="d.pdf" />);
-    expect(screen.getByLabelText('application/pdf').textContent).toBe('📄');
+  it('renders a labelled SVG file-type icon (not an emoji) for non-image types', () => {
+    const { container } = render(
+      <Thumbnail id="abc" mimeType="application/pdf" originalName="d.pdf" />,
+    );
+    expect(screen.getByRole('img', { name: 'PDF document' }).tagName.toLowerCase()).toBe('svg');
+    expect(container.textContent).toBe('');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { CategoryDTO, DocumentTypeDTO } from '../types.js';
 import { UploadPage } from './UploadPage.js';
 import { api, documentTypesApi, categoriesApi, tagsApi } from '../api.js';
@@ -33,8 +33,11 @@ const FINANCE_CATEGORY: CategoryDTO = {
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <UploadPage />
+    <MemoryRouter initialEntries={['/upload']}>
+      <Routes>
+        <Route path="/upload" element={<UploadPage />} />
+        <Route path="/documents/:id" element={<p>detail page</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -73,6 +76,8 @@ describe('UploadPage', () => {
   it('hides the financial trio for a non-financial type', async () => {
     renderPage();
     const select = (await screen.findByLabelText('Type')) as HTMLSelectElement;
+    // Types load asynchronously; changing the value before the option exists is a no-op.
+    await screen.findByRole('option', { name: 'Contract' });
     fireEvent.change(select, { target: { value: 'contract' } });
     await waitFor(() => expect(screen.queryByLabelText('Amount')).toBeNull());
   });
@@ -94,11 +99,13 @@ describe('UploadPage', () => {
     const { container } = renderPage();
 
     const typeSelect = (await screen.findByLabelText('Type')) as HTMLSelectElement;
+    // Types load asynchronously; changing the value before the option exists is a no-op.
+    await screen.findByRole('option', { name: 'Contract' });
     fireEvent.change(typeSelect, { target: { value: 'contract' } });
 
-    fireEvent.change(screen.getByLabelText('Document Name'), { target: { value: 'My Contract' } });
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'My Contract' } });
 
-    const categorySelect = screen.getByLabelText('Category') as HTMLSelectElement;
+    const categorySelect = screen.getByLabelText(/^Category/) as HTMLSelectElement;
     fireEvent.change(categorySelect, { target: { value: CATEGORY_ID } });
 
     const tagInput = screen.getByPlaceholderText('Add tag…');
@@ -118,5 +125,72 @@ describe('UploadPage', () => {
         tagNames: ['q2'],
       }),
     );
+  });
+
+  it('pre-fills the document name from the file name until the user edits it', async () => {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    attachFile(container, 'Q3 invoice.final.pdf');
+    expect((screen.getByLabelText('Document name') as HTMLInputElement).value).toBe(
+      'Q3 invoice.final',
+    );
+    expect(screen.getByText('Q3 invoice.final.pdf')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
+    attachFile(container, 'other.pdf');
+    expect((screen.getByLabelText('Document name') as HTMLInputElement).value).toBe('Mine');
+  });
+
+  it('rejects an amount that is not a number', async () => {
+    const { container } = renderPage();
+    await screen.findByLabelText('Amount');
+    attachFile(container);
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: 'abc' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText('Enter an amount like 1,250.00')).toBeTruthy();
+    expect(mockApi.upload).not.toHaveBeenCalled();
+  });
+
+  it('sends grouped amounts as minor units and opens the new document', async () => {
+    mockApi.upload.mockResolvedValue({ id: 'doc-9' } as never);
+    const { container } = renderPage();
+    await screen.findByLabelText('Amount');
+    attachFile(container);
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1,250.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(mockApi.upload).toHaveBeenCalled());
+    expect(mockApi.upload.mock.calls[0]![1]).toEqual(
+      expect.objectContaining({ amount: 125050, currency: 'THB' }),
+    );
+    expect(await screen.findByText('detail page')).toBeTruthy();
+  });
+
+  it('shows progress while uploading and can cancel', async () => {
+    let reject: (e: unknown) => void = () => {};
+    mockApi.upload.mockImplementation((_f, _m, opts) => {
+      opts?.onProgress?.({ loaded: 50, total: 100, percent: 50 });
+      opts?.signal?.addEventListener('abort', () => reject({ code: 'ABORTED' }));
+      return new Promise((_res, rej) => {
+        reject = rej;
+      });
+    });
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
+    attachFile(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByText('50%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    expect(await screen.findByText(/Upload cancelled/)).toBeTruthy();
+  });
+
+  it('shows a readable server error', async () => {
+    mockApi.upload.mockRejectedValue({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'x' });
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
+    attachFile(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/isn't supported/);
   });
 });

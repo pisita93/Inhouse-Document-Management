@@ -124,7 +124,7 @@ export function createDocumentsRepo(db: DB) {
   `);
   const deleteTagLinksStmt = db.prepare(`DELETE FROM document_tags WHERE document_id = ?`);
   const selectTagNamesByDocStmt = db.prepare(
-    `SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ?`,
+    `SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ? ORDER BY t.name`,
   );
   const insertRevisionStmt = db.prepare(`
     INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
@@ -204,7 +204,8 @@ export function createDocumentsRepo(db: DB) {
       .prepare(
         `SELECT dt.document_id, t.id, t.name
          FROM document_tags dt JOIN tags t ON t.id = dt.tag_id
-         WHERE dt.document_id IN (${tagPlaceholders})`,
+         WHERE dt.document_id IN (${tagPlaceholders})
+         ORDER BY t.name`,
       )
       .all(...ids) as Array<{ document_id: string; id: string; name: string }>;
 

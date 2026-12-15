@@ -1,0 +1,116 @@
+import type { ListQuery } from '../types.js';
+
+export type TagMatch = 'all' | 'any';
+
+export interface BrowseFilters {
+  q: string;
+  type: string;
+  categoryId: string;
+  /** Tag names (readable in the URL); mapped to ids for the API. */
+  tags: string[];
+  tagMatch: TagMatch;
+  shortNote: string;
+  invoiceFrom: string;
+  invoiceTo: string;
+  uploadFrom: string;
+  uploadTo: string;
+  page: number;
+}
+
+export const EMPTY_FILTERS: BrowseFilters = {
+  q: '',
+  type: '',
+  categoryId: '',
+  tags: [],
+  tagMatch: 'all',
+  shortNote: '',
+  invoiceFrom: '',
+  invoiceTo: '',
+  uploadFrom: '',
+  uploadTo: '',
+  page: 1,
+};
+
+export const PAGE_SIZE = 20;
+
+type StringKey = Exclude<keyof BrowseFilters, 'tags' | 'tagMatch' | 'page'>;
+const STRING_KEYS: StringKey[] = [
+  'q',
+  'type',
+  'categoryId',
+  'shortNote',
+  'invoiceFrom',
+  'invoiceTo',
+  'uploadFrom',
+  'uploadTo',
+];
+
+export function parseFilters(sp: URLSearchParams): BrowseFilters {
+  const strings = Object.fromEntries(STRING_KEYS.map((k) => [k, sp.get(k) ?? ''])) as Record<
+    StringKey,
+    string
+  >;
+  const page = Number(sp.get('page'));
+  return {
+    ...strings,
+    tags: sp.getAll('tag').filter(Boolean),
+    tagMatch: sp.get('tagMatch') === 'any' ? 'any' : 'all',
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+  };
+}
+
+/** Only non-default values are written, so a clean view has a clean URL. */
+export function serializeFilters(f: BrowseFilters): URLSearchParams {
+  const sp = new URLSearchParams();
+  for (const k of STRING_KEYS) if (f[k]) sp.set(k, f[k]);
+  for (const t of f.tags) sp.append('tag', t);
+  if (f.tagMatch === 'any' && f.tags.length > 0) sp.set('tagMatch', 'any');
+  if (f.page > 1) sp.set('page', String(f.page));
+  return sp;
+}
+
+export function toListQuery(
+  f: BrowseFilters,
+  tagIdByName: Map<string, string>,
+): Partial<ListQuery> {
+  const tagIds = f.tags.map((n) => tagIdByName.get(n)).filter((id): id is string => !!id);
+  return {
+    q: f.q.trim() || undefined,
+    type: f.type || undefined,
+    categoryId: f.categoryId || undefined,
+    tagIds: tagIds.length ? tagIds : undefined,
+    tagMatch: f.tagMatch,
+    shortNote: f.shortNote.trim() || undefined,
+    invoiceDateFrom: f.invoiceFrom || undefined,
+    invoiceDateTo: f.invoiceTo || undefined,
+    uploadDateFrom: f.uploadFrom || undefined,
+    uploadDateTo: f.uploadTo || undefined,
+    page: f.page,
+    pageSize: PAGE_SIZE,
+  };
+}
+
+/** Number of filters set in the sidebar (search box excluded). */
+export function countActiveFilters(f: BrowseFilters): number {
+  return (
+    [
+      f.type,
+      f.categoryId,
+      f.shortNote,
+      f.invoiceFrom || f.invoiceTo,
+      f.uploadFrom || f.uploadTo,
+    ].filter(Boolean).length + f.tags.length
+  );
+}
+
+export function hasAnyFilter(f: BrowseFilters): boolean {
+  return countActiveFilters(f) > 0 || f.q.trim().length > 0;
+}
+
+/** "1–20 of 143" */
+export function rangeLabel(page: number, total: number, pageSize = PAGE_SIZE): string {
+  if (total === 0) return '0 of 0';
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+  return `${start}–${end} of ${total}`;
+}

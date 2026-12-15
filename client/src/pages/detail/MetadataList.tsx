@@ -1,0 +1,77 @@
+import { TypeChip } from '../../components/TypeChip.js';
+import { fileKindLabel } from '../../components/ui/FileTypeIcon.js';
+import { formatBytes, formatDate, formatDateTime, formatMoney } from '../../lib/format.js';
+import type { DocumentDTO } from '../../types.js';
+
+interface MetadataListProps {
+  doc: DocumentDTO;
+  typeLabel: string;
+}
+
+export function MetadataList({ doc, typeLabel }: MetadataListProps) {
+  const hasFinancials = doc.invoiceDate != null || doc.amount != null || doc.currency != null;
+
+  return (
+    <dl className="dms-dl">
+      <dt>Type</dt>
+      <dd>
+        <TypeChip type={doc.type} label={typeLabel} />
+      </dd>
+
+      <dt>Category</dt>
+      <dd className={doc.category ? undefined : 'dms-muted'}>{doc.category?.name ?? 'None'}</dd>
+
+      <dt>Tags</dt>
+      <dd>
+        {doc.tags.length > 0 ? (
+          <span className="detail-tags">
+            {doc.tags.map((t) => (
+              <span key={t.id} className="dms-tag">
+                {t.name}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="dms-muted">None</span>
+        )}
+      </dd>
+
+      {hasFinancials && (
+        <>
+          <dt>Invoice date</dt>
+          <dd className="dms-mono">{formatDate(doc.invoiceDate)}</dd>
+          <dt>Amount</dt>
+          <dd className="dms-mono detail-amount">{formatMoney(doc.amount, doc.currency)}</dd>
+        </>
+      )}
+
+      {doc.shortNote && (
+        <>
+          <dt>Short note</dt>
+          <dd>{doc.shortNote}</dd>
+        </>
+      )}
+      {doc.note && (
+        <>
+          <dt>Note</dt>
+          <dd className="detail-note">{doc.note}</dd>
+        </>
+      )}
+
+      <dt>Document date</dt>
+      <dd className="dms-mono">{formatDate(doc.documentDate)}</dd>
+
+      <dt>File</dt>
+      <dd>
+        <span className="detail-file-name">{doc.originalName}</span>
+        <span className="dms-muted detail-file-meta">
+          {fileKindLabel(doc.mimeType)} ·{' '}
+          <span className="dms-mono">{formatBytes(doc.sizeBytes)}</span>
+        </span>
+      </dd>
+
+      <dt>Uploaded</dt>
+      <dd className="dms-mono">{formatDateTime(doc.createdAt)}</dd>
+    </dl>
+  );
+}

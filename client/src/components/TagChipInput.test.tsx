@@ -118,3 +118,57 @@ describe('TagChipInput', () => {
     expect((input as HTMLInputElement).value).toBe('fin');
   });
 });
+
+describe('TagChipInput keyboard and filter mode', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('exposes combobox semantics and moves the active option with arrows', async () => {
+    mockApi.list.mockResolvedValue({ items: [tag('finance'), tag('fines')] });
+    const onChangeSpy = vi.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'fin' } });
+    await screen.findAllByRole('option');
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('option')[1]!.getAttribute('aria-selected')).toBe('true');
+    expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[1]!.id);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(screen.getAllByRole('option')[1]!.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onChangeSpy).toHaveBeenCalledWith(['fines']));
+  });
+
+  it('Escape closes the suggestions', async () => {
+    mockApi.list.mockResolvedValue({ items: [tag('finance')] });
+    render(<Harness />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'fin' } });
+    await screen.findByRole('option');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+
+  it('clicking a suggestion adds it', async () => {
+    mockApi.list.mockResolvedValue({ items: [tag('finance')] });
+    const onChangeSpy = vi.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fin' } });
+    fireEvent.click(await screen.findByRole('option'));
+    await waitFor(() => expect(onChangeSpy).toHaveBeenCalledWith(['finance']));
+  });
+
+  it('does not create free-typed tags when allowCreate is false', async () => {
+    mockApi.list.mockResolvedValue({ items: [] });
+    const onChange = vi.fn();
+    render(<TagChipInput value={[]} onChange={onChange} allowCreate={false} id="t" />);
+    const input = screen.getByRole('combobox');
+    expect(input.id).toBe('t');
+    fireEvent.change(input, { target: { value: 'nope' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

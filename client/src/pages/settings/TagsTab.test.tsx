@@ -30,26 +30,40 @@ describe('TagsTab', () => {
   it('renders tags with their usage count', async () => {
     render(<TagsTab />);
     expect(await screen.findByText('finance')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
-    expect(mockApi.list).toHaveBeenCalled();
+    expect(screen.getByText('3 documents')).toBeTruthy();
+  });
+
+  it('shows an empty state with no tags', async () => {
+    mockApi.list.mockResolvedValue({ items: [] });
+    render(<TagsTab />);
+    expect(await screen.findByText('No tags yet')).toBeTruthy();
   });
 
   it('rename calls tagsApi.rename with the new name', async () => {
     mockApi.rename.mockResolvedValue({ ...FINANCE, name: 'fin' });
     render(<TagsTab />);
-    await screen.findByText('finance');
-    fireEvent.click(screen.getByRole('button', { name: 'edit t1' }));
-    fireEvent.change(screen.getByLabelText('name for t1'), { target: { value: 'fin' } });
-    fireEvent.click(screen.getByRole('button', { name: 'save t1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename finance' }));
+    fireEvent.change(screen.getByLabelText('Tag name'), { target: { value: 'fin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockApi.rename).toHaveBeenCalledWith('t1', 'fin'));
   });
 
-  it('delete calls tagsApi.remove after confirmation', async () => {
+  it('delete confirms with the usage count, then calls remove', async () => {
     mockApi.remove.mockResolvedValue(undefined);
     render(<TagsTab />);
-    await screen.findByText('finance');
-    fireEvent.click(screen.getByRole('button', { name: 'delete t1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'confirm delete t1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete finance' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('3 documents');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete tag' }));
     await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('t1'));
+  });
+
+  it('shows a readable error when rename collides', async () => {
+    mockApi.rename.mockRejectedValue({ code: 'NAME_TAKEN', message: 'x' });
+    render(<TagsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename finance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'A tag with this name already exists.',
+    );
   });
 });

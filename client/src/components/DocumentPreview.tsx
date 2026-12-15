@@ -1,6 +1,10 @@
 import { api } from '../api.js';
 import type { DocumentDTO } from '../types.js';
 import { PREVIEWABLE_IMAGE_TYPES } from '../lib/mediaTypes.js';
+import { Download } from 'lucide-react';
+import { EmptyState } from './ui/EmptyState.js';
+import { FileTypeIcon, fileKindLabel } from './ui/FileTypeIcon.js';
+import { buttonClass } from './ui/Button.js';
 import './document-preview.css';
 
 const PLAYABLE_AUDIO_TYPES = new Set([
@@ -21,15 +25,15 @@ const PLAYABLE_VIDEO_TYPES = new Set([
   'video/ogg',
 ]);
 
-const isMediaType = (mime: string): boolean =>
-  mime.startsWith('audio/') || mime.startsWith('video/');
-
 interface Props {
   doc: DocumentDTO;
+  /** Appended to the file URL so a replaced file isn't served from cache. */
+  cacheKey?: string | number;
 }
 
-export function DocumentPreview({ doc }: Props) {
-  const inlineSrc = api.fileUrl(doc.id, { inline: true });
+export function DocumentPreview({ doc, cacheKey }: Props) {
+  const base = api.fileUrl(doc.id, { inline: true });
+  const inlineSrc = cacheKey == null ? base : `${base}&v=${encodeURIComponent(String(cacheKey))}`;
 
   if (PREVIEWABLE_IMAGE_TYPES.has(doc.mimeType)) {
     return (
@@ -65,14 +69,20 @@ export function DocumentPreview({ doc }: Props) {
     );
   }
 
-  if (isMediaType(doc.mimeType)) {
-    return (
-      <div className="document-preview document-preview--fallback">
-        <p>No inline preview available for this file type.</p>
-        <a href={api.fileUrl(doc.id)}>Download {doc.originalName || 'file'}</a>
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <div className="document-preview document-preview--fallback">
+      <EmptyState
+        icon={<FileTypeIcon mimeType={doc.mimeType} size={32} />}
+        title="No preview for this file type"
+        action={
+          <a href={api.fileUrl(doc.id)} className={buttonClass('secondary')}>
+            <Download size={16} aria-hidden />
+            Download {doc.originalName || 'file'}
+          </a>
+        }
+      >
+        {fileKindLabel(doc.mimeType)} · open it in another app after downloading.
+      </EmptyState>
+    </div>
+  );
 }

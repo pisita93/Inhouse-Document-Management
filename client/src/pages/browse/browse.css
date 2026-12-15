@@ -1,0 +1,217 @@
+.browse-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: var(--dms-space-5);
+  align-items: start;
+}
+
+.browse-sidebar {
+  min-width: 0;
+  position: sticky;
+  top: var(--dms-space-4);
+}
+
+.browse-filters {
+  display: grid;
+  gap: var(--dms-space-4);
+}
+.browse-filters__range {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--dms-space-1);
+}
+.browse-filters__range-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dms-space-1);
+}
+.browse-filters__range-row > span {
+  display: none;
+}
+.browse-filters__range-row .dms-input {
+  min-width: 0;
+  font-size: var(--dms-text-sm);
+}
+/* In the wider sheet the two dates fit side by side. */
+.dms-sheet .browse-filters__range-row {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+.dms-sheet .browse-filters__range-row > span {
+  display: inline;
+}
+.browse-filters__match {
+  align-self: start;
+  margin-top: var(--dms-space-1);
+}
+
+.browse-filters-trigger {
+  display: none;
+}
+
+.browse-results {
+  display: grid;
+  gap: var(--dms-space-3);
+  min-width: 0;
+}
+.browse-results__card {
+  overflow: hidden;
+}
+.browse-results__loading {
+  padding: var(--dms-space-6);
+  text-align: center;
+}
+
+.browse-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dms-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-active__pill {
+  background: var(--dms-accent-tint);
+  color: var(--dms-accent);
+}
+.browse-active__clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dms-accent);
+  font-size: var(--dms-text-sm);
+  cursor: pointer;
+}
+.browse-active__clear:hover {
+  text-decoration: underline;
+}
+
+.browse-table[aria-busy='true'] tbody {
+  opacity: 0.5;
+  transition: opacity var(--dms-dur) var(--dms-ease);
+}
+.browse-table__row {
+  cursor: pointer;
+  transition: background-color var(--dms-dur) var(--dms-ease);
+}
+.browse-table__row:hover {
+  background: var(--dms-surface-sunk);
+}
+.browse-table__name {
+  display: flex;
+  align-items: center;
+  gap: var(--dms-space-3);
+  min-width: 220px;
+}
+.browse-table__name-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.browse-table__link {
+  color: var(--dms-ink);
+  font-weight: 500;
+  font-size: var(--dms-text-md);
+  overflow-wrap: anywhere;
+}
+.browse-table__row:hover .browse-table__link {
+  color: var(--dms-accent);
+}
+.browse-table__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.browse-table__more {
+  font-size: var(--dms-text-xs);
+  align-self: center;
+}
+.browse-table__type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.browse-table__date {
+  white-space: nowrap;
+}
+
+.browse-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--dms-space-2);
+  font-size: var(--dms-text-sm);
+}
+
+@media (max-width: 1023px) {
+  .browse-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .browse-sidebar {
+    display: none;
+  }
+  .browse-filters-trigger {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 767px) {
+  .browse-table thead {
+    display: none;
+  }
+  .browse-table,
+  .browse-table tbody,
+  .browse-table tr,
+  .browse-table td {
+    display: block;
+  }
+  .browse-table tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px var(--dms-space-3);
+    padding: var(--dms-space-3) var(--dms-space-4);
+    border-bottom: 1px solid var(--dms-line);
+  }
+  .browse-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .browse-table td {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+  }
+  .browse-table td.browse-table__name {
+    display: flex;
+    min-width: 0;
+  }
+  .browse-table__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--dms-touch);
+  }
+  .browse-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--dms-space-3);
+    font-size: var(--dms-text-sm);
+  }
+  /* After the [data-label] rule, which has the same specificity. */
+  .browse-table td.is-empty {
+    display: none;
+  }
+  .browse-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--dms-ink-soft);
+    font-family: var(--dms-font-sans);
+  }
+  .browse-table td.is-num {
+    text-align: right;
+  }
+  .browse-sheet-done {
+    width: 100%;
+  }
+}

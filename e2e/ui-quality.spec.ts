@@ -1,0 +1,209 @@
+import { test, expect } from './test-helpers';
+import AxeBuilder from '@axe-core/playwright';
+import path from 'node:path';
+import type { Page } from '@playwright/test';
+
+const SAMPLE = path.resolve('e2e/fixtures/sample.pdf');
+
+function stamp(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+async function uploadInvoice(page: Page, name: string): Promise<string> {
+  await page.goto('/upload');
+  await page.setInputFiles('input[type=file]', SAMPLE);
+  await page.getByLabel('Type').selectOption('invoice');
+  await page.getByLabel('Document Name').fill(name);
+  await page.getByLabel('Invoice Date').fill('2026-04-15');
+  await page.getByLabel('Amount').fill('1250.5');
+  await page.getByRole('button', { name: /^Upload$/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  return page.url();
+}
+
+/** Accessible-ish name of the focused element: aria-label, its <label>, or its text. */
+async function focusedName(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return '';
+    const labelled = el as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
+    return (
+      el.getAttribute('aria-label') ??
+      labelled.labels?.[0]?.textContent ??
+      el.textContent ??
+      ''
+    ).trim();
+  });
+}
+
+async function tabUntilFocused(page: Page, name: RegExp, max = 60): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab');
+    if (name.test(await focusedName(page))) return;
+  }
+  throw new Error(`Never reached ${name} with Tab`);
+}
+
+async function replaceFocusedText(page: Page, text: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(text);
+}
+
+test('upload, find, open, edit and delete a document using only the keyboard', async ({ page }) => {
+  const s = stamp();
+  const name = `Keyboard doc ${s}`;
+  const renamed = `Keyboard renamed ${s}`;
+
+  // Upload: the dropzone is a real button that opens the file chooser.
+  await page.goto('/upload');
+  await tabUntilFocused(page, /Drag & drop/);
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(SAMPLE);
+
+  await tabUntilFocused(page, /^Document name/);
+  await replaceFocusedText(page, name);
+  await tabUntilFocused(page, /^Type/);
+  await page.keyboard.type('Report');
+  await expect(page.getByLabel('Type')).toHaveValue('report');
+  await tabUntilFocused(page, /^Upload$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+  // Find it from Browse with the search box, then open it.
+  await page.goto('/');
+  await tabUntilFocused(page, /^Search documents$/);
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/q=/);
+  await tabUntilFocused(page, new RegExp(`^${name}$`));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+  // Edit the name.
+  await tabUntilFocused(page, /^Edit$/);
+  await page.keyboard.press('Enter');
+  await tabUntilFocused(page, /^Document name/);
+  await replaceFocusedText(page, renamed);
+  await tabUntilFocused(page, /^Save changes$/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible();
+
+  // Delete: Esc cancels and returns focus; Enter on the confirm button deletes.
+  const deleteButton = page.getByRole('button', { name: 'Delete', exact: true });
+  await tabUntilFocused(page, /^Delete$/);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(deleteButton).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Delete document' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: renamed })).toHaveCount(0);
+});
+
+test('documents of a custom type show its label and can be filtered by it', async ({ page }) => {
+  const s = stamp();
+  const typeLabel = `Permit ${s}`;
+  const typeId = `permit_${s}`;
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'New type' }).click();
+  await page.getByLabel('Label', { exact: true }).fill(typeLabel);
+  await page.getByLabel('ID', { exact: true }).fill(typeId);
+  await page.getByRole('button', { name: 'Create type' }).click();
+  await expect(page.locator('tr', { hasText: typeId })).toBeVisible();
+
+  await page.goto('/upload');
+  await page.setInputFiles('input[type=file]', SAMPLE);
+  await page.getByLabel('Type').selectOption(typeId);
+  await page.getByLabel('Document Name').fill(`Permit doc ${s}`);
+  await page.getByRole('button', { name: /^Upload$/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Permit doc ${s}` })).toBeVisible();
+
+  await page.goto('/');
+  await page.getByLabel('Type', { exact: true }).selectOption(typeId);
+  await expect(page).toHaveURL(new RegExp(`type=${typeId}`));
+  const row = page.locator('tr', { hasText: `Permit doc ${s}` });
+  await expect(row).toBeVisible();
+  await expect(row.locator('.dms-chip', { hasText: typeLabel })).toBeVisible();
+});
+
+test.describe('accessibility and layout', () => {
+  let detailUrl = '';
+
+  test.beforeEach(async ({ page }) => {
+    detailUrl = await uploadInvoice(page, 'A11y doc');
+  });
+
+  const routes = () => [
+    ['documents', '/'],
+    ['upload', '/upload'],
+    ['detail', detailUrl],
+    ['settings', '/settings'],
+    ['settings categories', '/settings/categories'],
+  ];
+
+  test('pages have no axe violations at WCAG A/AA', async ({ page }) => {
+    for (const [name, url] of routes()) {
+      await page.goto(url!);
+      await page.waitForLoadState('networkidle');
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        // The embedded PDF viewer is the browser's own UI, not ours.
+        .exclude('iframe')
+        .analyze();
+      const summary = results.violations.map(
+        (v) => `${name}: ${v.id} (${v.nodes.length}) ${v.help}`,
+      );
+      expect(summary).toEqual([]);
+    }
+  });
+
+  for (const width of [375, 768, 1024, 1440]) {
+    test(`pages do not scroll horizontally at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [name, url] of routes()) {
+        await page.goto(url!);
+        await page.waitForLoadState('networkidle');
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${name} overflows by ${overflow}px`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  test('controls are at least 44px tall on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const small: string[] = [];
+    for (const [name, url] of routes()) {
+      await page.goto(url!);
+      await page.waitForLoadState('networkidle');
+      const found = await page.evaluate((min) => {
+        const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [role=tab]';
+        return [...document.querySelectorAll<HTMLElement>(selector)]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false; // not rendered
+            if (el.closest('.dms-visually-hidden, .dms-skip-link')) return false;
+            // Links inside running text are exempt (WCAG 2.5.8 inline exception).
+            if (el.tagName === 'A' && el.closest('p, li, dd, .dms-breadcrumb')) return false;
+            return r.height < min;
+          })
+          .map((el) => {
+            const label = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+            return `${el.tagName.toLowerCase()} "${label.slice(0, 30)}" ${Math.round(el.getBoundingClientRect().height)}px`;
+          });
+      }, 44);
+      small.push(...found.map((f) => `${name}: ${f}`));
+    }
+    expect(small).toEqual([]);
+  });
+});
