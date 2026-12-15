@@ -54,4 +54,6 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 Not yet assigned to a phase.
 
-_All previously-listed backlog items have shipped (see Shipped above)._
+- **Repair garbled file names.** Thai and other non-English file names uploaded before file versioning were stored
+  as scrambled characters. A check-then-fix action in Settings → Maintenance, with a database backup first
+  ([plan](./superpowers/plans/2026-12-15-file-name-repair.md)).
