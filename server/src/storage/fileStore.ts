@@ -3,30 +3,41 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createReadStream } from 'node:fs';
 
+/** Splits a stored filename ('<stem>.<ext>') into its stem and extension. */
+export function splitFilename(filename: string): { stem: string; ext: string } {
+  const ext = path.extname(filename);
+  return { stem: path.basename(filename, ext), ext: ext.slice(1) };
+}
+
+/**
+ * Stores file bytes under <root>/<YYYY>/<MM>/<stem>.<ext>, where the folder comes from the
+ * document's created_at. Every stored file has its own stem (a UUID); for files uploaded
+ * before versioning, the stem is the document id.
+ */
 export function createFileStore(root: string) {
-  function derivePath(id: string, ext: string, createdAt: string): string {
+  function derivePath(stem: string, ext: string, createdAt: string): string {
     const year = createdAt.slice(0, 4);
     const month = createdAt.slice(5, 7);
-    return path.join(root, year, month, `${id}.${ext}`);
+    return path.join(root, year, month, `${stem}.${ext}`);
   }
 
-  async function write(id: string, ext: string, createdAt: string, bytes: Buffer): Promise<void> {
-    const full = derivePath(id, ext, createdAt);
+  async function write(stem: string, ext: string, createdAt: string, bytes: Buffer): Promise<void> {
+    const full = derivePath(stem, ext, createdAt);
     await fsp.mkdir(path.dirname(full), { recursive: true });
     await fsp.writeFile(full, bytes);
   }
 
-  function openStream(id: string, ext: string, createdAt: string): NodeJS.ReadableStream {
-    return createReadStream(derivePath(id, ext, createdAt));
+  function openStream(stem: string, ext: string, createdAt: string): NodeJS.ReadableStream {
+    return createReadStream(derivePath(stem, ext, createdAt));
   }
 
-  function exists(id: string, ext: string, createdAt: string): boolean {
-    return fs.existsSync(derivePath(id, ext, createdAt));
+  function exists(stem: string, ext: string, createdAt: string): boolean {
+    return fs.existsSync(derivePath(stem, ext, createdAt));
   }
 
-  async function unlink(id: string, ext: string, createdAt: string): Promise<void> {
+  async function unlink(stem: string, ext: string, createdAt: string): Promise<void> {
     try {
-      await fsp.unlink(derivePath(id, ext, createdAt));
+      await fsp.unlink(derivePath(stem, ext, createdAt));
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code !== 'ENOENT') throw err;

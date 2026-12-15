@@ -58,6 +58,17 @@ export const uploadMiddleware = multer({
   limits: { fileSize: MAX_FILE_SIZE },
 }).single('file');
 
+/**
+ * Busboy decodes multipart file names as Latin-1, but browsers send them as UTF-8 bytes,
+ * so a Thai name arrives garbled. Re-decode as UTF-8 when the result is valid; leave
+ * names that are plain ASCII or were already decoded (characters above U+00FF) alone.
+ */
+export function decodeOriginalName(name: string): string {
+  if (!/[\x80-\xff]/.test(name) || /[^\x00-\xff]/.test(name)) return name;
+  const utf8 = Buffer.from(name, 'latin1').toString('utf8');
+  return utf8.includes('\uFFFD') ? name : utf8;
+}
+
 export async function sniffOrThrow(
   buf: Buffer,
   originalName?: string,
