@@ -6,9 +6,11 @@ import type { DocumentDTO } from '../../types.js';
 interface MetadataListProps {
   doc: DocumentDTO;
   typeLabel: string;
+  /** Current file version; shown as "v3 ·" once there is more than one. */
+  versionNo?: number;
 }
 
-export function MetadataList({ doc, typeLabel }: MetadataListProps) {
+export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProps) {
   const hasFinancials = doc.invoiceDate != null || doc.amount != null || doc.currency != null;
 
   return (
@@ -63,7 +65,10 @@ export function MetadataList({ doc, typeLabel }: MetadataListProps) {
 
       <dt>File</dt>
       <dd>
-        <span className="detail-file-name">{doc.originalName}</span>
+        <span className="detail-file-name">
+          {versionNo > 1 && <span className="dms-mono dms-muted">v{versionNo} · </span>}
+          {doc.originalName}
+        </span>
         <span className="dms-muted detail-file-meta">
           {fileKindLabel(doc.mimeType)} ·{' '}
           <span className="dms-mono">{formatBytes(doc.sizeBytes)}</span>

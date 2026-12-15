@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import type { DocumentDTO } from '../types.js';
+import type { DocumentDTO, FileVersionDTO } from '../types.js';
 import { DocumentDetailPage } from './DocumentDetailPage.js';
 import { api, categoriesApi, documentTypesApi } from '../api.js';
 
@@ -11,7 +11,11 @@ vi.mock('../api.js', () => ({
     update: vi.fn(),
     revisions: vi.fn(),
     remove: vi.fn(),
-    fileUrl: (id: string) => `/api/documents/${id}/file`,
+    listVersions: vi.fn(),
+    replaceFile: vi.fn(),
+    fileUrl: (id: string, opts: { inline?: boolean } = {}) =>
+      `/api/documents/${id}/file${opts.inline ? '?inline=1' : ''}`,
+    versionFileUrl: (id: string, n: number) => `/api/documents/${id}/versions/${n}/file`,
   },
   categoriesApi: { list: vi.fn() },
   documentTypesApi: { list: vi.fn() },
@@ -38,6 +42,26 @@ const DOC: DocumentDTO = {
   createdAt: '2026-05-01T00:00:00.000Z',
 };
 
+function currentVersion(versionNo: number, doc: DocumentDTO): FileVersionDTO {
+  return {
+    versionNo,
+    originalName: doc.originalName,
+    mimeType: doc.mimeType,
+    sizeBytes: doc.sizeBytes,
+    uploadedAt: doc.createdAt,
+    isCurrent: true,
+  };
+}
+
+const V1_ARCHIVED: FileVersionDTO = {
+  versionNo: 1,
+  originalName: 'scan.jpg',
+  mimeType: 'image/jpeg',
+  sizeBytes: 2048,
+  uploadedAt: '2026-04-01T00:00:00.000Z',
+  isCurrent: false,
+};
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/documents/d1']}>
@@ -55,6 +79,7 @@ describe('DocumentDetailPage edit', () => {
     mockApi.getById.mockResolvedValue(DOC);
     mockApi.update.mockResolvedValue({ ...DOC, documentName: 'New Name' });
     mockApi.revisions.mockResolvedValue({ items: [] });
+    mockApi.listVersions.mockResolvedValue({ items: [currentVersion(1, DOC)] });
     mockCategories.list.mockResolvedValue({ items: [] });
     mockTypes.list.mockResolvedValue({
       items: [
@@ -171,5 +196,54 @@ describe('DocumentDetailPage edit', () => {
     renderPage();
     expect(await screen.findByText('Document not found')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to documents' })).toBeTruthy();
+  });
+});
+
+describe('DocumentDetailPage file versions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockApi.getById.mockResolvedValue(DOC);
+    mockApi.revisions.mockResolvedValue({ items: [] });
+    mockCategories.list.mockResolvedValue({ items: [] });
+    mockTypes.list.mockResolvedValue({ items: [] });
+  });
+
+  it('hides the Versions panel and the v-number while there is one version', async () => {
+    mockApi.listVersions.mockResolvedValue({ items: [currentVersion(1, DOC)] });
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Old Name' });
+    await waitFor(() => expect(mockApi.listVersions).toHaveBeenCalledWith('d1'));
+    expect(screen.queryByRole('heading', { name: 'Versions' })).toBeNull();
+    expect(screen.queryByText(/^v1 ·/)).toBeNull();
+  });
+
+  it('shows the Versions panel and v-number in the File row when there are several versions', async () => {
+    mockApi.listVersions.mockResolvedValue({ items: [currentVersion(2, DOC), V1_ARCHIVED] });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Versions' })).toBeTruthy();
+    expect(screen.getByText('v2 ·')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Download version 1 (scan.jpg)' })).toBeTruthy();
+  });
+
+  it('after a replacement it reloads versions and history, announces the new version, and cache-busts the preview', async () => {
+    const replaced: DocumentDTO = { ...DOC, filename: 'n.pdf', originalName: 'new.pdf' };
+    mockApi.listVersions
+      .mockResolvedValueOnce({ items: [currentVersion(1, DOC)] })
+      .mockResolvedValue({ items: [currentVersion(2, replaced), V1_ARCHIVED] });
+    mockApi.replaceFile.mockResolvedValue(replaced);
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Old Name' });
+
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    fireEvent.change(input, {
+      target: { files: [new File(['%PDF'], 'new.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+
+    expect(await screen.findByText('File replaced. Version 2 is now current.')).toBeTruthy();
+    expect(mockApi.revisions).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('heading', { name: 'Versions' })).toBeTruthy();
+    const preview = document.querySelector('iframe, object, embed');
+    expect(preview?.getAttribute('src') ?? preview?.getAttribute('data')).toContain('v=2');
   });
 });

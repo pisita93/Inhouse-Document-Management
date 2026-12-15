@@ -8,12 +8,14 @@ import { EmptyState } from '../components/ui/EmptyState.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { DocumentPreview } from '../components/DocumentPreview.js';
 import { HistoryPanel } from '../components/HistoryPanel.js';
+import { FileVersions } from '../components/FileVersions.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { errorMessage } from '../lib/errors.js';
-import type { CategoryDTO, DocumentDTO, RevisionDTO } from '../types.js';
+import type { CategoryDTO, DocumentDTO, FileVersionDTO, RevisionDTO } from '../types.js';
 import { MetadataList } from './detail/MetadataList.js';
 import { EditForm } from './detail/EditForm.js';
+import { ReplaceFile } from './detail/ReplaceFile.js';
 import './detail/detail.css';
 
 interface LoadError {
@@ -27,6 +29,7 @@ export function DocumentDetailPage() {
   const { all: types, labelFor } = useDocumentTypes();
   const [dto, setDto] = useState<DocumentDTO | null>(null);
   const [revisions, setRevisions] = useState<RevisionDTO[]>([]);
+  const [versions, setVersions] = useState<FileVersionDTO[]>([]);
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +48,13 @@ export function DocumentDetailPage() {
       .catch(() => setRevisions([]));
   }, [id]);
 
+  const loadVersions = useCallback(() => {
+    api
+      .listVersions(id)
+      .then((r) => setVersions(r.items))
+      .catch(() => setVersions([]));
+  }, [id]);
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -57,6 +67,7 @@ export function DocumentDetailPage() {
       })
       .finally(() => !cancelled && setLoading(false));
     loadRevisions();
+    loadVersions();
     categoriesApi
       .list()
       .then((r) => !cancelled && setCategories(r.items))
@@ -64,7 +75,7 @@ export function DocumentDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, loadRevisions]);
+  }, [id, loadRevisions, loadVersions]);
 
   async function onDelete() {
     setDeleting(true);
@@ -77,6 +88,8 @@ export function DocumentDetailPage() {
       setDeleting(false);
     }
   }
+
+  const currentVersionNo = versions.find((v) => v.isCurrent)?.versionNo ?? 1;
 
   if (loading) {
     return (
@@ -118,6 +131,16 @@ export function DocumentDetailPage() {
               <Download size={16} aria-hidden />
               Download
             </a>
+            <ReplaceFile
+              doc={dto}
+              currentVersionNo={currentVersionNo}
+              onReplaced={(updated) => {
+                setDto(updated);
+                setStatus(`File replaced. Version ${currentVersionNo + 1} is now current.`);
+                loadVersions();
+                loadRevisions();
+              }}
+            />
             {!editing && (
               <Button icon={<Pencil size={16} aria-hidden />} onClick={() => setEditing(true)}>
                 Edit
@@ -136,7 +159,7 @@ export function DocumentDetailPage() {
 
       <div className="dms-page detail-layout">
         <section className="dms-card detail-preview" aria-label="Preview">
-          <DocumentPreview doc={dto} />
+          <DocumentPreview doc={dto} cacheKey={currentVersionNo} />
         </section>
 
         <div className="detail-side">
@@ -158,9 +181,11 @@ export function DocumentDetailPage() {
                 }}
               />
             ) : (
-              <MetadataList doc={dto} typeLabel={labelFor(dto.type)} />
+              <MetadataList doc={dto} typeLabel={labelFor(dto.type)} versionNo={currentVersionNo} />
             )}
           </section>
+
+          <FileVersions documentId={dto.id} versions={versions} />
 
           <section className="dms-card dms-card__section" aria-labelledby="history-heading">
             <h2 id="history-heading" className="dms-section-title">
