@@ -21,6 +21,7 @@ npm run test:coverage             # coverage gate: 80% on all metrics
 
 npm run build                     # client (vite) + server (tsc) — REQUIRED before e2e
 npm run test:e2e                  # playwright; serves compiled server/dist, so build first
+npm run test:visual:update        # regenerate screenshot baselines in the Playwright Docker image (needs Docker)
 
 npm run lint                      # eslint — CI gates on this separately from typecheck
 npm run format:check              # prettier — CI gates on this too (includes *.md)
@@ -58,6 +59,7 @@ E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a te
 
 - Vitest everywhere; `client/**` tests run in jsdom, everything else in node (`environmentMatchGlobs`).
 - Tests sit next to the code (`foo.test.ts` beside `foo.ts`), except e2e specs in `e2e/`.
+- `e2e/visual.spec.ts` compares screenshots against baselines in `e2e/visual.spec.ts-snapshots/`. It runs only on Linux with Chromium (CI), so it is skipped locally on Windows. After an intended visual change, run `npm run test:visual:update` and review the new PNGs before committing.
 - `e2e/ui-quality.spec.ts` runs axe-core (WCAG 2.1 A/AA) and a 375px horizontal-scroll check on each route; new pages should be added to its route list.
 - Coverage excludes pages and entry points (see `vitest.config.ts`) but gates 80% on the rest — new repo/route/component code needs tests to keep the gate green.
 
