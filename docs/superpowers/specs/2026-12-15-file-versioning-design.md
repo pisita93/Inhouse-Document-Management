@@ -161,23 +161,95 @@ already compares base names, so all it needs is the stem set.
 
 ## Client
 
-- `client/src/api.ts` gets `replaceFile(id, file)`, `listVersions(id)` and
-  `versionFileUrl(id, n)`.
-- On `DocumentDetailPage` (378 lines; the new UI goes in components so the page
-  doesn't grow):
-  - A **"Replace file"** button opens a file picker. The `accept` list is the
-    same one the Dropzone uses. A confirm step shows the current and new
-    filenames. While the upload runs, the button is disabled and shows
-    "Uploading…". Errors appear inline, worded the same way as on the upload
-    page.
-  - After a successful upload, the page reloads the document, the versions and
-    the history. The preview reloads too, because file responses are
-    `no-cache` and the page adds a cache-buster built from `versionNo`.
-  - A new `components/FileVersions.tsx` shows a **Versions** list with `vN`,
-    the original filename, size, upload date, and a Download link. The current
-    version is marked "Current" and its link goes to the current file.
-  - The existing History list shows a `file` revision as
-    "File replaced: a.jpg → b.pdf".
+> **Design recheck (2026-12-15).** This section was revised to match the
+> [UI/UX polish plan](../plans/2026-12-15-ui-polish.md), which lands first. The
+> first draft called for a browser `confirm()`-style step, an "Uploading…"
+> label with no progress, a flat versions list, and raw field names in History.
+> All four are things the polish plan removes elsewhere, so the versioning UI
+> must not bring them back. The server design (data model, API, file store,
+> errors) was rechecked and is unchanged.
+
+### Dependencies on the UI polish work
+
+The client half of this feature is built **after** polish Phases 1 and 5, and
+reuses what they introduce instead of adding its own:
+
+| Need                         | Reuse                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| Buttons, icons               | `components/ui/Button`, Lucide icons (`FileUp`, `Download`, `History`)           |
+| Confirmation                 | `components/ui/ConfirmDialog` (native `<dialog>`, focus trap, Esc closes)        |
+| Upload progress and cancel   | the `XMLHttpRequest` upload helper from polish Phase 4 (`onProgress`, `abort`)   |
+| Accepted file types          | the shared accepted-extensions constant the Dropzone uses (one list, not a copy) |
+| File icon, size, date format | `FileTypeIcon`, `lib/format.ts` (`formatBytes`, `formatDateTime`)                |
+| Error wording                | the error-code → message map added in polish Phase 2                             |
+| History labels               | the field-name → label map from polish Phase 2 (`file` → "File")                 |
+
+### API client
+
+`client/src/api.ts` gets `replaceFile(id, file, { onProgress, signal })`,
+`listVersions(id)` and `versionFileUrl(id, n)`. `replaceFile` uses the same
+upload helper as `upload`, so progress and cancel behave the same way.
+
+### Document Detail page
+
+The page is the two-pane layout from polish Phase 5 (preview left, metadata
+right on screens 1024 px and wider; stacked below that). The new UI goes in
+components so the page doesn't grow.
+
+- **Replace file** is a `secondary` button with the `FileUp` icon in the page
+  header actions, next to Download. On narrow screens it moves into the same
+  overflow menu as Delete.
+- Choosing a file opens a `ConfirmDialog`:
+  - Title: "Replace file?"
+  - Body: the current file and the new one, each shown as icon, name and size
+    (for example `invoice.jpg · 2.1 MB → invoice.pdf · 640 KB`), with a sentence
+    that the current file is kept as version _n_.
+  - Actions: **Replace** (primary) and **Cancel**. Focus starts on Cancel.
+  - If the format differs from the current file, a neutral note says so; this
+    is allowed and isn't a warning.
+- While uploading, the dialog stays open and shows a determinate progress bar
+  with percentage and size, and **Cancel upload** (which aborts the request;
+  nothing changes on the server). The page behind it isn't usable until the
+  upload ends.
+- Errors show inline in the dialog, using the shared error-message map, so
+  `415` reads "This file type isn't supported" rather than the raw code. The
+  dialog stays open so the user can pick another file.
+- On success the dialog closes, the page reloads the document, versions and
+  history, and a polite live region announces "File replaced. Version _n_ is
+  now current." The preview reloads using a `?v=<versionNo>` cache-buster.
+
+### Versions panel — `components/FileVersions.tsx`
+
+A section titled "Versions" in the metadata pane, under the description list
+and above History. It's hidden when there is only one version, because a list
+with one row is noise.
+
+- Each row: version number in mono (`v3`), `FileTypeIcon`, original filename
+  (truncated with the full name in a tooltip), size, and upload date, using
+  `lib/format.ts`.
+- The current version carries a neutral "Current" badge, in text and not only
+  colour.
+- Download is an icon button labelled for screen readers as
+  "Download version 2 (invoice.jpg)". The current version's button goes to the
+  current file URL.
+- Newest first. After 5 rows the rest collapse behind "Show all _n_ versions".
+- The metadata list's "Original file" entry becomes "File" and shows
+  `v3 · invoice.pdf · 640 KB`, so the current version number is visible
+  without opening the panel.
+
+### History
+
+A `file` revision appears in the History timeline as
+"File replaced: invoice.jpg → invoice.pdf · 15 Dec 2026, 14:02", in the same
+format as the other entries.
+
+### Accessibility checks specific to this feature
+
+- The dialog traps focus and returns it to the **Replace file** button when it
+  closes.
+- The progress bar is a `<progress>` element with an accessible name.
+- The whole flow works from the keyboard: open dialog, pick file, confirm,
+  cancel.
 
 ## Error handling summary
 
@@ -206,8 +278,11 @@ already compares base names, so all it needs is the stem set.
   replacing with a different format works; 404 / 400 / 415 cases; deleting a
   document removes every version's file from disk; the orphan sweep keeps
   archived files; `Cache-Control: no-cache` is present.
-- **Client:** tests for the `api.ts` functions; `FileVersions` component
-  tests; Detail page tests for replacing (happy path and error).
-- **E2E:** upload a document, replace its file, check that the preview shows
-  the new file, and that v1 downloads with its original name.
+- **Client:** tests for the `api.ts` functions (including progress and
+  abort); `FileVersions` component tests (hidden with one version, collapse
+  after 5, accessible download labels); Detail page tests for replacing
+  (happy path, cancel, and error shown in the dialog).
+- **E2E:** upload a document, replace its file through the dialog, check that
+  the preview shows the new file, and that v1 downloads with its original
+  name. Run the replace flow once keyboard-only.
 - The 80% coverage gate stays green.
