@@ -26,11 +26,12 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 ## Phase 3 — Planned
 
-> **Prerequisite:** finalize the Phase 2 schema before starting edit/versioning.
-> The Phase 2 design notes that re-renaming columns after Phase 3 ships means
-> another heavy migration, so schema sign-off gates this work.
+> **Prerequisite met:** the Phase 2 schema was signed off on 2026-12-15. All
+> remaining Phase 3 work only adds tables or columns
+> ([sign-off](./superpowers/specs/2026-12-15-phase2-schema-signoff.md)).
 
-- **Versioning / file replacement / revisions.**
+- **Versioning / file replacement / revisions.** Old files go to a new
+  `document_file_versions` archive table (see sign-off).
 - **Authentication & authorization.**
 - **Rate limiting.**
 - **Virus scanning** on upload.
