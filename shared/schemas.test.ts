@@ -134,4 +134,12 @@ describe('ListQuerySchema', () => {
   it('rejects a malformed date', () => {
     expect(ListQuerySchema.safeParse({ uploadDateFrom: '01/01/2026' }).success).toBe(false);
   });
+
+  it('accepts a custom (admin-created) document type id', () => {
+    expect(ListQuerySchema.parse({ type: 'tax_form' }).type).toBe('tax_form');
+  });
+
+  it('rejects a type that is not a valid type id', () => {
+    expect(ListQuerySchema.safeParse({ type: 'Bad Type' }).success).toBe(false);
+  });
 });
