@@ -70,4 +70,31 @@ describe('POST /api/maintenance/orphans/sweep', () => {
       env.cleanup();
     }
   });
+
+  it('keeps archived version files and replacement files', async () => {
+    const env = makeTestEnv();
+    try {
+      const up = await request(env.app)
+        .post('/api/documents')
+        .field('metadata', JSON.stringify({ documentName: 'V', type: 'contract' }))
+        .attach('file', env.fixtures.PNG_1x1, 'v1.png');
+      for (const name of ['v2.pdf', 'v3.pdf']) {
+        await request(env.app)
+          .post(`/api/documents/${up.body.id}/file`)
+          .attach('file', env.fixtures.PDF_MIN, name);
+      }
+      // v1's stem is the document id; v2 and v3 have fresh stems the old id-based
+      // sweep didn't know about. Backdate them all past the minimum age.
+      const dir = path.dirname(env.store.derivePath('x', 'pdf', up.body.createdAt));
+      const files = fs.readdirSync(dir).map((f) => path.join(dir, f));
+      expect(files).toHaveLength(3);
+      files.forEach(backdate);
+
+      const res = await request(env.app).post('/api/maintenance/orphans/sweep');
+      expect(res.body.removed).toBe(0);
+      for (const f of files) expect(fs.existsSync(f), f).toBe(true);
+    } finally {
+      env.cleanup();
+    }
+  });
 });

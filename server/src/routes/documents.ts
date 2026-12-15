@@ -266,9 +266,13 @@ export function documentsRouter(deps: Deps): Router {
       const id = req.params.id ?? '';
       const dto = repo.getById(id);
       if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      const { stem, ext } = splitFilename(dto.filename);
+      // Read the archived names first: deleting the row cascades to the archive rows.
+      const filenames = [dto.filename, ...deps.fileVersionsRepo.archivedFilenames(id)];
       repo.delete(id);
-      await store.unlink(stem, ext, dto.createdAt);
+      for (const filename of filenames) {
+        const { stem, ext } = splitFilename(filename);
+        await store.unlink(stem, ext, dto.createdAt);
+      }
       res.status(204).end();
     } catch (e) {
       next(e);

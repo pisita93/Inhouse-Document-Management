@@ -48,7 +48,10 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));
-  app.use('/api/maintenance', maintenanceRouter({ repo: deps.repo, fileRoot: deps.fileRoot }));
+  app.use(
+    '/api/maintenance',
+    maintenanceRouter({ fileVersionsRepo: deps.fileVersionsRepo, fileRoot: deps.fileRoot }),
+  );
   if (deps.staticDir) {
     app.use(express.static(deps.staticDir));
     app.get('*', (_req, res) => res.sendFile('index.html', { root: deps.staticDir }));
