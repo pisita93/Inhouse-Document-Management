@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { api, tagsApi, categoriesApi, documentTypesApi } from './api.js';
+import { xhrUpload } from './lib/xhrUpload.js';
+
+vi.mock('./lib/xhrUpload.js', () => ({ xhrUpload: vi.fn() }));
 
 function mockResponses(...responses: Array<Partial<Response> & { jsonBody?: unknown }>) {
   let i = 0;
@@ -107,6 +110,35 @@ describe('api', () => {
     const res = await api.revisions('d1');
     expect(res.items).toEqual([]);
     expect(lastFetchCall()[0]).toBe('/api/documents/d1/revisions');
+  });
+
+  it('replaceFile posts the file through the upload helper with progress and abort', async () => {
+    const dto = { id: 'd1', originalName: 'new.pdf' };
+    vi.mocked(xhrUpload).mockResolvedValue(dto);
+    const file = new File(['%PDF'], 'new.pdf', { type: 'application/pdf' });
+    const opts = { onProgress: vi.fn(), signal: new AbortController().signal };
+
+    await expect(api.replaceFile('d1', file, opts)).resolves.toBe(dto);
+
+    const [url, body, passed] = vi.mocked(xhrUpload).mock.calls[0]!;
+    expect(url).toBe('/api/documents/d1/file');
+    expect((body as FormData).get('file')).toBe(file);
+    expect([...(body as FormData).keys()]).toEqual(['file']);
+    expect(passed).toBe(opts);
+  });
+
+  it('listVersions GETs /api/documents/:id/versions', async () => {
+    mockResponses({ status: 200, jsonBody: { items: [{ versionNo: 1 }] } });
+    const res = await api.listVersions('d1');
+    expect(res.items).toEqual([{ versionNo: 1 }]);
+    expect(lastFetchCall()[0]).toBe('/api/documents/d1/versions');
+  });
+
+  it('versionFileUrl builds attachment and inline URLs', () => {
+    expect(api.versionFileUrl('d1', 2)).toBe('/api/documents/d1/versions/2/file');
+    expect(api.versionFileUrl('d1', 2, { inline: true })).toBe(
+      '/api/documents/d1/versions/2/file?inline=1',
+    );
   });
 });
 
