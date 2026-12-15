@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { Readable } from 'node:stream';
 import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,10 @@ describe('GET /api/documents/:id and :id/file', () => {
   beforeEach(() => {
     env = makeTestEnv();
   });
-  afterEach(() => env.cleanup());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    env.cleanup();
+  });
 
   async function uploadAndGetId(): Promise<string> {
     const res = await request(env.app)
@@ -138,6 +142,30 @@ describe('GET /api/documents/:id and :id/file', () => {
       const id = await uploadAndGetId();
       const res = await request(env.app).get(`/api/documents/${id}/file?inline=1`);
       expect(res.headers['cache-control']).toBe('no-cache');
+    });
+  });
+
+  describe('when reading the stored file fails mid-request', () => {
+    function failingStream(code: string): NodeJS.ReadableStream {
+      const stream = new Readable({ read() {} });
+      setImmediate(() => stream.destroy(Object.assign(new Error(`${code}: simulated`), { code })));
+      return stream;
+    }
+
+    it('answers 410 FILE_GONE if the file vanished after the existence check', async () => {
+      const id = await uploadAndGetId();
+      vi.spyOn(env.store, 'openStream').mockImplementation(() => failingStream('ENOENT'));
+      const res = await request(env.app).get(`/api/documents/${id}/file`);
+      expect(res.status).toBe(410);
+      expect(res.body.error.code).toBe('FILE_GONE');
+    });
+
+    it('passes other read errors to the error handler instead of crashing', async () => {
+      const id = await uploadAndGetId();
+      vi.spyOn(env.store, 'openStream').mockImplementation(() => failingStream('EACCES'));
+      const res = await request(env.app).get(`/api/documents/${id}/file`);
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
     });
   });
 });

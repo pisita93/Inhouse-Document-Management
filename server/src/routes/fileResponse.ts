@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { splitFilename, type FileStore } from '../storage/fileStore.js';
 
@@ -23,12 +23,17 @@ export interface StoredFileRef {
   createdAt: string;
 }
 
-/** Streams a stored file, or throws 410 FILE_GONE when it is missing on disk. */
+/**
+ * Streams a stored file, or throws 410 FILE_GONE when it is missing on disk. Read errors
+ * after the check (file removed in between, permissions) go to `next` instead of being
+ * left unhandled, which would crash the process.
+ */
 export function sendStoredFile(
   res: Response,
   store: FileStore,
   file: StoredFileRef,
   kind: 'inline' | 'attachment',
+  next: NextFunction,
 ): void {
   const { stem, ext } = splitFilename(file.filename);
   if (!store.exists(stem, ext, file.createdAt)) {
@@ -38,5 +43,17 @@ export function sendStoredFile(
   res.setHeader('Content-Disposition', contentDisposition(kind, file.originalName));
   // Replacing a file keeps the URL, so caches must revalidate instead of reusing old bytes.
   res.setHeader('Cache-Control', 'no-cache');
-  store.openStream(stem, ext, file.createdAt).pipe(res);
+  const stream = store.openStream(stem, ext, file.createdAt);
+  stream.on('error', (err: NodeJS.ErrnoException) => {
+    if (res.headersSent) {
+      res.destroy(err); // mid-transfer: all we can do is cut the connection
+      return;
+    }
+    // Nothing was sent yet: drop the file headers so the error handler's JSON goes out as JSON.
+    for (const h of ['Content-Type', 'Content-Disposition', 'Cache-Control']) res.removeHeader(h);
+    next(
+      err.code === 'ENOENT' ? new ApiError(410, 'FILE_GONE', 'file is no longer in storage') : err,
+    );
+  });
+  stream.pipe(res);
 }

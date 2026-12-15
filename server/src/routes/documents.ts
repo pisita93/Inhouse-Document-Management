@@ -218,7 +218,7 @@ export function documentsRouter(deps: Deps): Router {
     try {
       const dto = repo.getById(req.params.id ?? '');
       if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      sendStoredFile(res, store, dto, req.query.inline === '1' ? 'inline' : 'attachment');
+      sendStoredFile(res, store, dto, req.query.inline === '1' ? 'inline' : 'attachment', next);
     } catch (e) {
       next(e);
     }
@@ -255,6 +255,7 @@ export function documentsRouter(deps: Deps): Router {
         store,
         { ...version, createdAt: dto.createdAt },
         inline ? 'inline' : 'attachment',
+        next,
       );
     } catch (e) {
       next(e);
