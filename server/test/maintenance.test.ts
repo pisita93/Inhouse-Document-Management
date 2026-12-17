@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
@@ -180,7 +180,13 @@ describe('POST /api/maintenance/file-names/repair', () => {
     try {
       const res = await request(env.app).post('/api/maintenance/file-names/repair');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ scanned: 0, repairs: [], applied: true, backupFile: null });
+      expect(res.body).toEqual({
+        scanned: 0,
+        repairCount: 0,
+        repairs: [],
+        applied: true,
+        backupFile: null,
+      });
       expect(fs.existsSync(env.backupDir)).toBe(false);
     } finally {
       env.cleanup();
@@ -212,5 +218,72 @@ describe('POST /api/maintenance/file-names/repair', () => {
     } finally {
       env.cleanup();
     }
+  });
+
+  describe('follow-ups', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('two applies in the same second write two different backups', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 15, 20, 48, 0));
+      const env = makeTestEnv();
+      try {
+        seedGarbled(env);
+        const first = await request(env.app).post('/api/maintenance/file-names/repair');
+        env.db
+          .prepare('UPDATE documents SET original_name = ? WHERE id = ?')
+          .run(garble(THAI), DOC_ID);
+        const second = await request(env.app).post('/api/maintenance/file-names/repair');
+
+        expect(first.body.backupFile).toBe('receipts-20261215-204800.db');
+        expect(second.body.backupFile).toBe('receipts-20261215-204800-2.db');
+        expect(fs.readdirSync(env.backupDir).sort()).toEqual([
+          'receipts-20261215-204800-2.db',
+          'receipts-20261215-204800.db',
+        ]);
+      } finally {
+        env.cleanup();
+      }
+    });
+
+    it('lists at most 100 repairs but reports the full count', async () => {
+      const env = makeTestEnv();
+      try {
+        for (let i = 0; i < 101; i++) {
+          env.repo.insertWithRelations({
+            dto: {
+              id: `doc-${String(i).padStart(3, '0')}`,
+              documentName: 'Quote',
+              type: 'other',
+              documentDate: '2026-01-01',
+              invoiceDate: null,
+              amount: null,
+              currency: null,
+              shortNote: null,
+              note: null,
+              filename: `doc-${i}.pdf`,
+              originalName: garble(THAI),
+              mimeType: 'application/pdf',
+              sizeBytes: 5,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+            categoryId: null,
+            tagNames: [],
+          });
+        }
+        const check = await request(env.app).post('/api/maintenance/file-names/repair?dryRun=1');
+        expect(check.body.repairCount).toBe(101);
+        expect(check.body.repairs).toHaveLength(100);
+
+        const apply = await request(env.app).post('/api/maintenance/file-names/repair');
+        expect(apply.body.repairCount).toBe(101);
+        expect(apply.body.repairs).toHaveLength(100);
+        expect(
+          env.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE original_name = ?').get(THAI),
+        ).toEqual({ n: 101 });
+      } finally {
+        env.cleanup();
+      }
+    });
   });
 });
