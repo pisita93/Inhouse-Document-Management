@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sniffOrThrow, decodeOriginalName } from '../src/middleware/upload.js';
+import { sniffOrThrow } from '../src/middleware/upload.js';
+import { decodeOriginalName } from '../src/lib/fileNames.js';
 import { makeTestEnv } from './helpers.js';
 
 describe('sniffOrThrow', () => {

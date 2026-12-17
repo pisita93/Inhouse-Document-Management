@@ -6,12 +6,8 @@ import {
   ListQuerySchema,
 } from '../../../shared/schemas.js';
 import { ApiError } from '../middleware/errorHandler.js';
-import {
-  uploadMiddleware,
-  sniffOrThrow,
-  multerErrorAsApiError,
-  decodeOriginalName,
-} from '../middleware/upload.js';
+import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
+import { decodeOriginalName } from '../lib/fileNames.js';
 import { sendStoredFile } from './fileResponse.js';
 import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.js';
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
