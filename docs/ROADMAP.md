@@ -50,11 +50,17 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 - **Authentication & authorization.**
 - **Rate limiting.**
-- **Virus scanning** on upload.
-- **HTTPS / nginx** reverse proxy (currently LAN-only, no HTTPS).
 - **FX conversion** for financial documents.
-- **Multi-language UI.**
 
 ## Backlog — Unscheduled
 
 Not yet assigned to a phase. Nothing is waiting here at the moment.
+
+## Cancelled
+
+Dropped from Phase 3 on 2026-12-17.
+
+- **Virus scanning** on upload.
+- **HTTPS / nginx** reverse proxy. The app stays LAN-only. If it is ever
+  reachable from outside the office, put HTTPS in front of it first.
+- **Multi-language UI.**
