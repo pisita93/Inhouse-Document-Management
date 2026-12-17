@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button.js';
 import { errorMessage } from '../../lib/errors.js';
 import { formatBytes } from '../../lib/format.js';
 import { SettingsSection } from './common.js';
+import { FileNameRepair } from './FileNameRepair.js';
 
 interface Report {
   scanned: number;
@@ -62,6 +63,7 @@ export function MaintenanceTab() {
           </dl>
         </div>
       )}
+      <FileNameRepair />
     </SettingsSection>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { api, tagsApi, categoriesApi, documentTypesApi } from './api.js';
+import { api, tagsApi, categoriesApi, documentTypesApi, maintenanceApi } from './api.js';
 import { xhrUpload } from './lib/xhrUpload.js';
 
 vi.mock('./lib/xhrUpload.js', () => ({ xhrUpload: vi.fn() }));
@@ -318,5 +318,24 @@ describe('documentTypesApi', () => {
     expect(url).toBe('/api/document-types/memo');
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body as string)).toEqual({ label: 'Internal Memo' });
+  });
+});
+
+describe('maintenanceApi', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('checkFileNames posts with dryRun=1; repairFileNames posts without it', async () => {
+    const report = { scanned: 1, repairs: [], applied: false, backupFile: null };
+    mockResponses({ status: 200, jsonBody: report });
+
+    expect(await maintenanceApi.checkFileNames()).toEqual(report);
+    let [url, init] = lastFetchCall();
+    expect(url).toBe('/api/maintenance/file-names/repair?dryRun=1');
+    expect(init.method).toBe('POST');
+
+    await maintenanceApi.repairFileNames();
+    [url, init] = lastFetchCall();
+    expect(url).toBe('/api/maintenance/file-names/repair');
+    expect(init.method).toBe('POST');
   });
 });
