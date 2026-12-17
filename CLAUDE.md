@@ -46,6 +46,8 @@ Upload path: `middleware/upload.ts` (multer **memoryStorage** — whole file buf
 
 Migrations: plain SQL files in `migrations/`, applied in filename order at startup by `db/migrations.ts`. Search is SQLite FTS5 kept in sync by triggers (migration 004). Note: the FTS table is deliberately a **regular** (not contentless) FTS5 table — contentless DELETE requires the original indexed values, which the join-driven triggers can't supply. Document metadata edits append per-field rows to `document_revisions` (migration 005). Replaced files are archived in `document_file_versions` (migration 006, `db/fileVersionsRepo.ts`); the `documents` row always describes the current file. Stored files are addressed by the **stem of `filename`** (each file has its own UUID stem; for files uploaded before versioning it equals the document id), always in the document's `created_at` `YYYY/MM` folder — never build a path from the document id.
 
+Database backups: the file name repair (Settings → Maintenance, `db/fileNameRepair.ts`) is a manual action, never run at startup; before changing rows it writes a copy of `receipts.db` to `DATA_DIR/db/backups/receipts-YYYYMMDD-HHmmss.db` with `db.backup()`. Nothing deletes old backups.
+
 E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a temp `DATA_DIR` and `E2E_RESET_ENABLED=1`, which exposes `POST /api/test/reset` for per-test cleanup. Single worker, no parallelism.
 
 ## UI conventions

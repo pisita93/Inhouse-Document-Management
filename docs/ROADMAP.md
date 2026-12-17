@@ -36,6 +36,11 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   and other non-ASCII file names, which were stored garbled.
   ([spec](./superpowers/specs/2026-12-15-file-versioning-design.md),
   [plan](./superpowers/plans/2026-12-15-file-versioning.md))
+- **Repair garbled file names.** A check-then-fix action in Settings →
+  Maintenance repairs Thai and other non-English file names stored garbled
+  before file versioning. It lists the changes first and saves a database
+  backup before fixing anything.
+  ([plan](./superpowers/plans/2026-12-15-file-name-repair.md))
 
 ## Phase 3 — Planned
 
@@ -52,8 +57,4 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 ## Backlog — Unscheduled
 
-Not yet assigned to a phase.
-
-- **Repair garbled file names.** Thai and other non-English file names uploaded before file versioning were stored
-  as scrambled characters. A check-then-fix action in Settings → Maintenance, with a database backup first
-  ([plan](./superpowers/plans/2026-12-15-file-name-repair.md)).
+Not yet assigned to a phase. Nothing is waiting here at the moment.
