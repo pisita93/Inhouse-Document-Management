@@ -161,6 +161,7 @@ test.describe('accessibility and layout', () => {
     ['detail', detailUrl],
     ['settings', '/settings'],
     ['settings categories', '/settings/categories'],
+    ['settings maintenance', '/settings/maintenance'],
   ];
 
   test('pages have no axe violations at WCAG A/AA', async ({ page }) => {

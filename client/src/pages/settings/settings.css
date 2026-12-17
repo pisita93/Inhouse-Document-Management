@@ -95,3 +95,27 @@
   max-width: 56ch;
   font-size: var(--dms-text-sm);
 }
+
+.settings-repair {
+  display: grid;
+  gap: var(--dms-space-3);
+}
+.settings-repairs {
+  display: grid;
+  gap: var(--dms-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--dms-text-sm);
+}
+.settings-repairs__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--dms-space-2);
+  align-items: baseline;
+}
+.settings-repairs__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

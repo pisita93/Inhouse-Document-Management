@@ -195,3 +195,21 @@ export type TagCreate = z.infer<typeof TagCreateSchema>;
 
 export const TagPatchSchema = z.object({ name: TagNameSchema });
 export type TagPatch = z.infer<typeof TagPatchSchema>;
+
+export const NameRepairDTOSchema = z.object({
+  table: z.enum(['documents', 'document_file_versions', 'document_revisions']),
+  column: z.enum(['original_name', 'old_value', 'new_value']),
+  rowId: z.string(),
+  documentId: z.string(),
+  before: z.string(),
+  after: z.string(),
+});
+export type NameRepairDTO = z.infer<typeof NameRepairDTOSchema>;
+
+export const NameRepairReportDTOSchema = z.object({
+  scanned: z.number().int().nonnegative(), // values examined
+  repairs: z.array(NameRepairDTOSchema),
+  applied: z.boolean(),
+  backupFile: z.string().nullable(),
+});
+export type NameRepairReportDTO = z.infer<typeof NameRepairReportDTOSchema>;

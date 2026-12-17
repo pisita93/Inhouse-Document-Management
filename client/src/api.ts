@@ -5,6 +5,7 @@ import type {
   DocumentTypeDTO,
   DocumentUpdate,
   ListQuery,
+  NameRepairReportDTO,
   RevisionDTO,
   FileVersionDTO,
   TagDTO,
@@ -221,5 +222,13 @@ export const documentTypesApi = {
 export const maintenanceApi = {
   sweepOrphans(): Promise<{ scanned: number; removed: number; bytesFreed: number }> {
     return request('/api/maintenance/orphans/sweep', { method: 'POST' });
+  },
+  /** Lists the garbled file names a repair would fix, without changing anything. */
+  checkFileNames(): Promise<NameRepairReportDTO> {
+    return request('/api/maintenance/file-names/repair?dryRun=1', { method: 'POST' });
+  },
+  /** Backs up the database, then fixes every garbled file name. */
+  repairFileNames(): Promise<NameRepairReportDTO> {
+    return request('/api/maintenance/file-names/repair', { method: 'POST' });
   },
 };
