@@ -43,7 +43,9 @@ function main(): void {
     tagsRepo,
     fileVersionsRepo,
     store,
+    db,
     fileRoot: cfg.fileRoot,
+    backupDir: path.join(path.dirname(cfg.dbPath), 'backups'),
     staticDir: fs.existsSync(staticDir) ? staticDir : undefined,
     testResetEnabled: process.env.E2E_RESET_ENABLED === '1',
   });

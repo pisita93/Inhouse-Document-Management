@@ -70,6 +70,8 @@ const MP4_MIN = Buffer.from(
 
 export interface MakeTestEnvOptions {
   testResetEnabled?: boolean;
+  /** Put a plain file where the backups folder should be, so backups fail. */
+  backupDirIsFile?: boolean;
 }
 
 export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
@@ -84,6 +86,8 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
   const tagsRepo = createTagsRepo(db);
   const fileVersionsRepo = createFileVersionsRepo(db);
   const store = createFileStore(path.join(tmp, 'file'));
+  const backupDir = path.join(tmp, 'db', 'backups');
+  if (opts.backupDirIsFile) fs.writeFileSync(backupDir, 'not a folder');
   const app: Express = buildApp({
     repo,
     documentTypesRepo,
@@ -91,7 +95,9 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     tagsRepo,
     fileVersionsRepo,
     store,
+    db,
     fileRoot: path.join(tmp, 'file'),
+    backupDir,
     testResetEnabled: opts.testResetEnabled,
   });
   return {
@@ -103,6 +109,7 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     tagsRepo,
     fileVersionsRepo,
     store,
+    backupDir,
     app,
     cleanup() {
       db.close();

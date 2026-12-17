@@ -14,6 +14,7 @@ import type { createDocumentTypesRepo } from './db/documentTypesRepo.js';
 import type { createTagsRepo } from './db/tagsRepo.js';
 import type { FileVersionsRepo } from './db/fileVersionsRepo.js';
 import type { FileStore } from './storage/fileStore.js';
+import type { DB } from './db/connection.js';
 
 export interface AppDeps {
   repo: ReturnType<typeof createDocumentsRepo>;
@@ -22,7 +23,10 @@ export interface AppDeps {
   tagsRepo: ReturnType<typeof createTagsRepo>;
   fileVersionsRepo: FileVersionsRepo;
   store: FileStore;
+  db: DB;
   fileRoot: string;
+  /** Where database backups are written, e.g. before a file name repair. */
+  backupDir: string;
   staticDir?: string;
   testResetEnabled?: boolean;
 }
@@ -50,7 +54,12 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));
   app.use(
     '/api/maintenance',
-    maintenanceRouter({ fileVersionsRepo: deps.fileVersionsRepo, fileRoot: deps.fileRoot }),
+    maintenanceRouter({
+      db: deps.db,
+      fileVersionsRepo: deps.fileVersionsRepo,
+      fileRoot: deps.fileRoot,
+      backupDir: deps.backupDir,
+    }),
   );
   if (deps.staticDir) {
     app.use(express.static(deps.staticDir));
