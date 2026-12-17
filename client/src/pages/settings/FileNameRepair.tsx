@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScanSearch, Wrench } from 'lucide-react';
 import { maintenanceApi } from '../../api.js';
-import type { NameRepairDTO } from '../../types.js';
+import type { NameRepairDTO, NameRepairReportDTO } from '../../types.js';
 import { Button } from '../../components/ui/Button.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { errorMessage } from '../../lib/errors.js';
@@ -10,34 +10,54 @@ const PREVIEW_LIMIT = 10;
 
 const fileNames = (n: number): string => `${n} ${n === 1 ? 'file name' : 'file names'}`;
 
-function RepairList({ repairs }: { repairs: readonly NameRepairDTO[] }) {
+/** Garbled names hold invisible C1 control characters (U+0080–U+009F); show them as marks. */
+const showControls = (name: string): string => name.replace(/[\u0080-\u009f]/g, '\uFFFD');
+
+interface Found {
+  repairs: readonly NameRepairDTO[];
+  count: number;
+}
+
+function RepairList({ repairs, count }: Found) {
   const shown = repairs.slice(0, PREVIEW_LIMIT);
-  const more = repairs.length - shown.length;
+  const more = count - shown.length;
   return (
     <>
       <ul className="settings-repairs" aria-label="File names to fix">
-        {shown.map((r) => (
-          <li key={`${r.table}:${r.rowId}:${r.column}`} className="settings-repairs__item">
-            <del className="settings-repairs__name dms-muted" title={r.before}>
-              {r.before}
-            </del>
-            <span aria-hidden> → </span>
-            <span className="settings-repairs__name" title={r.after}>
-              {r.after}
-            </span>
-          </li>
-        ))}
+        {shown.map((r) => {
+          const before = showControls(r.before);
+          return (
+            <li key={`${r.table}:${r.rowId}:${r.column}`} className="settings-repairs__item">
+              <span className="settings-repairs__name">
+                <span className="dms-visually-hidden">Current name: </span>
+                <del className="dms-muted" title={before}>
+                  {before}
+                </del>
+              </span>
+              <span aria-hidden> → </span>
+              <span className="settings-repairs__name" title={r.after}>
+                <span className="dms-visually-hidden">Fixed name: </span>
+                {r.after}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {more > 0 && <p className="dms-muted">and {more} more</p>}
     </>
   );
 }
 
+const toFound = (report: NameRepairReportDTO): Found => ({
+  repairs: report.repairs,
+  count: report.repairCount,
+});
+
 /** Settings → Maintenance: find file names stored garbled before Dec 2026, then fix them. */
 export function FileNameRepair() {
   const [checking, setChecking] = useState(false);
-  const [repairs, setRepairs] = useState<NameRepairDTO[] | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
+  const [status, setStatus] = useState('');
   const [checkError, setCheckError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -46,11 +66,12 @@ export function FileNameRepair() {
   const check = async () => {
     setChecking(true);
     setCheckError(null);
-    setStatus(null);
+    setStatus('');
+    setFound(null);
     try {
       const report = await maintenanceApi.checkFileNames();
-      setRepairs(report.repairs);
-      if (report.repairs.length === 0) setStatus('No garbled file names found.');
+      setFound(toFound(report));
+      if (report.repairCount === 0) setStatus('No garbled file names found.');
     } catch (e) {
       setCheckError(errorMessage(e));
     } finally {
@@ -64,8 +85,8 @@ export function FileNameRepair() {
     try {
       const report = await maintenanceApi.repairFileNames();
       const backup = report.backupFile ? ` Backup saved as ${report.backupFile}.` : '';
-      setStatus(`Fixed ${fileNames(report.repairs.length)}.${backup}`);
-      setRepairs(null);
+      setStatus(`Fixed ${fileNames(report.repairCount)}.${backup}`);
+      setFound(null);
       setConfirming(false);
     } catch (e) {
       setFixError(errorMessage(e));
@@ -74,7 +95,7 @@ export function FileNameRepair() {
     }
   };
 
-  const count = repairs?.length ?? 0;
+  const count = found?.count ?? 0;
 
   return (
     <div className="dms-card__section settings-repair">
@@ -95,10 +116,13 @@ export function FileNameRepair() {
           {checkError}
         </p>
       )}
-      {status && <p role="status">{status}</p>}
-      {repairs && count > 0 && (
+      {/* Always on the page, so screen readers announce text put into it later. */}
+      <p role="status" className="settings-repair__status">
+        {status}
+      </p>
+      {found && count > 0 && (
         <>
-          <RepairList repairs={repairs} />
+          <RepairList repairs={found.repairs} count={count} />
           <div>
             <Button
               variant="primary"

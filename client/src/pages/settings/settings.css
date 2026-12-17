@@ -100,6 +100,10 @@
   display: grid;
   gap: var(--dms-space-3);
 }
+/* Empty until there is a message: kept in the page (for screen readers) but out of the grid. */
+.settings-repair__status:empty {
+  position: absolute;
+}
 .settings-repairs {
   display: grid;
   gap: var(--dms-space-1);
