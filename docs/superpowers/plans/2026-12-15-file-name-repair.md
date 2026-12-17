@@ -244,6 +244,8 @@ Behaviour:
 
 1. Deploy, then open Settings → Maintenance → **Check file names** and read the list.
 2. **Fix {n} file names.** Note the backup file name it reports.
-3. To undo: stop the container, copy `DATA_DIR/db/backups/<backup>.db` over `DATA_DIR/db/receipts.db`, and start it
-   again. This also undoes anything edited after the fix, so do it straight away if at all.
+3. To undo: stop the container, delete `DATA_DIR/db/receipts.db-wal` and `DATA_DIR/db/receipts.db-shm` if they exist
+   (the database runs in WAL mode, and stale WAL frames would be replayed into the restored file), copy
+   `DATA_DIR/db/backups/<backup>.db` over `DATA_DIR/db/receipts.db`, and start it again. This also undoes anything
+   edited after the fix, so do it straight away if at all.
 4. Delete old backups by hand once you're satisfied; nothing removes them automatically.

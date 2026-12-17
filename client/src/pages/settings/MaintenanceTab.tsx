@@ -33,7 +33,7 @@ export function MaintenanceTab() {
   return (
     <SettingsSection
       title="Maintenance"
-      description="Housekeeping tasks for the file store. They never touch documents that still exist."
+      description="Housekeeping tasks for stored files and file names."
       error={error}
     >
       <div className="dms-card__section settings-task">

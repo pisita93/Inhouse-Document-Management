@@ -14,4 +14,10 @@ describe('MaintenanceTab', () => {
     expect(await screen.findByText('2 orphans')).toBeTruthy();
     expect(screen.getByText('2.0 KB')).toBeTruthy();
   });
+
+  it('does not claim the tasks leave existing documents untouched', () => {
+    render(<MaintenanceTab />);
+    expect(screen.queryByText(/never touch documents/i)).toBeNull();
+    expect(screen.getByText('Housekeeping tasks for stored files and file names.')).toBeTruthy();
+  });
 });
