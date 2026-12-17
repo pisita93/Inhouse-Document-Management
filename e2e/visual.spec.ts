@@ -84,10 +84,14 @@ async function seed(api: APIRequestContext): Promise<string> {
   return lastId;
 }
 
-/** Values that change on every run: upload dates, timestamps and the browser's PDF viewer. */
+/**
+ * Values that change on every run: upload dates, timestamps, date inputs that default to
+ * today (the Upload form's invoice date) and the browser's PDF viewer.
+ */
 function volatile(page: Page): Locator[] {
   return [
     page.locator('.browse-table__date'),
+    page.locator('input[type="date"]'),
     page.locator('.dms-dl dd.dms-mono'),
     page.locator('time'),
     page.locator('iframe'),
