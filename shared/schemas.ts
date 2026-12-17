@@ -208,7 +208,8 @@ export type NameRepairDTO = z.infer<typeof NameRepairDTOSchema>;
 
 export const NameRepairReportDTOSchema = z.object({
   scanned: z.number().int().nonnegative(), // values examined
-  repairs: z.array(NameRepairDTOSchema),
+  repairCount: z.number().int().nonnegative(), // all repairs found (or made)
+  repairs: z.array(NameRepairDTOSchema), // the first REPAIR_LIST_LIMIT of them
   applied: z.boolean(),
   backupFile: z.string().nullable(),
 });
