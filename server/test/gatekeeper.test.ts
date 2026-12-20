@@ -12,6 +12,7 @@ describe('gatekeeper', () => {
       .post('/api/documents')
       .field('metadata', JSON.stringify({ documentName: 'Doc', type: 'contract' }))
       .attach('file', env.fixtures.PNG_1x1, 'a.png');
+    expect(res.status).toBe(201);
     id = res.body.id;
   });
   afterEach(() => env.cleanup());
@@ -32,7 +33,12 @@ describe('gatekeeper', () => {
 
   it.each(routes)('%s is refused without a session', async (method, path) => {
     const url = path(id);
-    const req = method === 'GET' ? request(env.anonApp).get(url) : request(env.anonApp).post(url);
+    let req = method === 'GET' ? request(env.anonApp).get(url) : request(env.anonApp).post(url);
+    if (method === 'POST' && url === '/api/documents') {
+      req = req
+        .field('metadata', JSON.stringify({ documentName: 'Sneak', type: 'contract' }))
+        .attach('file', env.fixtures.PNG_1x1, 'sneak.png');
+    }
     const res = await req;
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('UNAUTHENTICATED');
