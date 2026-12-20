@@ -214,3 +214,39 @@ export const NameRepairReportDTOSchema = z.object({
   backupFile: z.string().nullable(),
 });
 export type NameRepairReportDTO = z.infer<typeof NameRepairReportDTOSchema>;
+
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z0-9._-]+$/);
+export const PasswordSchema = z.string().min(8).max(200);
+export const UserDTOSchema = z.object({
+  id: z.string().uuid(),
+  username: z.string(),
+  disabled: z.boolean(),
+  createdAt: z.string(),
+});
+export type UserDTO = z.infer<typeof UserDTOSchema>;
+
+export const SignInSchema = z.object({
+  username: z.string().trim().toLowerCase().min(1).max(40),
+  password: z.string().min(1).max(200),
+});
+export type SignIn = z.infer<typeof SignInSchema>;
+
+export const PasswordChangeSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: PasswordSchema,
+});
+export type PasswordChange = z.infer<typeof PasswordChangeSchema>;
+
+export const UserCreateSchema = z.object({ username: UsernameSchema, password: PasswordSchema });
+export type UserCreate = z.infer<typeof UserCreateSchema>;
+
+export const UserPatchSchema = z
+  .object({ disabled: z.boolean().optional(), password: PasswordSchema.optional() })
+  .refine((p) => p.disabled !== undefined || p.password !== undefined, 'nothing to change');
+export type UserPatch = z.infer<typeof UserPatchSchema>;

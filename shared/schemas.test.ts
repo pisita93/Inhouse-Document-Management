@@ -4,6 +4,8 @@ import {
   DocumentDTOSchema,
   DocumentUpdateSchema,
   ListQuerySchema,
+  UsernameSchema,
+  PasswordSchema,
   DOCUMENT_TYPES,
 } from './schemas.js';
 
@@ -141,5 +143,25 @@ describe('ListQuerySchema', () => {
 
   it('rejects a type that is not a valid type id', () => {
     expect(ListQuerySchema.safeParse({ type: 'Bad Type' }).success).toBe(false);
+  });
+});
+
+describe('UsernameSchema', () => {
+  it('lowercases and trims', () => {
+    expect(UsernameSchema.parse('  Pisit ')).toBe('pisit');
+  });
+
+  it('rejects spaces inside', () => {
+    expect(UsernameSchema.safeParse('pi sit').success).toBe(false);
+  });
+});
+
+describe('PasswordSchema', () => {
+  it('refuses 201 characters', () => {
+    expect(PasswordSchema.safeParse('a'.repeat(201)).success).toBe(false);
+  });
+
+  it('keeps spaces', () => {
+    expect(PasswordSchema.parse(' secret12 ')).toBe(' secret12 ');
   });
 });
