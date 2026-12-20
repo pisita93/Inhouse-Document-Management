@@ -1,7 +1,7 @@
 CREATE TABLE users (
   id             TEXT PRIMARY KEY,                 -- UUID
   username       TEXT NOT NULL UNIQUE,             -- stored lowercase
-  password_hash  TEXT NOT NULL,                    -- scrypt, self-describing format
+  password_hash  TEXT NOT NULL,                    -- scrypt, self-describing format (below)
   disabled_at    TEXT,                             -- NULL = active
   created_at     TEXT NOT NULL
 );
