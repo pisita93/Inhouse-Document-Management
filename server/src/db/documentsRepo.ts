@@ -1,4 +1,11 @@
 import { v4 as uuidv4 } from 'uuid';
+import {
+  SARA_AM,
+  SARA_AM_SPLIT,
+  escapeLike,
+  likeContains,
+  searchTerms,
+} from '../lib/searchTerms.js';
 import type { DB } from './connection.js';
 import type {
   DocumentDTO,
@@ -77,10 +84,35 @@ export interface ListResult {
 }
 
 function shortNoteToLike(pattern: string): string {
-  const escaped = pattern.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-  const withWildcards = escaped.replace(/\*/g, '%');
+  const withWildcards = escapeLike(pattern).replace(/\*/g, '%');
   return withWildcards.includes('%') ? withWildcards : `%${withWildcards}%`;
 }
+
+const withPlainSaraAm = (sql: string): string =>
+  `replace(${sql}, '${SARA_AM_SPLIT}', '${SARA_AM}')`;
+
+const NAME_TEXT = withPlainSaraAm('d.document_name');
+
+/**
+ * Everything a search looks in, one field per line. Search words never contain a line break,
+ * so a word can't match across two fields. Read from the tables themselves, not from
+ * documents_fts, whose copy of the tag names isn't updated when a tag is renamed.
+ */
+const SEARCH_TEXT = withPlainSaraAm(
+  `(${[
+    'd.document_name',
+    "COALESCE(d.note, '')",
+    "COALESCE(d.short_note, '')",
+    'd.original_name',
+    "COALESCE((SELECT c.name FROM categories c WHERE c.id = d.category_id), '')",
+    `COALESCE((SELECT GROUP_CONCAT(t.name, char(10)) FROM tags t
+               JOIN document_tags dt ON dt.tag_id = t.id WHERE dt.document_id = d.id), '')`,
+  ].join(' || char(10) || ')})`,
+);
+
+/** SQL that is true when `text` contains each of the `count` bound LIKE patterns. */
+const containsAll = (text: string, count: number): string =>
+  Array.from({ length: count }, () => `${text} LIKE ? ESCAPE '\\'`).join(' AND ');
 
 function str(v: unknown): string | null {
   return v === null || v === undefined ? null : String(v);
@@ -136,17 +168,24 @@ export function createDocumentsRepo(db: DB) {
       WHERE r.document_id = ? ORDER BY r.changed_at DESC, r.rowid DESC`,
   );
 
-  function buildListSQL(q: ListQuery): { sql: string; countSQL: string; params: unknown[] } {
+  function buildListSQL(q: ListQuery): {
+    sql: string;
+    countSQL: string;
+    params: unknown[];
+    orderParams: unknown[];
+  } {
     const where: string[] = [];
     const params: unknown[] = [];
-    let fromClause = 'FROM documents d';
+    const orderParams: unknown[] = [];
     let orderBy = 'ORDER BY d.document_date DESC, d.created_at DESC';
 
-    if (q.q) {
-      fromClause += ' JOIN documents_fts f ON f.rowid = d.rowid';
-      where.push('f.documents_fts MATCH ?');
-      params.push(`${q.q.replace(/["*]/g, '')}*`);
-      orderBy = 'ORDER BY bm25(documents_fts)';
+    const patterns = searchTerms(q.q ?? '').map(likeContains);
+    if (patterns.length > 0) {
+      where.push(containsAll(SEARCH_TEXT, patterns.length));
+      params.push(...patterns);
+      // Documents with every word in the name come first.
+      orderBy = `ORDER BY (${containsAll(NAME_TEXT, patterns.length)}) DESC, d.document_date DESC, d.created_at DESC`;
+      orderParams.push(...patterns);
     }
     if (q.type) {
       where.push('d.type = ?');
@@ -193,9 +232,9 @@ export function createDocumentsRepo(db: DB) {
     }
 
     const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const sql = `SELECT d.* ${fromClause} ${whereClause} ${orderBy} LIMIT ? OFFSET ?`;
-    const countSQL = `SELECT COUNT(DISTINCT d.id) AS c ${fromClause} ${whereClause}`;
-    return { sql, countSQL, params };
+    const sql = `SELECT d.* FROM documents d ${whereClause} ${orderBy} LIMIT ? OFFSET ?`;
+    const countSQL = `SELECT COUNT(*) AS c FROM documents d ${whereClause}`;
+    return { sql, countSQL, params, orderParams };
   }
 
   function attachJoins(rows: DocumentRow[]): DocumentDTO[] {
@@ -304,9 +343,11 @@ export function createDocumentsRepo(db: DB) {
     },
 
     list(q: ListQuery): ListResult {
-      const { sql, countSQL, params } = buildListSQL(q);
+      const { sql, countSQL, params, orderParams } = buildListSQL(q);
       const offset = (q.page - 1) * q.pageSize;
-      const rows = db.prepare(sql).all(...params, q.pageSize, offset) as DocumentRow[];
+      const rows = db
+        .prepare(sql)
+        .all(...params, ...orderParams, q.pageSize, offset) as DocumentRow[];
       const total = (db.prepare(countSQL).get(...params) as { c: number }).c;
       return {
         items: attachJoins(rows),
