@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { api, authApi, tagsApi, categoriesApi, documentTypesApi, maintenanceApi } from './api.js';
+import {
+  api,
+  authApi,
+  tagsApi,
+  categoriesApi,
+  documentTypesApi,
+  maintenanceApi,
+  usersApi,
+} from './api.js';
 import { onUnauthenticated } from './lib/authEvents.js';
 import { xhrUpload } from './lib/xhrUpload.js';
 
@@ -338,6 +346,34 @@ describe('maintenanceApi', () => {
     [url, init] = lastFetchCall();
     expect(url).toBe('/api/maintenance/file-names/repair');
     expect(init.method).toBe('POST');
+  });
+});
+
+describe('usersApi', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('usersApi.update sends PATCH /api/users/:id with the patch', async () => {
+    mockResponses({ status: 200, jsonBody: { id: 'u2', disabled: true } });
+    await expect(usersApi.update('u2', { disabled: true })).resolves.toEqual({
+      id: 'u2',
+      disabled: true,
+    });
+    const [url, init] = lastFetchCall();
+    expect(url).toBe('/api/users/u2');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({ disabled: true });
+  });
+
+  it('list GETs /api/users and create POSTs username and password', async () => {
+    mockResponses({ status: 200, jsonBody: [{ id: 'u1' }] });
+    await expect(usersApi.list()).resolves.toEqual([{ id: 'u1' }]);
+    expect(lastFetchCall()[0]).toBe('/api/users');
+
+    await usersApi.create('ann', ' secret12 ');
+    const [url, init] = lastFetchCall();
+    expect(url).toBe('/api/users');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ username: 'ann', password: ' secret12 ' });
   });
 });
 

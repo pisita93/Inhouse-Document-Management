@@ -10,6 +10,7 @@ import type {
   FileVersionDTO,
   TagDTO,
   UserDTO,
+  UserPatch,
 } from './types.js';
 
 import { apiErrorFromBody } from './lib/apiError.js';
@@ -142,6 +143,26 @@ export const authApi = {
       method: 'POST',
       headers: JSON_HEADERS,
       body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+};
+
+export const usersApi = {
+  list(): Promise<UserDTO[]> {
+    return request('/api/users');
+  },
+  create(username: string, password: string): Promise<UserDTO> {
+    return request('/api/users', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ username, password }),
+    });
+  },
+  update(id: string, patch: UserPatch): Promise<UserDTO> {
+    return request(`/api/users/${id}`, {
+      method: 'PATCH',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(patch),
     });
   },
 };

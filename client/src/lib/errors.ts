@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
   ABORTED: 'Upload cancelled.',
   BAD_CREDENTIALS: 'Wrong username or password.',
   UNAUTHENTICATED: 'Your session has ended. Sign in again.',
+  USERNAME_TAKEN: 'That username is already taken.',
+  CANNOT_DISABLE_SELF: "You can't switch off your own account.",
   FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 
