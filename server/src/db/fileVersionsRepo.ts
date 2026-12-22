@@ -53,7 +53,8 @@ const stemOf = (filename: string): string => path.basename(filename, path.extnam
  */
 export function createFileVersionsRepo(db: DB) {
   const currentStmt = db.prepare(
-    `SELECT filename, original_name, mime_type, size_bytes, created_at FROM documents WHERE id = ?`,
+    `SELECT filename, original_name, mime_type, size_bytes, created_at FROM documents
+      WHERE id = ? AND deleted_at IS NULL`,
   );
   const countStmt = db.prepare(
     `SELECT COUNT(*) AS c FROM document_file_versions WHERE document_id = ?`,
@@ -116,7 +117,7 @@ export function createFileVersionsRepo(db: DB) {
   );
 
   return {
-    /** Archives the current file and makes `next` current. Null if the document doesn't exist. */
+    /** Archives the current file and makes `next` current. Null if the document doesn't exist or was deleted. */
     replaceFile(
       documentId: string,
       next: StoredFile,
@@ -163,7 +164,8 @@ export function createFileVersionsRepo(db: DB) {
       return (versionsStmt.all(documentId) as VersionRow[]).map((r) => r.filename);
     },
 
-    /** Stems of every stored file: current files plus archived versions. */
+    /** Stems of every stored file: current files plus archived versions, those of
+     * documents in the recycle bin included. */
     allFileStems(): string[] {
       const rows = db
         .prepare(

@@ -15,7 +15,7 @@ import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
 import type { createCategoriesRepo } from '../db/categoriesRepo.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
 import type { FileVersionsRepo } from '../db/fileVersionsRepo.js';
-import { splitFilename, type FileStore } from '../storage/fileStore.js';
+import type { FileStore } from '../storage/fileStore.js';
 
 interface Deps {
   repo: ReturnType<typeof createDocumentsRepo>;
@@ -260,17 +260,12 @@ export function documentsRouter(deps: Deps): Router {
     }
   });
 
-  r.delete('/:id', async (req, res, next) => {
+  // Moves it to the recycle bin; routes/bin.ts restores it or removes it for good.
+  r.delete('/:id', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      const dto = repo.getById(id);
-      if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      // Read the archived names first: deleting the row cascades to the archive rows.
-      const filenames = [dto.filename, ...deps.fileVersionsRepo.archivedFilenames(id)];
-      repo.delete(id);
-      for (const filename of filenames) {
-        const { stem, ext } = splitFilename(filename);
-        await store.unlink(stem, ext, dto.createdAt);
+      if (!repo.softDelete(id, requireUser(req).id, new Date().toISOString())) {
+        throw new ApiError(404, 'NOT_FOUND', 'document not found');
       }
       res.status(204).end();
     } catch (e) {

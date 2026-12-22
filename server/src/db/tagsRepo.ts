@@ -28,13 +28,15 @@ export function createTagsRepo(db: DB) {
   const getByNameStmt = db.prepare(`SELECT * FROM tags WHERE name = ? COLLATE NOCASE`);
   const getByIdStmt = db.prepare(`SELECT * FROM tags WHERE id = ?`);
   const listAllStmt = db.prepare(
-    `SELECT t.*, COUNT(dt.tag_id) AS usage_count
+    `SELECT t.*, COUNT(d.id) AS usage_count
      FROM tags t LEFT JOIN document_tags dt ON dt.tag_id = t.id
+     LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL
      GROUP BY t.id ORDER BY t.name`,
   );
   const listQueryStmt = db.prepare(
-    `SELECT t.*, COUNT(dt.tag_id) AS usage_count
+    `SELECT t.*, COUNT(d.id) AS usage_count
      FROM tags t LEFT JOIN document_tags dt ON dt.tag_id = t.id
+     LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL
      WHERE t.name LIKE ? COLLATE NOCASE
      GROUP BY t.id ORDER BY t.name LIMIT 50`,
   );

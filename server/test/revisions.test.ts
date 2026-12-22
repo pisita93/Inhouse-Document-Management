@@ -89,7 +89,7 @@ describe('documentsRepo.update', () => {
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Old'), categoryId: null, tagNames: [] });
       env.repo.update('id1', { documentName: 'New' }, null);
-      env.repo.delete('id1');
+      env.db.prepare('DELETE FROM documents WHERE id = ?').run('id1');
       expect(env.repo.getRevisions('id1').length).toBe(0);
     } finally {
       env.cleanup();
