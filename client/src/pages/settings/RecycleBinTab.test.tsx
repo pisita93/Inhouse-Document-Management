@@ -86,6 +86,48 @@ describe('RecycleBinTab', () => {
     await waitFor(() => expect(screen.queryByText('Lease')).toBeNull());
     expect(mockApi.remove).toHaveBeenCalledWith('d1');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('Deleted Lease for good.');
+    expect(document.activeElement).toBe(status);
+  });
+
+  it('moves focus to the message after restoring, since the button is gone', async () => {
+    mockApi.restore.mockResolvedValue({ id: 'd1' } as DocumentDTO);
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Lease' }));
+    await screen.findByRole('link', { name: 'Lease' });
+    expect(document.activeElement).toBe(screen.getByRole('status'));
+  });
+
+  it('keeps each button busy until its own restore is done', async () => {
+    const finish: Record<string, () => void> = {};
+    mockApi.restore.mockImplementation(
+      (id) =>
+        new Promise((resolve) => {
+          finish[id] = () => resolve({ id } as DocumentDTO);
+        }),
+    );
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Lease' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore ค่าไฟ' }));
+    finish.d1!();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Restore Lease' })).toBeNull());
+    const other = screen.getByRole('button', { name: 'Restore ค่าไฟ' }) as HTMLButtonElement;
+    expect(other.disabled).toBe(true);
+  });
+
+  it('drops a document someone else restored when deleting it forever fails', async () => {
+    mockApi.remove.mockRejectedValue({ code: 'NOT_FOUND' });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Lease forever' }));
+    mockApi.list.mockResolvedValue({ items: [BILL] });
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete forever' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Lease is no longer in the recycle bin.',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Lease')).toBeNull());
   });
 
   it('shows an error in the dialog and keeps the document', async () => {

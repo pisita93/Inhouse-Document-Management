@@ -4,7 +4,10 @@ import path from 'node:path';
 import request from 'supertest';
 import { deleteForever, purgeExpired, startPurgeSchedule } from '../src/bin/purge.js';
 import { sweepOrphans } from '../src/storage/orphanSweep.js';
-import { splitFilename } from '../src/storage/fileStore.js';
+import { openDatabase } from '../src/db/connection.js';
+import { createDocumentsRepo } from '../src/db/documentsRepo.js';
+import { createFileVersionsRepo } from '../src/db/fileVersionsRepo.js';
+import { createFileStore, splitFilename } from '../src/storage/fileStore.js';
 import { makeTestEnv } from './helpers.js';
 import { addDocument, CREATED_AT, uuid } from './backupHelpers.js';
 
@@ -254,20 +257,60 @@ describe('purge', () => {
     expect(await deleteForever(deps(), uuid(1))).toBe(true);
   });
 
-  it('runs at once and every hour until stopped, and survives a failure', () => {
+  it('waits a day after startup, then runs every hour until stopped, and survives a failure', () => {
     vi.useFakeTimers({ now: NOW });
     const expiredIds = vi.spyOn(env.repo, 'expiredIds').mockImplementationOnce(() => {
       throw new Error('database is locked');
     });
     const stop = startPurgeSchedule(deps());
+    vi.advanceTimersByTime(DAY - 1);
+    expect(expiredIds).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(expiredIds).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(HOUR);
     expect(expiredIds).toHaveBeenCalledTimes(2);
     expect(expiredIds).toHaveBeenLastCalledWith(
-      new Date(NOW.getTime() + HOUR - 30 * DAY).toISOString(),
+      new Date(NOW.getTime() + HOUR - 29 * DAY).toISOString(),
     );
     stop();
     vi.advanceTimersByTime(5 * HOUR);
     expect(expiredIds).toHaveBeenCalledTimes(2);
   });
+
+  it('stopped within the first day, never runs', () => {
+    vi.useFakeTimers({ now: NOW });
+    const expiredIds = vi.spyOn(env.repo, 'expiredIds');
+    startPurgeSchedule(deps())();
+    vi.advanceTimersByTime(3 * DAY);
+    expect(expiredIds).not.toHaveBeenCalled();
+  });
+});
+
+it('a document gone from the bin can be restored from a backup of a night it was in the bin', async () => {
+  await addDocument(env, { id: uuid(1), bytes: Buffer.from('lease') });
+  env.repo.softDelete(uuid(1), env.user.id, daysAgo(31));
+  await env.backup!.run();
+  await purgeExpired(deps(), NOW);
+  expect(fs.existsSync(live(1))).toBe(false);
+
+  // The README's steps: a new folder with the backed-up files and that night's database.
+  const from = `${env.tmp}-backup`;
+  const to = path.join(env.tmp, 'restored');
+  const night = fs.readdirSync(path.join(from, 'db')).find((f) => f.startsWith('nightly-'))!;
+  fs.mkdirSync(path.join(to, 'db'), { recursive: true });
+  fs.cpSync(path.join(from, 'file'), path.join(to, 'file'), { recursive: true });
+  fs.copyFileSync(path.join(from, 'db', night), path.join(to, 'db', 'receipts.db'));
+  const db = openDatabase(path.join(to, 'db', 'receipts.db'));
+  const store = createFileStore(path.join(to, 'file'));
+  const repo = createDocumentsRepo(db);
+  const stop = startPurgeSchedule({ repo, fileVersionsRepo: createFileVersionsRepo(db), store });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(repo.restore(uuid(1))).toBe(true);
+    expect(repo.getById(uuid(1))?.documentName).toBe('Document');
+    expect(fs.readFileSync(store.derivePath(uuid(1), 'pdf', CREATED_AT), 'utf8')).toBe('lease');
+  } finally {
+    stop();
+    db.close();
+  }
 });

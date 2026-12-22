@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { binApi } from '../../api.js';
@@ -13,12 +13,18 @@ import { IconAction, SettingsSection } from './common.js';
 const messageFor = (e: unknown, doc: DeletedDocumentDTO): string =>
   errorMessage(e, { NOT_FOUND: `${doc.documentName} is no longer in the recycle bin.` });
 
+interface Done {
+  action: 'restored' | 'removed';
+  doc: DeletedDocumentDTO;
+}
+
 export function RecycleBinTab() {
   const [items, setItems] = useState<DeletedDocumentDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [restored, setRestored] = useState<DeletedDocumentDTO | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [restoringIds, setRestoringIds] = useState<ReadonlySet<string>>(new Set());
   const [removing, setRemoving] = useState<DeletedDocumentDTO | null>(null);
+  const [isRemoveBusy, setIsRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const reload = useCallback(
@@ -33,37 +39,45 @@ export function RecycleBinTab() {
     void reload();
   }, [reload]);
 
+  // The row that had focus is gone. Leave focus alone if it has already moved on.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done && document.activeElement === document.body) statusRef.current?.focus();
+  }, [done]);
+
   const drop = (doc: DeletedDocumentDTO) =>
     setItems((list) => list?.filter((d) => d.id !== doc.id) ?? null);
 
   async function restore(doc: DeletedDocumentDTO) {
     setError(null);
-    setRestored(null);
-    setBusyId(doc.id);
+    setDone(null);
+    setRestoringIds((ids) => new Set([...ids, doc.id]));
     try {
       await binApi.restore(doc.id);
       drop(doc);
-      setRestored(doc);
+      setDone({ action: 'restored', doc });
     } catch (e) {
       setError(messageFor(e, doc));
       // Someone else may have restored or removed it.
       await reload();
     } finally {
-      setBusyId(null);
+      setRestoringIds((ids) => new Set([...ids].filter((id) => id !== doc.id)));
     }
   }
 
   async function removeForever(doc: DeletedDocumentDTO) {
     setRemoveError(null);
-    setBusyId(doc.id);
+    setIsRemoveBusy(true);
     try {
       await binApi.remove(doc.id);
       drop(doc);
       setRemoving(null);
+      setDone({ action: 'removed', doc });
     } catch (e) {
       setRemoveError(messageFor(e, doc));
+      await reload();
     } finally {
-      setBusyId(null);
+      setIsRemoveBusy(false);
     }
   }
 
@@ -73,12 +87,13 @@ export function RecycleBinTab() {
       description="Deleted documents stay here for 30 days. After that they are removed for good."
       error={error}
     >
-      <p role="status" className="settings-bin__status">
-        {restored && (
+      <p ref={statusRef} role="status" tabIndex={-1} className="settings-bin__status">
+        {done?.action === 'restored' && (
           <>
-            Restored <Link to={`/documents/${restored.id}`}>{restored.documentName}</Link>.
+            Restored <Link to={`/documents/${done.doc.id}`}>{done.doc.documentName}</Link>.
           </>
         )}
+        {done?.action === 'removed' && `Deleted ${done.doc.documentName} for good.`}
       </p>
       {items?.length === 0 && (
         <EmptyState
@@ -101,7 +116,7 @@ export function RecycleBinTab() {
               <BinRow
                 key={doc.id}
                 doc={doc}
-                busy={busyId === doc.id && removing === null}
+                busy={restoringIds.has(doc.id)}
                 onRestore={() => restore(doc)}
                 onRemove={() => {
                   setRemoveError(null);
@@ -118,7 +133,7 @@ export function RecycleBinTab() {
         title={`Delete “${removing?.documentName ?? ''}” forever?`}
         confirmLabel="Delete forever"
         tone="danger"
-        busy={removing !== null && busyId === removing.id}
+        busy={isRemoveBusy}
         error={removeError}
         onCancel={() => setRemoving(null)}
         onConfirm={() => removing && void removeForever(removing)}

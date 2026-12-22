@@ -89,8 +89,8 @@ export function TagsTab() {
           await run(() => tagsApi.remove(target.id));
         }}
       >
-        It will be removed from {usage(deleting?.usageCount ?? 0)}. The documents themselves are
-        kept.
+        It will be removed from {usage(deleting?.usageCount ?? 0)}, and from any in the recycle bin.
+        The documents themselves are kept.
       </ConfirmDialog>
     </SettingsSection>
   );

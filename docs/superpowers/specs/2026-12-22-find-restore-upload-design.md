@@ -38,7 +38,7 @@ function only this app has. _FTS5 trigram:_ can't find words under three charact
 - **Settings → Recycle bin** lists deleted documents: name, who deleted it, when, and how many days are left. Each has
   **Restore** and **Delete forever** (with a confirmation).
 - Restoring brings back everything: tags, category, history, and every file version.
-- After 30 days the app deletes it for good, files included. It checks at startup and every hour.
+- After 30 days the app deletes it for good, files included. It checks every hour, starting a day after startup, so that a database restored from a backup can be rescued first.
 - Deleted documents stay in the nightly backup until they are gone for good, and then as long as before.
 - The confirmation when deleting says: "It moves to the recycle bin, where you can restore it for 30 days."
 

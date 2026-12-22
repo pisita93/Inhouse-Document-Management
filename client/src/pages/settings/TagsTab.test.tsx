@@ -52,7 +52,8 @@ describe('TagsTab', () => {
     mockApi.remove.mockResolvedValue(undefined);
     render(<TagsTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete finance' }));
-    expect(screen.getByRole('alertdialog').textContent).toContain('3 documents');
+    const text = screen.getByRole('alertdialog').textContent;
+    expect(text).toContain('3 documents, and from any in the recycle bin');
     fireEvent.click(screen.getByRole('button', { name: 'Delete tag' }));
     await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('t1'));
   });

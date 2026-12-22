@@ -6,6 +6,12 @@ import { BIN_DAYS, DAY_MS } from './retention.js';
 
 const CHECK_EVERY_MS = 60 * 60_000;
 
+/**
+ * A database restored from a backup can hold documents whose 30 days are long over. Waiting a
+ * day after startup leaves time to take them out of the recycle bin before they are removed.
+ */
+const FIRST_CHECK_AFTER_MS = DAY_MS;
+
 export interface PurgeDeps {
   repo: ReturnType<typeof createDocumentsRepo>;
   fileVersionsRepo: FileVersionsRepo;
@@ -53,7 +59,7 @@ export async function purgeExpired(deps: PurgeDeps, now: Date): Promise<number> 
   return removed;
 }
 
-/** Purges now and then every hour. Returns a function that stops it. */
+/** Purges a day after startup, and then every hour. Returns a function that stops it. */
 export function startPurgeSchedule(
   deps: PurgeDeps,
   now: () => Date = () => new Date(),
@@ -63,8 +69,15 @@ export function startPurgeSchedule(
       logger.error({ err }, 'emptying the recycle bin failed; trying again in an hour');
     });
   };
-  purge();
-  const timer = setInterval(purge, CHECK_EVERY_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  let hourly: NodeJS.Timeout | undefined;
+  const first = setTimeout(() => {
+    purge();
+    hourly = setInterval(purge, CHECK_EVERY_MS);
+    hourly.unref();
+  }, FIRST_CHECK_AFTER_MS);
+  first.unref();
+  return () => {
+    clearTimeout(first);
+    clearInterval(hourly);
+  };
 }

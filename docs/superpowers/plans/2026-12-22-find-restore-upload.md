@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No new npm runtime dependencies.
-- 30 days in the bin; 50 files per upload; purge at startup and hourly.
+- 30 days in the bin; 50 files per upload; purge hourly, starting a day after startup.
 - Search terms are always bound parameters with `\`, `%` and `_` escaped.
 - Client: `--dms-*` tokens, no inline styles, Lucide icons, `ConfirmDialog` for destructive actions, `lib/format.ts`.
 - Part 4 sample files and their text never enter the repository.
@@ -113,7 +113,7 @@ export function startPurgeSchedule(deps: PurgeDeps, now?: () => Date): () => voi
   - Restore brings back tags, category, note, history and an archived version's bytes. A category deleted meanwhile comes back as none.
   - Delete forever removes the row and every version's file; it answers 404 for a document that isn't in the bin.
   - `purgeExpired`: 29 days stays, 31 days goes. A document restored after `expiredIds` was read stays.
-  - One failing file is logged and the other documents are still purged. The schedule runs at start and hourly (fake timers), and a failure doesn't stop startup.
+  - One failing file is logged and the other documents are still purged. The schedule runs a day after start and then hourly (fake timers), and a failure doesn't stop startup.
   - The nightly backup still copies the files of deleted documents.
   - All `/api/bin` routes answer 401 without a session.
 - [ ] **Step 2:** Run the three files. Expected: FAIL.
