@@ -11,6 +11,8 @@ import { createTagsRepo } from './db/tagsRepo.js';
 import { createFileVersionsRepo } from './db/fileVersionsRepo.js';
 import { createUsersRepo } from './db/usersRepo.js';
 import { createSessionsRepo } from './db/sessionsRepo.js';
+import { startBackupSchedule } from './backup/schedule.js';
+import { createBackupService } from './backup/service.js';
 import { createFileStore } from './storage/fileStore.js';
 import { buildApp } from './app.js';
 import { ensureAccounts } from './auth/bootstrap.js';
@@ -48,6 +50,10 @@ async function main(): Promise<void> {
   sessionsRepo.deleteExpired(now);
   await ensureAccounts({ usersRepo, sessionsRepo }, cfg.auth, now);
 
+  const backup = cfg.backupDir
+    ? createBackupService({ db, live: store, fileVersionsRepo, backupDir: cfg.backupDir })
+    : undefined;
+
   const staticDir = path.resolve(process.cwd(), 'client/dist');
   const app = buildApp({
     repo,
@@ -61,6 +67,7 @@ async function main(): Promise<void> {
     db,
     fileRoot: cfg.fileRoot,
     backupDir: dbBackupsDir,
+    backup,
     staticDir: fs.existsSync(staticDir) ? staticDir : undefined,
     testResetEnabled: process.env.E2E_RESET_ENABLED === '1',
   });
@@ -69,9 +76,12 @@ async function main(): Promise<void> {
     logger.info({ port: cfg.port }, 'listening');
   });
 
+  const stopBackups = backup ? startBackupSchedule(backup) : undefined;
+
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {
     process.on(sig, () => {
       logger.info({ sig }, 'shutting down');
+      stopBackups?.();
       server.close(() => {
         db.close();
         process.exit(0);

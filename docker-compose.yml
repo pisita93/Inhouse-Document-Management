@@ -8,9 +8,14 @@ services:
       - '5900:5900'
     volumes:
       - /volume1/docker/Document-Management:/data
+      # Create this folder on the NAS first: the container can't start without it.
+      - /volume1/docker/DMS-Backup:/backup
     environment:
       - PORT=5900
       - DATA_DIR=/data
+      - BACKUP_DIR=/backup
+      # The nightly backup runs at 02:00 in this time zone.
+      - TZ=Asia/Bangkok
       - NODE_ENV=production
       # Values come from the stack's environment variables in Portainer. Never write a password here.
       # First start only: the account created when there are none. Remove after it exists.
