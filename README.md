@@ -61,19 +61,15 @@ They reset it for you in **Settings → Accounts**. No restart is needed.
 
 ### Forgot password: nobody can sign in
 
-1. In `docker-compose.yml` in the repository, remove the `#` in front of the
-   `DMS_RECOVER_USERNAME` and `DMS_RECOVER_PASSWORD` lines, then commit and push
-   to `main`. Do not write the password into the file.
-2. In Portainer, open the stack, add `DMS_RECOVER_USERNAME` (an existing
+1. In Portainer, open the stack, add `DMS_RECOVER_USERNAME` (an existing
    account) and `DMS_RECOVER_PASSWORD` (8–200 characters) under **Environment
    variables**, and click **Pull and redeploy**.
-3. Sign in with that password. The account is switched back on if it was off,
+2. Sign in with that password. The account is switched back on if it was off,
    and it is signed out everywhere else.
-4. Delete both variables from Portainer and click **Pull and redeploy** again.
+3. Delete both variables from Portainer and click **Pull and redeploy** again.
    Then change the password in **Settings → Accounts**.
-5. Comment the two lines out again, commit and push.
 
-Do not skip step 4: while the variables are set, **every** start (including a
+Do not skip step 3: while the variables are set, **every** start (including a
 NAS reboot) signs that person out and puts the recovery password back. The
 server logs a warning each time. An unknown username, or only one of the two
 variables, stops the server from starting.
