@@ -236,6 +236,38 @@ describe('backup service', () => {
     expect(fs.readdirSync(path.join(backupDir, 'db'))).toEqual(['nightly-20260115.db']);
   });
 
+  it('a full disk still removes expired copies, so the next try has more space', async () => {
+    const dbDir = path.join(backupDir, 'db');
+    const service = makeService();
+    await service.run();
+    const oldest = path.join(dbDir, 'nightly-20260115.db');
+    for (let day = 1; day < 30; day++) {
+      const date = new Date(2026, 0, 15 + day);
+      const name = `nightly-2026${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}.db`;
+      fs.copyFileSync(oldest, path.join(dbDir, name));
+    }
+    expect(fs.readdirSync(dbDir)).toHaveLength(30);
+
+    // Enough space for the database on day 31, but not for the new file.
+    later(30 * 24 * HOUR);
+    await addDocument(env, { id: uuid(1) });
+    let checks = 0;
+    const full = makeService({
+      freeBytes: async () => (checks++ === 0 ? Number.MAX_SAFE_INTEGER : 0),
+    });
+    await full.run();
+    expect(full.status().lastError?.code).toBe('NO_SPACE');
+    expect(fs.existsSync(oldest)).toBe(false);
+    expect(fs.readdirSync(dbDir)).toHaveLength(30);
+  });
+
+  it('removes nothing after any other failure', async () => {
+    vi.mocked(cleanUpModule.cleanUp).mockClear();
+    vi.mocked(snapshot.createSnapshot).mockRejectedValueOnce(new Error('something else'));
+    await makeService().run();
+    expect(cleanUpModule.cleanUp).not.toHaveBeenCalled();
+  });
+
   it('is overdue 48 hours after the last good backup', async () => {
     const service = makeService();
     await service.run();

@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { DB } from './connection.js';
 import type { TagDTO } from '../../../shared/schemas.js';
+import { tidyText } from '../../../shared/text.js';
 
 interface Row {
   id: string;
@@ -43,7 +44,7 @@ export function createTagsRepo(db: DB) {
   const repo = {
     list({ q }: { q?: string }): TagDTO[] {
       if (q && q.length > 0) {
-        return (listQueryStmt.all(`%${q}%`) as ListRow[]).map(listRowToDTO);
+        return (listQueryStmt.all(`%${tidyText(q).toLowerCase()}%`) as ListRow[]).map(listRowToDTO);
       }
       return (listAllStmt.all() as ListRow[]).map(listRowToDTO);
     },

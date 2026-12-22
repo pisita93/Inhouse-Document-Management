@@ -5,8 +5,8 @@ import path from 'node:path';
 export const E2E_USERNAME = 'e2e';
 export const E2E_PASSWORD = 'e2e-password';
 
-/** The signed-in cookie every spec starts with. Ignored by git. */
-export const STORAGE_STATE = path.resolve('e2e/.auth/state.json');
+/** The signed-in cookie every spec starts with, one per server. Ignored by git. */
+export const STORAGE_STATE = path.resolve(`e2e/.auth/state-${process.env.E2E_PORT ?? '5900'}.json`);
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
   const context = await request.newContext({ baseURL: config.projects[0]!.use.baseURL });

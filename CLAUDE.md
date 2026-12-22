@@ -53,7 +53,7 @@ Database backups: the file name repair (Settings → Maintenance, `db/fileNameRe
 
 Nightly backup (`server/src/backup/`): off unless `BACKUP_DIR` is set. `service.ts` runs snapshot → copy files → clean up, `schedule.ts` decides when. It only reads from `DATA_DIR/file`, deletes only its own file names inside `BACKUP_DIR`, and removes a backed-up file only when no kept nightly database lists it.
 
-E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a temp `DATA_DIR` and `E2E_RESET_ENABLED=1`, which exposes `POST /api/test/reset` for per-test cleanup. Single worker, no parallelism.
+E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a temp `DATA_DIR` and `E2E_RESET_ENABLED=1`, which exposes `POST /api/test/reset` for per-test cleanup. Single worker, no parallelism. To save time locally, run the two browsers side by side with `--project` and a different `E2E_PORT` and `--output` for each.
 
 ## UI conventions
 

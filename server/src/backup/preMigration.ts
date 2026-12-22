@@ -2,7 +2,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { DB } from '../db/connection.js';
 import { pendingMigrations } from '../db/migrations.js';
-import { PRE_MIGRATION_NAME, preMigrationName } from './names.js';
+import { PRE_MIGRATION_LEFTOVER, PRE_MIGRATION_NAME, preMigrationName } from './names.js';
 import { createSnapshot } from './snapshot.js';
 
 const KEEP = 5;
@@ -32,7 +32,12 @@ export async function backupBeforeMigrations(
   const name = preMigrationName(now);
   await createSnapshot(db, path.join(dir, name));
 
-  const copies = (await fsp.readdir(dir)).filter((f) => PRE_MIGRATION_NAME.test(f)).sort();
-  for (const old of copies.slice(0, -KEEP)) await fsp.rm(path.join(dir, old), { force: true });
+  const names = await fsp.readdir(dir);
+  const surplus = names
+    .filter((f) => PRE_MIGRATION_NAME.test(f))
+    .sort()
+    .slice(0, -KEEP);
+  const leftovers = names.filter((f) => PRE_MIGRATION_LEFTOVER.test(f));
+  for (const f of [...surplus, ...leftovers]) await fsp.rm(path.join(dir, f), { force: true });
   return name;
 }

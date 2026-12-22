@@ -117,7 +117,7 @@ export function BrowsePage() {
         <DebouncedInput
           search
           aria-label="Search documents"
-          placeholder="Search names, notes and tags"
+          placeholder="Search names, notes, tags and more"
           value={filters.q}
           onCommit={(q) => update({ q })}
         />

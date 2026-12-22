@@ -73,6 +73,13 @@ describe('tagsRepo', () => {
     expect(repo.list({ q: 'fin' }).map((t) => t.name)).toEqual(['finance', 'financial-report']);
   });
 
+  it('list with q finds a tag whatever the case or hidden characters typed', () => {
+    repo.upsertByName('école');
+    repo.upsertByName('ค่าน้ำ');
+    expect(repo.list({ q: 'ÉC' }).map((t) => t.name)).toEqual(['école']);
+    expect(repo.list({ q: 'น\u0E49\u0E4D\u0E32\u200B' }).map((t) => t.name)).toEqual(['ค่าน้ำ']);
+  });
+
   it('rename updates name', () => {
     const t = repo.upsertByName('old');
     const renamed = repo.rename(t.id, 'new');

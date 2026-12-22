@@ -36,7 +36,7 @@ const live = (n: number): string => env.store.derivePath(uuid(n), 'pdf', CREATED
 /** One night's copy: the database, then its files. */
 async function backUp(
   date = '20260115',
-  opts: { isStillStored?: (stem: string) => boolean; freeBytes?: FreeBytes } = {},
+  opts: { storedStems?: () => string[]; freeBytes?: FreeBytes } = {},
 ) {
   await createSnapshot(env.db, nightly(date));
   return copyFiles({
@@ -44,7 +44,7 @@ async function backUp(
     live: env.store,
     backup: createFileStore(path.join(root, 'file')),
     backupRoot: root,
-    isStillStored: opts.isStillStored ?? (() => true),
+    storedStems: opts.storedStems ?? (() => env.fileVersionsRepo.allFileStems()),
     freeBytes: opts.freeBytes ?? diskFreeBytes,
   });
 }
@@ -92,10 +92,17 @@ describe('copyFiles', () => {
 
     expect(await backUp()).toMatchObject({ fileCount: 1, missingFiles: 1 });
     expect(fs.existsSync(backedUp(2))).toBe(true);
-    expect(await backUp('20260115', { isStillStored: () => false })).toMatchObject({
+    expect(await backUp('20260115', { storedStems: () => [] })).toMatchObject({
       fileCount: 1,
       missingFiles: 0,
     });
+  });
+
+  it('looks up the stored names once, however many files are missing', async () => {
+    for (const n of [1, 2, 3]) await addDocument(env, { id: uuid(n), bytes: null });
+    const storedStems = vi.fn(() => [uuid(1), uuid(3)]);
+    expect((await backUp('20260115', { storedStems })).missingFiles).toBe(2);
+    expect(storedStems).toHaveBeenCalledTimes(1);
   });
 
   it('treats a file deleted between the check and the copy as gone', async () => {
@@ -106,7 +113,7 @@ describe('copyFiles', () => {
       if (src === live(1)) fs.rmSync(live(1), { force: true });
       return copyFile(src, dest, mode);
     });
-    expect(await backUp('20260115', { isStillStored: () => false })).toMatchObject({
+    expect(await backUp('20260115', { storedStems: () => [] })).toMatchObject({
       fileCount: 1,
       missingFiles: 0,
     });
