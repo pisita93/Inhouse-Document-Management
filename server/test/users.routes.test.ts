@@ -115,6 +115,7 @@ describe('users routes', () => {
       .send({ password: 'brand new pass' });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('USE_CHANGE_PASSWORD');
+    expect(res.body.error.message).toBe('Change your own password in Settings → Accounts');
   });
 
   it('an empty patch is 400', async () => {

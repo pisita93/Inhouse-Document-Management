@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: 'Your session has ended. Sign in again.',
   USERNAME_TAKEN: 'That username is already taken.',
   CANNOT_DISABLE_SELF: "You can't switch off your own account.",
+  USE_CHANGE_PASSWORD: 'Change your own password in Settings → Accounts.',
   FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 

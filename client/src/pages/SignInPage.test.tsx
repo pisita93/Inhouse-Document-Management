@@ -40,6 +40,14 @@ describe('SignInPage', () => {
     expect(screen.getByRole('button', { name: 'Sign in' }).hasAttribute('disabled')).toBe(false);
   });
 
+  it('shows "Wrong username or password." on VALIDATION', async () => {
+    renderPage(vi.fn().mockRejectedValue(new ApiClientError('VALIDATION', 'Invalid request')));
+
+    submit();
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Wrong username or password.');
+  });
+
   it('disables the button while signing in', () => {
     renderPage(() => new Promise<void>(() => {}));
 

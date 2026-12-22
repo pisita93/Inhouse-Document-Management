@@ -6,6 +6,9 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { errorMessage } from '../lib/errors.js';
 import './sign-in.css';
 
+// The server rejects a name or password that no account could have before checking it.
+const SIGN_IN_MESSAGES = { VALIDATION: 'Wrong username or password.' };
+
 /** Shown in place of the app, at whatever address was asked for. */
 export function SignInPage() {
   const { signIn } = useAuth();
@@ -22,7 +25,7 @@ export function SignInPage() {
     try {
       await signIn(username, password);
     } catch (err) {
-      setError(errorMessage(err));
+      setError(errorMessage(err, SIGN_IN_MESSAGES));
       setIsSigningIn(false);
     }
   }

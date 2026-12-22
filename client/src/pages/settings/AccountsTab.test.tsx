@@ -189,6 +189,81 @@ describe('AccountsTab', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 
+  it.each([
+    ['Reset password for ann', 'New password'],
+    ['Change password', 'Current password'],
+  ])('%s opens with focus on the first field', async (action, label) => {
+    renderTab();
+    await screen.findByText('ann');
+
+    click(action);
+
+    expect(document.activeElement).toBe(screen.getByLabelText(label));
+  });
+
+  it.each(['x'.repeat(201), 'x'.repeat(7)])('does not add with password %#', async (password) => {
+    renderTab();
+    await screen.findByText('ann');
+
+    type('Username', 'bob');
+    type('Password', password);
+    fireEvent.submit(screen.getByLabelText('Password').closest('form')!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Use 8 to 200 characters.');
+    expect(screen.getByLabelText<HTMLInputElement>('Password').value).toBe(password);
+    expect(mockUsers.create).not.toHaveBeenCalled();
+  });
+
+  it('does not reset to an over-long password', async () => {
+    renderTab();
+    await screen.findByText('ann');
+
+    click('Reset password for ann');
+    expect(screen.getByLabelText('New password').hasAttribute('maxlength')).toBe(false);
+    type('New password', 'x'.repeat(201));
+    click('Reset password');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Use 8 to 200 characters.');
+    expect(mockUsers.update).not.toHaveBeenCalled();
+  });
+
+  it('does not change to an over-long password', async () => {
+    renderTab();
+    await screen.findByText('ann');
+
+    click('Change password');
+    type('Current password', 'old-secret');
+    type('New password', 'x'.repeat(201));
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Use 8 to 200 characters.');
+    expect(mockAuth.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('gives the username rule as a hint', async () => {
+    renderTab();
+    await screen.findByText('ann');
+
+    const id = screen.getByLabelText('Username').getAttribute('aria-describedby')!;
+    expect(document.getElementById(id)!.textContent).toBe(
+      'Letters a–z, digits, dot, underscore or hyphen. Up to 40 characters.',
+    );
+  });
+
+  it('says the username is not allowed when the server refuses it', async () => {
+    mockUsers.create.mockRejectedValue(new ApiClientError('VALIDATION', 'Invalid request'));
+    renderTab();
+    await screen.findByText('ann');
+
+    type('Username', 'john smith');
+    type('Password', 'secret12');
+    click('Add account');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That username isn't allowed. Use letters a–z, digits, dot, underscore or hyphen, up to 40 characters.",
+    );
+  });
+
   it('Cancel closes a password dialog without sending anything', async () => {
     renderTab();
     await screen.findByText('ann');

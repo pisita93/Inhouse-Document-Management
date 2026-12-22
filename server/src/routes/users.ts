@@ -56,7 +56,7 @@ export function usersRouter({ usersRepo, sessionsRepo }: Deps): Router {
         throw new ApiError(
           400,
           'USE_CHANGE_PASSWORD',
-          'Change your own password from your account menu',
+          'Change your own password in Settings → Accounts',
         );
       }
       if (!usersRepo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'account not found');

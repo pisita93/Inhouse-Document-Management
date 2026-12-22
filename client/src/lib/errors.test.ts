@@ -21,6 +21,12 @@ describe('errorMessage', () => {
     );
   });
 
+  it('words the own-password refusal', () => {
+    expect(errorMessage({ code: 'USE_CHANGE_PASSWORD', message: 'x' })).toBe(
+      'Change your own password in Settings → Accounts.',
+    );
+  });
+
   it('uses a context-specific override when given', () => {
     expect(
       errorMessage(

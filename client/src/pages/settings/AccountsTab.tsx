@@ -12,6 +12,12 @@ import { IconAction, SettingsSection } from './common.js';
 
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 200;
+const PASSWORD_RULE = `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`;
+const USERNAME_HINT = 'Letters a–z, digits, dot, underscore or hyphen. Up to 40 characters.';
+const ADD_MESSAGES = {
+  VALIDATION:
+    "That username isn't allowed. Use letters a–z, digits, dot, underscore or hyphen, up to 40 characters.",
+};
 const CHANGE_MESSAGES = { BAD_CREDENTIALS: 'Current password is wrong.' };
 
 export function AccountsTab() {
@@ -28,16 +34,27 @@ export function AccountsTab() {
     reload().catch((e) => setError(errorMessage(e)));
   }, [reload]);
 
-  async function run(action: () => Promise<unknown>): Promise<boolean> {
+  async function run(
+    action: () => Promise<unknown>,
+    messages?: Record<string, string>,
+  ): Promise<boolean> {
     setError(null);
     try {
       await action();
       await reload();
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, messages));
       return false;
     }
+  }
+
+  async function add(username: string, password: string): Promise<boolean> {
+    if (!isPasswordAllowed(password)) {
+      setError(PASSWORD_RULE);
+      return false;
+    }
+    return run(() => usersApi.create(username, password), ADD_MESSAGES);
   }
 
   return (
@@ -46,9 +63,7 @@ export function AccountsTab() {
       description="Everyone with an account can use the DMS and manage accounts."
       error={error}
     >
-      <AddAccountForm
-        onAdd={(username, password) => run(() => usersApi.create(username, password))}
-      />
+      <AddAccountForm onAdd={add} />
       <table className="dms-table">
         <thead>
           <tr>
@@ -171,7 +186,7 @@ function AddAccountForm({
 
   return (
     <form className="settings-new-form" onSubmit={handleSubmit}>
-      <Field id="account-username" label="Username">
+      <Field id="account-username" label="Username" hint={USERNAME_HINT}>
         <input
           className="dms-input"
           autoComplete="off"
@@ -209,7 +224,12 @@ interface PasswordFieldProps {
   onChange: (value: string) => void;
 }
 
-/** A password being chosen, so the browser enforces the length rules. */
+/** Checked here, because `maxLength` would cut a longer password short without saying so. */
+function isPasswordAllowed(password: string): boolean {
+  return password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX;
+}
+
+/** A password being chosen; whoever submits it checks the length. */
 function NewPasswordField({ id, label, value, onChange }: PasswordFieldProps) {
   return (
     <Field id={id} label={label}>
@@ -218,8 +238,6 @@ function NewPasswordField({ id, label, value, onChange }: PasswordFieldProps) {
         type="password"
         autoComplete="new-password"
         required
-        minLength={PASSWORD_MIN}
-        maxLength={PASSWORD_MAX}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -230,6 +248,7 @@ function NewPasswordField({ id, label, value, onChange }: PasswordFieldProps) {
 interface PasswordDialogProps {
   title: string;
   confirmLabel: string;
+  newPassword: string;
   send: () => Promise<unknown>;
   messages?: Record<string, string>;
   onClose: () => void;
@@ -240,6 +259,7 @@ interface PasswordDialogProps {
 function PasswordDialog({
   title,
   confirmLabel,
+  newPassword,
   send,
   messages,
   onClose,
@@ -251,6 +271,10 @@ function PasswordDialog({
 
   async function submit() {
     if (isBusy || !formRef.current?.reportValidity()) return;
+    if (!isPasswordAllowed(newPassword)) {
+      setError(PASSWORD_RULE);
+      return;
+    }
     setError(null);
     setIsBusy(true);
     try {
@@ -294,6 +318,7 @@ function ResetPasswordDialog({ account, onClose }: { account: UserDTO; onClose: 
     <PasswordDialog
       title={`Reset password for ${account.username}`}
       confirmLabel="Reset password"
+      newPassword={password}
       send={() => usersApi.update(account.id, { password })}
       onClose={onClose}
     >
@@ -315,6 +340,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
     <PasswordDialog
       title="Change your password"
       confirmLabel="Change password"
+      newPassword={newPassword}
       send={() => authApi.changePassword(currentPassword, newPassword)}
       messages={CHANGE_MESSAGES}
       onClose={onClose}
