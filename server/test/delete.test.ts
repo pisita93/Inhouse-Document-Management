@@ -30,7 +30,7 @@ describe('DELETE /api/documents/:id', () => {
     return res.body.id;
   }
 
-  it('removes row and file', async () => {
+  it('hides the document and keeps the file for the recycle bin', async () => {
     const id = await uploadAndGetId();
     const dto = env.repo.getById(id)!;
     const yyyy = dto.createdAt.slice(0, 4);
@@ -38,7 +38,7 @@ describe('DELETE /api/documents/:id', () => {
     const res = await request(env.app).delete(`/api/documents/${id}`);
     expect(res.status).toBe(204);
     expect(env.repo.getById(id)).toBeNull();
-    expect(fs.existsSync(path.join(env.tmp, 'file', yyyy, mm, dto.filename))).toBe(false);
+    expect(fs.existsSync(path.join(env.tmp, 'file', yyyy, mm, dto.filename))).toBe(true);
   });
 
   it('returns 204 even if the file is already gone (orphan tolerance)', async () => {
@@ -59,14 +59,14 @@ describe('DELETE /api/documents/:id', () => {
     expect(res.status).toBe(404);
   });
 
-  it('also drops the FTS index entry', async () => {
+  it('is no longer found by search', async () => {
     const id = await uploadAndGetId();
     await request(env.app).delete(`/api/documents/${id}`);
     const search = await request(env.app).get('/api/documents?q=D');
     expect(search.body.total).toBe(0);
   });
 
-  it('removes the current and every archived file', async () => {
+  it('deleting it from the bin removes the current and every archived file', async () => {
     const id = await uploadAndGetId();
     const first = env.repo.getById(id)!;
     await request(env.app)
@@ -83,6 +83,7 @@ describe('DELETE /api/documents/:id', () => {
 
     const res = await request(env.app).delete(`/api/documents/${id}`);
     expect(res.status).toBe(204);
+    expect((await request(env.app).delete(`/api/bin/${id}`)).status).toBe(204);
     for (const name of filenames) {
       const { stem, ext } = splitFilename(name);
       expect(env.store.exists(stem, ext, first.createdAt), name).toBe(false);

@@ -169,7 +169,7 @@ describe('backup service', () => {
     const { createSnapshot } = await vi.importActual<typeof snapshot>('../src/backup/snapshot.js');
     vi.mocked(snapshot.createSnapshot).mockImplementationOnce(async (db, target) => {
       await createSnapshot(db, target);
-      env.repo.delete(uuid(1));
+      env.db.prepare('DELETE FROM documents WHERE id = ?').run(uuid(1));
       await env.store.unlink(uuid(1), 'pdf', CREATED_AT);
       await addDocument(env, { id: uuid(2) });
     });

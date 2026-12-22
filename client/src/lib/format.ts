@@ -43,6 +43,16 @@ export function formatDateTime(value: string | null | undefined): string {
   return `${dayMonthYear(d, false)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Whole days until `until`, e.g. "29 days left". */
+export function formatTimeLeft(until: string, now: Date = new Date()): string {
+  const days = (Date.parse(until) - now.getTime()) / DAY_MS;
+  if (days < 1) return 'Less than a day left';
+  const whole = Math.round(days);
+  return `${whole} ${whole === 1 ? 'day' : 'days'} left`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   let value = bytes / 1024;

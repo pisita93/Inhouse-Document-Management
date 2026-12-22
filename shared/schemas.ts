@@ -203,6 +203,18 @@ export type TagCreate = z.infer<typeof TagCreateSchema>;
 export const TagPatchSchema = z.object({ name: TagNameSchema });
 export type TagPatch = z.infer<typeof TagPatchSchema>;
 
+/** A document in the recycle bin. */
+export const DeletedDocumentDTOSchema = z.object({
+  id: z.string().uuid(),
+  documentName: z.string(),
+  mimeType: z.string(),
+  deletedAt: z.string(),
+  deletedByName: z.string().nullable(),
+  /** When it is removed for good. */
+  expiresAt: z.string(),
+});
+export type DeletedDocumentDTO = z.infer<typeof DeletedDocumentDTOSchema>;
+
 export const NameRepairDTOSchema = z.object({
   table: z.enum(['documents', 'document_file_versions', 'document_revisions']),
   column: z.enum(['original_name', 'old_value', 'new_value']),

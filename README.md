@@ -102,6 +102,8 @@ Navigate to `/settings`. It has five tabs:
   `_` are allowed.
 - **Maintenance** — see and start the nightly [backup](#backups), remove orphan files left on disk, and repair stored file
   names (a backup of the database is saved before the repair).
+- **Recycle bin** — deleted documents. Restore one within 30 days, or delete it
+  for good. After 30 days it is removed by itself.
 - **Accounts** — add accounts, change your own password, reset someone else's,
   and switch accounts off or back on. Every account can do all of this.
 
@@ -177,6 +179,10 @@ if the NAS is too full, it stops and says so.
 Before an update changes the database, the app also saves a copy as
 `Document-Management/db/backups/pre-migration-….db` and keeps the newest five.
 
+If you go back to a version of the app from before the recycle bin, deleted
+documents show up as normal ones. After you update again they are back in the
+recycle bin, so restore the ones you need within a day.
+
 ### Restore everything
 
 Anything added or changed after the chosen night is lost, including passwords.
@@ -191,8 +197,15 @@ for one more copy of all your files.
 5. Copy `DMS-Backup/db/nightly-YYYYMMDD.db` for the chosen night into the new
    `db` folder, and rename the copy to `receipts.db`.
 6. Start the stack, sign in, and open a few documents.
+7. The same day, look in **Settings → Recycle bin** and restore anything you
+   still need. It is as it was that night, and a day after starting, the app
+   removes documents whose 30 days are over.
 
 ### Get one deleted document back
+
+Look in **Settings → Recycle bin** first: a deleted document can be restored
+there for 30 days. The steps below are for a document that is no longer in it.
+They work for about 30 days after it left the recycle bin.
 
 This runs a second copy of the app on a PC, so the NAS isn't touched. The PC
 needs this repository and Node.js 20 or newer.
@@ -200,8 +213,8 @@ needs this repository and Node.js 20 or newer.
 1. On the PC, create a folder outside this repository, such as `C:/dms-restore`,
    with a folder `db` inside it.
 2. Copy the whole `DMS-Backup/file` folder from the NAS into `C:/dms-restore`.
-3. Copy the `nightly-YYYYMMDD.db` from a night when the document still existed
-   into `C:/dms-restore/db`, and rename it to `receipts.db`.
+3. Copy the `nightly-YYYYMMDD.db` from a night before the document left the
+   recycle bin into `C:/dms-restore/db`, and rename it to `receipts.db`.
 4. In a terminal in this repository (Git Bash on Windows):
    ```bash
    npm install
@@ -209,5 +222,7 @@ needs this repository and Node.js 20 or newer.
    DATA_DIR=C:/dms-restore npm start
    ```
 5. Open http://localhost:5900 and sign in with the account you had that night.
-6. Find the document and download it. Then upload it again on the NAS.
+6. If the document is in **Settings → Recycle bin**, restore it there. Do this
+   the same day: a day after starting, the app removes documents whose 30 days
+   are over. Then download it, and upload it again on the NAS.
 7. Press Ctrl+C in the terminal, and delete `C:/dms-restore`.

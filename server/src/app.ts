@@ -3,6 +3,7 @@ import { pinoHttp } from 'pino-http';
 import { logger } from './logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { backupRouter } from './routes/backup.js';
+import { binRouter } from './routes/bin.js';
 import { categoriesRouter } from './routes/categories.js';
 import { documentsRouter } from './routes/documents.js';
 import { documentTypesRouter } from './routes/documentTypes.js';
@@ -68,6 +69,7 @@ export function buildApp(deps: AppDeps): Express {
     usersRouter({ usersRepo: deps.usersRepo, sessionsRepo: deps.sessionsRepo }),
   );
   app.use('/api/documents', documentsRouter(deps));
+  app.use('/api/bin', binRouter(deps));
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));

@@ -199,6 +199,9 @@ describe('DocumentDetailPage edit', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Delete “Old Name”?' });
+    expect(dialog.textContent).toContain(
+      'It moves to the recycle bin, where you can restore it for 30 days.',
+    );
     expect(dialog).toBeTruthy();
     expect(mockApi.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete document' }));

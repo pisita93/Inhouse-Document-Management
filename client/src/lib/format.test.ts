@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, formatDateTime, formatMoney } from './format.js';
+import { formatBytes, formatDate, formatDateTime, formatMoney, formatTimeLeft } from './format.js';
 
 describe('formatMoney', () => {
   it('groups digits and keeps two decimals with the currency code', () => {
@@ -44,6 +44,19 @@ describe('formatDateTime', () => {
   it('returns an em dash for empty values and echoes unparseable input', () => {
     expect(formatDateTime(null)).toBe('—');
     expect(formatDateTime('nope')).toBe('nope');
+  });
+});
+
+describe('formatTimeLeft', () => {
+  const now = new Date('2026-03-01T00:00:00.000Z');
+  it.each([
+    ['2026-03-30T23:59:59.000Z', '30 days left'],
+    ['2026-03-03T00:00:00.000Z', '2 days left'],
+    ['2026-03-02T06:00:00.000Z', '1 day left'],
+    ['2026-03-01T23:59:00.000Z', 'Less than a day left'],
+    ['2026-02-28T00:00:00.000Z', 'Less than a day left'],
+  ])('%s', (until, expected) => {
+    expect(formatTimeLeft(until, now)).toBe(expected);
   });
 });
 

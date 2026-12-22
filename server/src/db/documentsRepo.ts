@@ -1,7 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
 import { hasSearchWords, matchesSearch } from '../lib/searchMatch.js';
+import { expiresAt } from '../bin/retention.js';
 import type { DB } from './connection.js';
 import type {
+  DeletedDocumentDTO,
   DocumentDTO,
   Currency,
   ListQuery,
@@ -117,8 +119,29 @@ export function createDocumentsRepo(db: DB) {
     )
   `);
 
-  const getStmt = db.prepare(`SELECT * FROM documents WHERE id = ?`);
-  const deleteStmt = db.prepare(`DELETE FROM documents WHERE id = ?`);
+  const getStmt = db.prepare(`SELECT * FROM documents WHERE id = ? AND deleted_at IS NULL`);
+  const softDeleteStmt = db.prepare(
+    `UPDATE documents SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`,
+  );
+  const restoreStmt = db.prepare(
+    `UPDATE documents SET deleted_at = NULL, deleted_by = NULL
+      WHERE id = ? AND deleted_at IS NOT NULL`,
+  );
+  const listDeletedStmt = db.prepare(
+    `SELECT d.id, d.document_name AS documentName, d.mime_type AS mimeType,
+            d.deleted_at AS deletedAt, u.username AS deletedByName
+       FROM documents d LEFT JOIN users u ON u.id = d.deleted_by
+      WHERE d.deleted_at IS NOT NULL ORDER BY d.deleted_at DESC, d.rowid DESC`,
+  );
+  const getDeletedStmt = db.prepare(
+    `SELECT filename, created_at AS createdAt FROM documents
+      WHERE id = ? AND deleted_at IS NOT NULL`,
+  );
+  const expiredStmt = db.prepare(`SELECT id FROM documents WHERE deleted_at <= ?`).pluck();
+  const deleteForeverStmt = db.prepare(
+    `DELETE FROM documents WHERE id = @id AND deleted_at IS NOT NULL
+        AND (@before IS NULL OR deleted_at <= @before)`,
+  );
   const getCategoryStmt = db.prepare(`SELECT id, name FROM categories WHERE id = ?`);
 
   const upsertTagStmt = db.prepare(
@@ -156,7 +179,7 @@ export function createDocumentsRepo(db: DB) {
     params: unknown[];
     orderParams: unknown[];
   } {
-    const where: string[] = [];
+    const where: string[] = ['d.deleted_at IS NULL'];
     const params: unknown[] = [];
     const orderParams: unknown[] = [];
     let orderBy = 'ORDER BY d.document_date DESC, d.created_at DESC';
@@ -213,7 +236,7 @@ export function createDocumentsRepo(db: DB) {
       params.push(shortNoteToLike(q.shortNote));
     }
 
-    const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const whereClause = `WHERE ${where.join(' AND ')}`;
     const sql = `SELECT d.* FROM documents d ${whereClause} ${orderBy} LIMIT ? OFFSET ?`;
     const countSQL = `SELECT COUNT(*) AS c FROM documents d ${whereClause}`;
     return { sql, countSQL, params, orderParams };
@@ -339,8 +362,38 @@ export function createDocumentsRepo(db: DB) {
       };
     },
 
-    delete(id: string): boolean {
-      return deleteStmt.run(id).changes > 0;
+    /** Moves a document to the recycle bin. False if it doesn't exist or is there already. */
+    softDelete(id: string, by: string, at: string): boolean {
+      return softDeleteStmt.run(at, by, id).changes > 0;
+    },
+
+    /** Takes a document out of the recycle bin, exactly as it was. False if it isn't there. */
+    restore(id: string): boolean {
+      return restoreStmt.run(id).changes > 0;
+    },
+
+    /** The recycle bin, last deleted first. */
+    listDeleted(): DeletedDocumentDTO[] {
+      const rows = listDeletedStmt.all() as Array<Omit<DeletedDocumentDTO, 'expiresAt'>>;
+      return rows.map((r) => ({ ...r, expiresAt: expiresAt(r.deletedAt) }));
+    },
+
+    getDeleted(id: string): { filename: string; createdAt: string } | null {
+      const row = getDeletedStmt.get(id) as { filename: string; createdAt: string } | undefined;
+      return row ?? null;
+    },
+
+    /** Documents deleted at or before `before`. */
+    expiredIds(before: string): string[] {
+      return expiredStmt.all(before) as string[];
+    },
+
+    /**
+     * Removes a document that is in the recycle bin, and was put there no later than
+     * `deletedBefore` if given. Its files are the caller's to remove.
+     */
+    deleteForever(id: string, deletedBefore?: string): boolean {
+      return deleteForeverStmt.run({ id, before: deletedBefore ?? null }).changes > 0;
     },
 
     reset(): void {

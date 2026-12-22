@@ -296,7 +296,11 @@ describe('migrations', () => {
 
       runMigrations(db);
 
-      expect(db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID)).toEqual(before);
+      expect(db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID)).toEqual({
+        ...(before as object),
+        deleted_at: null,
+        deleted_by: null,
+      });
       const versions = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
         c: number;
       };

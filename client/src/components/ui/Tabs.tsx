@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -18,6 +18,11 @@ export const panelId = (id: string): string => `tabpanel-${id}`;
 /** WAI-ARIA tabs with automatic activation: arrows, Home and End move and select. */
 export function Tabs<T extends string>({ items, value, onChange, label }: TabsProps<T>) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // On a phone the row scrolls sideways; keep the selected tab in view.
+  useEffect(() => {
+    refs.current[value]?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [value]);
 
   function select(index: number) {
     const item = items[(index + items.length) % items.length]!;

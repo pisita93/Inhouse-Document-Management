@@ -6,16 +6,18 @@ import { DocumentTypesTab } from './settings/DocumentTypesTab.js';
 import { CategoriesTab } from './settings/CategoriesTab.js';
 import { TagsTab } from './settings/TagsTab.js';
 import { MaintenanceTab } from './settings/MaintenanceTab.js';
+import { RecycleBinTab } from './settings/RecycleBinTab.js';
 import { AccountsTab } from './settings/AccountsTab.js';
 import './settings/settings.css';
 
-type Tab = 'document-types' | 'categories' | 'tags' | 'maintenance' | 'accounts';
+type Tab = 'document-types' | 'categories' | 'tags' | 'maintenance' | 'recycle-bin' | 'accounts';
 
 const TABS: TabItem<Tab>[] = [
   { id: 'document-types', label: 'Document types' },
   { id: 'categories', label: 'Categories' },
   { id: 'tags', label: 'Tags' },
   { id: 'maintenance', label: 'Maintenance' },
+  { id: 'recycle-bin', label: 'Recycle bin' },
   { id: 'accounts', label: 'Accounts' },
 ];
 const DEFAULT_TAB: Tab = 'document-types';
@@ -51,6 +53,7 @@ export function SettingsPage() {
         {tab === 'categories' && <CategoriesTab />}
         {tab === 'tags' && <TagsTab />}
         {tab === 'maintenance' && <MaintenanceTab />}
+        {tab === 'recycle-bin' && <RecycleBinTab />}
         {tab === 'accounts' && <AccountsTab />}
       </section>
     </>

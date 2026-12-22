@@ -1,6 +1,7 @@
 import type {
   CategoryDTO,
   DocumentCreate,
+  DeletedDocumentDTO,
   DocumentDTO,
   DocumentTypeDTO,
   DocumentUpdate,
@@ -258,6 +259,20 @@ export const documentTypesApi = {
       headers: JSON_HEADERS,
       body: JSON.stringify(patch),
     });
+  },
+};
+
+/** Deleted documents, which can be restored for 30 days. */
+export const binApi = {
+  list(): Promise<{ items: DeletedDocumentDTO[] }> {
+    return request('/api/bin');
+  },
+  restore(id: string): Promise<DocumentDTO> {
+    return request(`/api/bin/${id}/restore`, { method: 'POST' });
+  },
+  /** Removes the document and its files for good. */
+  remove(id: string): Promise<void> {
+    return requestVoid(`/api/bin/${id}`, { method: 'DELETE' });
   },
 };
 

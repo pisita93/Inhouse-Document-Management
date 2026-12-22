@@ -179,10 +179,10 @@ describe('documentsRepo', () => {
     expect(r.total).toBe(1);
   });
 
-  it('delete returns true/false; deleted rows leave FTS empty', () => {
+  it('softDelete returns true/false; deleted rows are not listed', () => {
     insert(baseInvoice);
-    expect(repo.delete(baseInvoice.id)).toBe(true);
-    expect(repo.delete(baseInvoice.id)).toBe(false);
+    expect(repo.softDelete(baseInvoice.id, 'u1', '2026-03-01T00:00:00.000Z')).toBe(true);
+    expect(repo.softDelete(baseInvoice.id, 'u1', '2026-03-02T00:00:00.000Z')).toBe(false);
     expect(repo.list({ q: 'AWS', page: 1, pageSize: 20 }).total).toBe(0);
   });
 
