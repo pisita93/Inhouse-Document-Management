@@ -5,6 +5,7 @@ import {
   DocumentUpdateSchema,
   ListQuerySchema,
 } from '../../../shared/schemas.js';
+import { requireUser } from '../auth/types.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import { decodeOriginalName } from '../lib/fileNames.js';
@@ -169,6 +170,7 @@ export function documentsRouter(deps: Deps): Router {
               sizeBytes: file.size,
             },
             new Date().toISOString(),
+            requireUser(req).id,
           );
         } catch (e) {
           await store.unlink(stem, ext, doc.createdAt);
@@ -309,7 +311,7 @@ export function documentsRouter(deps: Deps): Router {
         );
       }
 
-      const updated = repo.update(id, patch);
+      const updated = repo.update(id, patch, requireUser(req).id);
       if (!updated) throw new ApiError(404, 'NOT_FOUND', 'document not found');
       res.json(updated);
     } catch (e) {

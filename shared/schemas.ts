@@ -85,6 +85,7 @@ export const RevisionDTOSchema = z.object({
   oldValue: z.string().nullable(),
   newValue: z.string().nullable(),
   changedBy: z.string().nullable(),
+  changedByName: z.string().nullable(),
   changedAt: z.string(),
 });
 export type RevisionDTO = z.infer<typeof RevisionDTOSchema>;

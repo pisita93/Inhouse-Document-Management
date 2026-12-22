@@ -131,7 +131,9 @@ export function createDocumentsRepo(db: DB) {
     VALUES (@id, @documentId, @field, @oldValue, @newValue, @changedBy, @changedAt)
   `);
   const selectRevisionsStmt = db.prepare(
-    `SELECT * FROM document_revisions WHERE document_id = ? ORDER BY changed_at DESC, rowid DESC`,
+    `SELECT r.*, u.username AS changed_by_name
+       FROM document_revisions r LEFT JOIN users u ON u.id = r.changed_by
+      WHERE r.document_id = ? ORDER BY r.changed_at DESC, r.rowid DESC`,
   );
 
   function buildListSQL(q: ListQuery): { sql: string; countSQL: string; params: unknown[] } {
@@ -322,7 +324,7 @@ export function createDocumentsRepo(db: DB) {
       db.prepare('DELETE FROM documents').run();
     },
 
-    update(id: string, patch: DocumentUpdate): DocumentDTO | null {
+    update(id: string, patch: DocumentUpdate, changedBy: string | null): DocumentDTO | null {
       const cur = getStmt.get(id) as DocumentRow | undefined;
       if (!cur) return null;
 
@@ -388,7 +390,7 @@ export function createDocumentsRepo(db: DB) {
             field: rev.field,
             oldValue: rev.oldValue,
             newValue: rev.newValue,
-            changedBy: null,
+            changedBy,
             changedAt,
           });
         }
@@ -407,6 +409,7 @@ export function createDocumentsRepo(db: DB) {
         old_value: string | null;
         new_value: string | null;
         changed_by: string | null;
+        changed_by_name: string | null;
         changed_at: string;
       }>;
       return rows.map((r) => ({
@@ -416,6 +419,7 @@ export function createDocumentsRepo(db: DB) {
         oldValue: r.old_value,
         newValue: r.new_value,
         changedBy: r.changed_by,
+        changedByName: r.changed_by_name,
         changedAt: r.changed_at,
       }));
     },

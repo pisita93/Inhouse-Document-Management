@@ -11,6 +11,7 @@ function rev(overrides: Partial<RevisionDTO>): RevisionDTO {
     oldValue: 'Old',
     newValue: 'New',
     changedBy: null,
+    changedByName: null,
     changedAt: '2026-12-15T14:02:00.000Z',
     ...overrides,
   };
@@ -44,6 +45,21 @@ describe('HistoryPanel', () => {
     expect(items[3]).toMatch(/Category cleared \(was Finance\)/);
     expect(items[4]).toMatch(/File replaced: a\.jpg → b\.pdf/);
     expect(screen.queryByText(/documentName/)).toBeNull();
+  });
+
+  it('shows who made a change', () => {
+    render(
+      <HistoryPanel
+        revisions={[rev({ changedBy: 'u1', changedByName: 'pisit' })]}
+        labelForType={label}
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toContain('by pisit');
+  });
+
+  it('shows no name for old entries', () => {
+    render(<HistoryPanel revisions={[rev({})]} labelForType={label} />);
+    expect(screen.getByRole('listitem').textContent).not.toContain('by ');
   });
 
   it('collapses after five entries and expands on request', () => {

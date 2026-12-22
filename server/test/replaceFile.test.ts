@@ -113,6 +113,21 @@ describe('POST /api/documents/:id/file', () => {
     });
   });
 
+  it('a file replacement records who made it', async () => {
+    const doc = await upload(env.fixtures.PNG_1x1, 'old.png');
+    await replace(doc.id, env.fixtures.PDF_MIN, 'new.pdf');
+
+    const version = env.db
+      .prepare('SELECT replaced_by FROM document_file_versions WHERE document_id = ?')
+      .get(doc.id);
+    expect(version).toEqual({ replaced_by: env.user.id });
+    expect(env.repo.getRevisions(doc.id)[0]).toMatchObject({
+      field: 'file',
+      changedBy: env.user.id,
+      changedByName: 'tester',
+    });
+  });
+
   it('404 for an unknown document, without reading the body', async () => {
     const replaceSpy = vi.spyOn(env.fileVersionsRepo, 'replaceFile');
     const res = await replace(
