@@ -73,7 +73,7 @@
 **Files:**
 
 - Create: `migrations/008_recycle_bin.sql`, `server/src/bin/purge.ts`, `server/src/routes/bin.ts`
-- Modify: `server/src/db/documentsRepo.ts`, `server/src/db/tagsRepo.ts` (usage counts), `server/src/routes/documents.ts`, `server/src/app.ts`, `server/src/index.ts`, `shared/schemas.ts`
+- Modify: `server/src/db/documentsRepo.ts`, `server/src/db/tagsRepo.ts` (usage counts), `server/src/db/fileVersionsRepo.ts` (a document deleted while its replacement uploads must answer 404), `server/src/routes/documents.ts`, `server/src/app.ts`, `server/src/index.ts`, `shared/schemas.ts`
 - Test: `server/test/recycleBin.test.ts`, `server/test/delete.test.ts`, `server/test/migrations.test.ts`
 
 **Interfaces:**

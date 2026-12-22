@@ -1,11 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import {
-  SARA_AM,
-  SARA_AM_SPLIT,
-  escapeLike,
-  likeContains,
-  searchTerms,
-} from '../lib/searchTerms.js';
+import { hasSearchWords, matchesSearch } from '../lib/searchMatch.js';
 import type { DB } from './connection.js';
 import type {
   DocumentDTO,
@@ -84,35 +78,19 @@ export interface ListResult {
 }
 
 function shortNoteToLike(pattern: string): string {
-  const withWildcards = escapeLike(pattern).replace(/\*/g, '%');
+  const escaped = pattern.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  const withWildcards = escaped.replace(/\*/g, '%');
   return withWildcards.includes('%') ? withWildcards : `%${withWildcards}%`;
 }
 
-const withPlainSaraAm = (sql: string): string =>
-  `replace(${sql}, '${SARA_AM_SPLIT}', '${SARA_AM}')`;
-
-const NAME_TEXT = withPlainSaraAm('d.document_name');
-
 /**
- * Everything a search looks in, one field per line. Search words never contain a line break,
- * so a word can't match across two fields. Read from the tables themselves, not from
- * documents_fts, whose copy of the tag names isn't updated when a tag is renamed.
+ * Everything a search looks in. Read from the tables themselves, not from documents_fts, whose
+ * copy of the tag names isn't updated when a tag is renamed.
  */
-const SEARCH_TEXT = withPlainSaraAm(
-  `(${[
-    'd.document_name',
-    "COALESCE(d.note, '')",
-    "COALESCE(d.short_note, '')",
-    'd.original_name',
-    "COALESCE((SELECT c.name FROM categories c WHERE c.id = d.category_id), '')",
-    `COALESCE((SELECT GROUP_CONCAT(t.name, char(10)) FROM tags t
-               JOIN document_tags dt ON dt.tag_id = t.id WHERE dt.document_id = d.id), '')`,
-  ].join(' || char(10) || ')})`,
-);
-
-/** SQL that is true when `text` contains each of the `count` bound LIKE patterns. */
-const containsAll = (text: string, count: number): string =>
-  Array.from({ length: count }, () => `${text} LIKE ? ESCAPE '\\'`).join(' AND ');
+const SEARCH_FIELDS = `d.document_name, d.note, d.short_note, d.original_name,
+  (SELECT c.name FROM categories c WHERE c.id = d.category_id),
+  (SELECT GROUP_CONCAT(t.name, char(10)) FROM tags t
+   JOIN document_tags dt ON dt.tag_id = t.id WHERE dt.document_id = d.id)`;
 
 function str(v: unknown): string | null {
   return v === null || v === undefined ? null : String(v);
@@ -123,6 +101,10 @@ function joinTagNames(names: string[]): string | null {
 }
 
 export function createDocumentsRepo(db: DB) {
+  db.function('matches_search', { varargs: true, deterministic: true }, (q, ...fields) =>
+    matchesSearch(q as string, ...(fields as Array<string | null>)) ? 1 : 0,
+  );
+
   const insertStmt = db.prepare(`
     INSERT INTO documents (
       id, document_name, type, category_id, document_date, invoice_date, amount, currency,
@@ -179,13 +161,13 @@ export function createDocumentsRepo(db: DB) {
     const orderParams: unknown[] = [];
     let orderBy = 'ORDER BY d.document_date DESC, d.created_at DESC';
 
-    const patterns = searchTerms(q.q ?? '').map(likeContains);
-    if (patterns.length > 0) {
-      where.push(containsAll(SEARCH_TEXT, patterns.length));
-      params.push(...patterns);
+    if (q.q && hasSearchWords(q.q)) {
+      where.push(`matches_search(?, ${SEARCH_FIELDS})`);
+      params.push(q.q);
       // Documents with every word in the name come first.
-      orderBy = `ORDER BY (${containsAll(NAME_TEXT, patterns.length)}) DESC, d.document_date DESC, d.created_at DESC`;
-      orderParams.push(...patterns);
+      orderBy =
+        'ORDER BY matches_search(?, d.document_name) DESC, d.document_date DESC, d.created_at DESC';
+      orderParams.push(q.q);
     }
     if (q.type) {
       where.push('d.type = ?');

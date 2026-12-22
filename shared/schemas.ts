@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tidyText } from './text.js';
 
 export const DOCUMENT_TYPES = [
   'invoice',
@@ -25,11 +26,16 @@ export const DocumentTypeIdSchema = z
 
 export const TagNameSchema = z
   .string()
-  .trim()
-  .toLowerCase()
-  .min(1)
-  .max(40)
-  .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u, 'letters, digits, space, _, - only');
+  .transform(tidyText)
+  .pipe(
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u, 'letters, digits, space, _, - only'),
+  );
 
 export const DocumentCreateSchema = z.object({
   documentName: z.string().min(1).max(200),

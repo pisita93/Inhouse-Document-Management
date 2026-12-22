@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
+import { tidyText } from '@shared/text.js';
 import { tagsApi } from '../api.js';
 import './tag-chip-input.css';
 
@@ -51,7 +52,7 @@ export function TagChipInput({
   }, [input, value]);
 
   function addChip(name: string) {
-    const normalized = name.trim().toLowerCase();
+    const normalized = tidyText(name).trim().toLowerCase();
     if (!normalized || value.includes(normalized)) return;
     onChange([...value, normalized]);
     setInput('');

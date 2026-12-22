@@ -85,13 +85,10 @@ describe('search', () => {
       expect(await find(q)).toEqual([name]);
     });
 
-    it('treats both ways of storing ำ as the same letter', async () => {
-      const one = 'คำขอ ก'; // U+0E33
-      const two = 'ค\u0E4D\u0E32ขอ ข';
-      add({ name: one, date: '2026-01-03' });
-      add({ name: two, date: '2026-01-02' });
-      expect(await find('คำขอ')).toEqual([one, two]);
-      expect(await find('ค\u0E4D\u0E32ขอ')).toEqual([one, two]);
+    it('treats every way of storing ำ as the same letter', async () => {
+      const spellings = ['น\u0E49\u0E33', 'น\u0E49\u0E4D\u0E32', 'น\u0E4D\u0E49\u0E32'];
+      for (const name of spellings) add({ name });
+      for (const q of spellings) expect((await list(q)).total).toBe(3);
     });
   });
 
@@ -121,6 +118,27 @@ describe('search', () => {
     add({ name: 'Warehouse lease' });
     expect(await find('WAREHOUSE')).toEqual(['Warehouse lease']);
     expect(await find('house')).toEqual(['Warehouse lease']);
+  });
+
+  it.each([
+    ['a zero-width space inside', 'ค่า\u200Bไฟ', 'ค่าไฟ'],
+    ['a zero-width space at the end', 'ค่าไฟ', 'ค่าไฟ\u200B'],
+    ['a text direction mark', 'Lease', '\u200ELease'],
+    ['a soft hyphen', 'ware\u00ADhouse', 'warehouse'],
+    ['a non-breaking space between words', 'Alpha\u00A0Beta', 'alpha beta'],
+    ['a missing accent', 'Café', 'cafe'],
+    ['an accented capital', 'école', 'ÉCOLE'],
+    ['an accent stored separately', 'Cafe\u0301', 'Café'],
+  ])('finds a name despite %s', async (_, name, q) => {
+    add({ name });
+    expect(await find(q)).toEqual([name]);
+    expect(await find(name)).toEqual([name]);
+  });
+
+  it('keeps Thai tone marks and vowels apart', async () => {
+    add({ name: 'ข้าว' });
+    expect(await find('ข่าว')).toEqual([]);
+    expect(await find('ขาว')).toEqual([]);
   });
 
   it('looks in every field, and needs every word', async () => {
@@ -174,5 +192,11 @@ describe('search', () => {
     const second = await list('lease', { ...filter, page: '2' });
     expect(first).toEqual({ names: ['Lease new', 'Lease old'], total: 3 });
     expect(second).toEqual({ names: ['Letter'], total: 3 });
+  });
+
+  it('counts as a name match only when every word is in the name', async () => {
+    add({ name: 'Warehouse lease', date: '2026-01-01' });
+    add({ name: 'Warehouse', note: 'lease', date: '2026-01-02' });
+    expect(await find('lease warehouse')).toEqual(['Warehouse lease', 'Warehouse']);
   });
 });

@@ -19,7 +19,8 @@ Today the index splits text at spaces, and Thai has none between words: in a tes
 were found. Symbols such as the `-` in `INV-2026` cause an error.
 
 - A document matches when **every** word typed (split at spaces) appears **anywhere** in its name, note, short note,
-  tags, category or original file name. Upper and lower case English letters are the same.
+  tags, category or original file name. Upper and lower case, and letters with and without
+  accents, are the same. Invisible characters copied from web pages are ignored. _(Extended after review.)_
 - `%`, `_`, `"`, `-` and `*` are ordinary characters.
 - Documents with every word in the name come first, then newest first.
 - Tags may contain Thai (any letters, marks and digits; the other rules stay).

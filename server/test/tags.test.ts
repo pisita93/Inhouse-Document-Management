@@ -157,6 +157,9 @@ describe('tags routes', () => {
     ['ค่าไฟ 2569', 'ค่าไฟ 2569'],
     ['น้ำ-ไฟ_บ้าน', 'น้ำ-ไฟ_บ้าน'],
     ['É', 'é'],
+    ['ค่าไฟ\u200B', 'ค่าไฟ'],
+    ['น\u0E49\u0E4D\u0E32', 'น้ำ'],
+    ['cafe\u0301', 'café'],
   ])('accepts the tag %s', async (name, stored) => {
     const created = await request(env.app).post('/api/tags').send({ name });
     expect(created.status).toBe(201);
