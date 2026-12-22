@@ -83,6 +83,18 @@ describe('TagChipInput', () => {
     await waitFor(() => expect(onChangeSpy).toHaveBeenCalledWith(['finance']));
   });
 
+  it('adds a Thai tag, and not a second one that looks the same', async () => {
+    const onChangeSpy = vi.fn();
+    render(<Harness initial={['ค่าน้ำ']} onChangeSpy={onChangeSpy} />);
+    const input = screen.getByPlaceholderText('Add tag…');
+    fireEvent.change(input, { target: { value: 'ค่าน\u0E49\u0E4D\u0E32\u200B' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'ประกันภัย' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onChangeSpy).toHaveBeenCalledWith(['ค่าน้ำ', 'ประกันภัย']));
+  });
+
   it('Backspace on an empty input removes the last chip', async () => {
     const onChangeSpy = vi.fn();
     render(<Harness initial={['finance', 'hr']} onChangeSpy={onChangeSpy} />);

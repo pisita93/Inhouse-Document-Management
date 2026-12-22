@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { hasSearchWords, matchesSearch } from '../lib/searchMatch.js';
 import type { DB } from './connection.js';
 import type {
   DocumentDTO,
@@ -82,6 +83,15 @@ function shortNoteToLike(pattern: string): string {
   return withWildcards.includes('%') ? withWildcards : `%${withWildcards}%`;
 }
 
+/**
+ * Everything a search looks in. Read from the tables themselves, not from documents_fts, whose
+ * copy of the tag names isn't updated when a tag is renamed.
+ */
+const SEARCH_FIELDS = `d.document_name, d.note, d.short_note, d.original_name,
+  (SELECT c.name FROM categories c WHERE c.id = d.category_id),
+  (SELECT GROUP_CONCAT(t.name, char(10)) FROM tags t
+   JOIN document_tags dt ON dt.tag_id = t.id WHERE dt.document_id = d.id)`;
+
 function str(v: unknown): string | null {
   return v === null || v === undefined ? null : String(v);
 }
@@ -91,6 +101,10 @@ function joinTagNames(names: string[]): string | null {
 }
 
 export function createDocumentsRepo(db: DB) {
+  db.function('matches_search', { varargs: true, deterministic: true }, (q, ...fields) =>
+    matchesSearch(q as string, ...(fields as Array<string | null>)) ? 1 : 0,
+  );
+
   const insertStmt = db.prepare(`
     INSERT INTO documents (
       id, document_name, type, category_id, document_date, invoice_date, amount, currency,
@@ -136,17 +150,24 @@ export function createDocumentsRepo(db: DB) {
       WHERE r.document_id = ? ORDER BY r.changed_at DESC, r.rowid DESC`,
   );
 
-  function buildListSQL(q: ListQuery): { sql: string; countSQL: string; params: unknown[] } {
+  function buildListSQL(q: ListQuery): {
+    sql: string;
+    countSQL: string;
+    params: unknown[];
+    orderParams: unknown[];
+  } {
     const where: string[] = [];
     const params: unknown[] = [];
-    let fromClause = 'FROM documents d';
+    const orderParams: unknown[] = [];
     let orderBy = 'ORDER BY d.document_date DESC, d.created_at DESC';
 
-    if (q.q) {
-      fromClause += ' JOIN documents_fts f ON f.rowid = d.rowid';
-      where.push('f.documents_fts MATCH ?');
-      params.push(`${q.q.replace(/["*]/g, '')}*`);
-      orderBy = 'ORDER BY bm25(documents_fts)';
+    if (q.q && hasSearchWords(q.q)) {
+      where.push(`matches_search(?, ${SEARCH_FIELDS})`);
+      params.push(q.q);
+      // Documents with every word in the name come first.
+      orderBy =
+        'ORDER BY matches_search(?, d.document_name) DESC, d.document_date DESC, d.created_at DESC';
+      orderParams.push(q.q);
     }
     if (q.type) {
       where.push('d.type = ?');
@@ -193,9 +214,9 @@ export function createDocumentsRepo(db: DB) {
     }
 
     const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const sql = `SELECT d.* ${fromClause} ${whereClause} ${orderBy} LIMIT ? OFFSET ?`;
-    const countSQL = `SELECT COUNT(DISTINCT d.id) AS c ${fromClause} ${whereClause}`;
-    return { sql, countSQL, params };
+    const sql = `SELECT d.* FROM documents d ${whereClause} ${orderBy} LIMIT ? OFFSET ?`;
+    const countSQL = `SELECT COUNT(*) AS c FROM documents d ${whereClause}`;
+    return { sql, countSQL, params, orderParams };
   }
 
   function attachJoins(rows: DocumentRow[]): DocumentDTO[] {
@@ -304,9 +325,11 @@ export function createDocumentsRepo(db: DB) {
     },
 
     list(q: ListQuery): ListResult {
-      const { sql, countSQL, params } = buildListSQL(q);
+      const { sql, countSQL, params, orderParams } = buildListSQL(q);
       const offset = (q.page - 1) * q.pageSize;
-      const rows = db.prepare(sql).all(...params, q.pageSize, offset) as DocumentRow[];
+      const rows = db
+        .prepare(sql)
+        .all(...params, ...orderParams, q.pageSize, offset) as DocumentRow[];
       const total = (db.prepare(countSQL).get(...params) as { c: number }).c;
       return {
         items: attachJoins(rows),

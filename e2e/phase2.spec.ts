@@ -111,9 +111,7 @@ test.describe('Phase 2 — tags, categories, document types', () => {
 
   test('search finds a document by its tag name', async ({ page }) => {
     const s = stamp();
-    // No hyphen in the tag: FTS5's default tokenizer splits on hyphens and the query parser
-    // treats a leading "-" as a NOT operator, which makes hyphenated tag queries unreliable.
-    const tagName = `compliance${s}`;
+    const tagName = `ประกันภัย-${s}`;
     const docWithTag = `T4tagged${s}`;
     const docWithoutTag = `T4untagged${s}`;
 

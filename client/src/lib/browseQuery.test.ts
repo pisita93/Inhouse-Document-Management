@@ -52,6 +52,11 @@ describe('serializeFilters', () => {
     expect(parseFilters(serializeFilters(f))).toEqual(f);
   });
 
+  it('keeps a Thai tag through the address bar', () => {
+    const url = serializeFilters({ ...EMPTY_FILTERS, tags: ['ประกันภัย'] }).toString();
+    expect(parseFilters(new URLSearchParams(url)).tags).toEqual(['ประกันภัย']);
+  });
+
   it('drops tagMatch when there are no tags', () => {
     expect(serializeFilters({ ...EMPTY_FILTERS, tagMatch: 'any' }).toString()).toBe('');
   });

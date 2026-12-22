@@ -167,12 +167,13 @@ describe('documentsRepo', () => {
     expect(r.items[0]?.invoiceDate).toBe('2026-02-15');
   });
 
-  it('list searches FTS by q across new schema', () => {
+  it('list searches by q', () => {
     insert({ ...baseInvoice, documentName: 'AWS January' });
     insert({
       ...baseInvoice,
       id: 'f'.repeat(8) + '-1111-4111-8111-111111111111',
       documentName: 'GitHub bill',
+      originalName: 'github.pdf',
     });
     const r = repo.list({ q: 'AWS', page: 1, pageSize: 20 });
     expect(r.total).toBe(1);

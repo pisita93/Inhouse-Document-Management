@@ -23,3 +23,14 @@ test('search filters by name', async ({ page }) => {
   await expect(page.locator('text=Alpha receipt')).not.toBeVisible();
   await expect(page.locator('text=Gamma receipt')).not.toBeVisible();
 });
+
+test('search finds a Thai word in the middle of a name', async ({ page }) => {
+  await uploadOne(page, 'สัญญาเช่าคลังสินค้า 2569');
+  await uploadOne(page, 'ใบเสนอราคา งานซ่อมหลังคา');
+
+  await page.goto('/');
+  await page.getByLabel('Search documents').fill('คลังสินค้า');
+
+  await expect(page.getByText('สัญญาเช่าคลังสินค้า 2569')).toBeVisible();
+  await expect(page.getByText('ใบเสนอราคา งานซ่อมหลังคา')).not.toBeVisible();
+});

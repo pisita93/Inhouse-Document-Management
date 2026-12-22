@@ -152,6 +152,49 @@ describe('tags routes', () => {
     expect(missing.status).toBe(404);
   });
 
+  it.each([
+    ['ประกันภัย', 'ประกันภัย'],
+    ['ค่าไฟ 2569', 'ค่าไฟ 2569'],
+    ['น้ำ-ไฟ_บ้าน', 'น้ำ-ไฟ_บ้าน'],
+    ['É', 'é'],
+    ['ค่าไฟ\u200B', 'ค่าไฟ'],
+    ['น\u0E49\u0E4D\u0E32', 'น้ำ'],
+    ['cafe\u0301', 'café'],
+  ])('accepts the tag %s', async (name, stored) => {
+    const created = await request(env.app).post('/api/tags').send({ name });
+    expect(created.status).toBe(201);
+    expect(created.body.name).toBe(stored);
+    const found = await request(env.app).get('/api/tags').query({ q: stored });
+    expect(found.body.items.map((t: { name: string }) => t.name)).toEqual([stored]);
+  });
+
+  it.each(['-ไฟ', '_a', '\u0E48ไฟ', 'ไฟ!', 'a/b', '🙂', '   '])(
+    'refuses the tag %j',
+    async (name) => {
+      const res = await request(env.app).post('/api/tags').send({ name });
+      expect(res.status).toBe(400);
+    },
+  );
+
+  it('accepts Thai tags on upload, edit and rename', async () => {
+    const uploaded = await request(env.app)
+      .post('/api/documents')
+      .field('metadata', JSON.stringify({ documentName: 'A', type: 'other', tagNames: ['ค่าไฟ'] }))
+      .attach('file', env.fixtures.PDF_MIN, 'a.pdf');
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.body.tags[0].name).toBe('ค่าไฟ');
+
+    const edited = await request(env.app)
+      .patch(`/api/documents/${uploaded.body.id}`)
+      .send({ tagNames: ['ค่าน้ำ'] });
+    expect(edited.status).toBe(200);
+
+    const renamed = await request(env.app)
+      .patch(`/api/tags/${edited.body.tags[0].id}`)
+      .send({ name: 'น้ำประปา' });
+    expect(renamed.body.name).toBe('น้ำประปา');
+  });
+
   it('DELETE returns 204; missing returns 404', async () => {
     const t = await request(env.app).post('/api/tags').send({ name: 'temp' });
     const del = await request(env.app).delete(`/api/tags/${t.body.id}`);
