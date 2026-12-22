@@ -5,6 +5,7 @@ import {
   DocumentUpdateSchema,
   ListQuerySchema,
 } from '../../../shared/schemas.js';
+import { localISODate } from '../../../shared/dates.js';
 import { requireUser } from '../auth/types.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
@@ -94,8 +95,8 @@ export function documentsRouter(deps: Deps): Router {
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
 
         const id = uuidv4();
-        const now = new Date().toISOString();
-        const today = now.slice(0, 10);
+        const uploadedAt = new Date();
+        const now = uploadedAt.toISOString();
         const filename = `${id}.${ext}`;
 
         await store.write(id, ext, now, file.buffer);
@@ -104,7 +105,7 @@ export function documentsRouter(deps: Deps): Router {
           id,
           documentName: meta.documentName,
           type: meta.type,
-          documentDate: today,
+          documentDate: localISODate(uploadedAt),
           invoiceDate: meta.invoiceDate ?? null,
           amount: meta.amount ?? null,
           currency: meta.currency ?? null,

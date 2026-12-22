@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { CategoryDTO, DocumentTypeDTO } from '../types.js';
 import { UploadPage } from './UploadPage.js';
@@ -37,6 +37,7 @@ function renderPage() {
       <Routes>
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/documents/:id" element={<p>detail page</p>} />
+        <Route path="/" element={<p>documents page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -192,5 +193,271 @@ describe('UploadPage', () => {
     attachFile(container);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/isn't supported/);
+  });
+});
+
+describe('UploadPage with several files', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTypes.list.mockResolvedValue({
+      items: [typeDTO('contract', 'Contract', false), typeDTO('invoice', 'Invoice', true)],
+    });
+    mockCategories.list.mockResolvedValue({ items: [FINANCE_CATEGORY] });
+    mockTags.list.mockResolvedValue({ items: [] });
+  });
+
+  async function choose(...names: string[]) {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    const files = names.map((n) => new File(['data'], n, { type: 'application/pdf' }));
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } });
+    return files;
+  }
+  const row = (name: string) => within(screen.getByRole('group', { name }));
+  const submit = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('sends each file as its own document with the shared details', async () => {
+    mockApi.upload.mockImplementation((f) => Promise.resolve({ id: `id-${f.name}` } as never));
+    const files = await choose('a.pdf', 'b.pdf');
+    expect(screen.queryByLabelText('Document name')).toBeNull();
+    expect(screen.getByText('These details are used for every file.')).toBeTruthy();
+    fireEvent.change(row('b.pdf').getByLabelText(/^Document name/), { target: { value: 'Bee' } });
+    fireEvent.change(screen.getByLabelText(/^Category/), { target: { value: CATEGORY_ID } });
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'same' } });
+    submit('Upload 2 files');
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
+    const shared = { type: 'contract', categoryId: CATEGORY_ID, note: 'same', tagNames: [] };
+    expect(mockApi.upload.mock.calls.map(([f, meta]) => [f, meta])).toEqual([
+      [files[0], expect.objectContaining({ ...shared, documentName: 'a' })],
+      [files[1], expect.objectContaining({ ...shared, documentName: 'Bee' })],
+    ]);
+    expect(row('b.pdf').getByRole('link', { name: 'Bee' }).getAttribute('href')).toBe(
+      '/documents/id-b.pdf',
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Documents' }));
+    expect(screen.getByText('documents page')).toBeTruthy();
+  });
+
+  it('starts again with an empty list after all are done', async () => {
+    mockApi.upload.mockResolvedValue({ id: 'x' } as never);
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload more files' }));
+    expect(screen.queryByRole('group', { name: 'a.pdf' })).toBeNull();
+    expect(screen.getByTestId('dropzone')).toBeTruthy();
+  });
+
+  it('marks rows with a missing name or amount and sends nothing', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(row('a.pdf').getByLabelText(/^Amount/), { target: { value: '1,250.50' } });
+    fireEvent.change(row('b.pdf').getByLabelText(/^Document name/), { target: { value: ' ' } });
+    fireEvent.change(row('b.pdf').getByLabelText(/^Invoice date/), { target: { value: '' } });
+    submit('Upload 2 files');
+    expect(row('a.pdf').queryByText(/^Enter/)).toBeNull();
+    expect(row('b.pdf').getByText('Enter a name')).toBeTruthy();
+    expect(row('b.pdf').getByText('Enter a date')).toBeTruthy();
+    expect(row('b.pdf').getByText('Enter an amount like 1,250.00')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Some files need more details.');
+    expect(document.activeElement).toBe(row('b.pdf').getByLabelText(/^Document name/));
+    expect(mockApi.upload).not.toHaveBeenCalled();
+  });
+
+  it('gives each row its own date and amount, in the shared currency', async () => {
+    mockApi.upload.mockResolvedValue({ id: 'x' } as never);
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    for (const [name, date, amount] of [
+      ['a.pdf', '2026-01-02', '10'],
+      ['b.pdf', '2026-03-04', '20.5'],
+    ] as const) {
+      fireEvent.change(row(name).getByLabelText(/^Invoice date/), { target: { value: date } });
+      fireEvent.change(row(name).getByLabelText(/^Amount/), { target: { value: amount } });
+    }
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'USD' } });
+    submit('Upload 2 files');
+    await waitFor(() => expect(mockApi.upload).toHaveBeenCalledTimes(2));
+    expect(mockApi.upload.mock.calls.map(([, m]) => [m.invoiceDate, m.amount, m.currency])).toEqual(
+      [
+        ['2026-01-02', 1000, 'USD'],
+        ['2026-03-04', 2050, 'USD'],
+      ],
+    );
+  });
+
+  it('shows why a file failed, and Try again sends only that one', async () => {
+    mockApi.upload
+      .mockRejectedValueOnce({ code: 'UNSUPPORTED_MEDIA_TYPE' })
+      .mockResolvedValue({ id: 'x' } as never);
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    expect(await row('a.pdf').findByText("This file type isn't supported.")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('1 of 2 uploaded, 1 failed'),
+    );
+    submit('Try again');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
+    expect(mockApi.upload.mock.calls.map(([f]) => f.name)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
+  });
+
+  it('removes a file from the list, and names those left out', async () => {
+    await choose('a.pdf', 'b.pdf', 'c.exe');
+    expect(screen.getByRole('alert').textContent).toContain('1 file was left out: c.exe.');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
+    expect(screen.queryByRole('group', { name: 'a.pdf' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Upload 1 file' })).toBeTruthy();
+  });
+
+  it('says what was left out when only one file remains', async () => {
+    await choose('a.pdf', 'c.exe');
+    expect(screen.getByLabelText('Document name')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('1 file was left out: c.exe.');
+  });
+
+  it('keeps the message about too many files when the list is full', async () => {
+    await choose(...Array.from({ length: 51 }, (_, i) => `${i}.pdf`));
+    expect(screen.queryByTestId('dropzone')).toBeNull();
+    expect(screen.getByText('You can upload 50 files at a time, so 1 was left out.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Upload 50 files' })).toBeTruthy();
+  });
+
+  it('asks before leaving while files are uploading', async () => {
+    mockApi.upload.mockImplementation(
+      (_f, _m, opts) =>
+        new Promise((_res, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject({ code: 'ABORTED' }));
+        }),
+    );
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    fireEvent.click(screen.getByRole('link', { name: 'Documents' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Leave while uploading?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    expect(await screen.findByRole('button', { name: 'Upload 2 files' })).toBeTruthy();
+    submit('Upload 2 files');
+    fireEvent.click(screen.getByRole('link', { name: 'Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.getByText('documents page')).toBeTruthy();
+  });
+
+  it('Enter in a text box does not upload the list', async () => {
+    await choose('a.pdf', 'b.pdf');
+    // fireEvent returns false when the default action (sending the form) was stopped.
+    expect(fireEvent.keyDown(row('a.pdf').getByLabelText(/^Document name/), { key: 'Enter' })).toBe(
+      false,
+    );
+    expect(fireEvent.keyDown(screen.getByLabelText(/^Short note/), { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(screen.getByLabelText(/^Note/), { key: 'Enter' })).toBe(true);
+    const button = screen.getByRole('button', { name: 'Upload 2 files' });
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+  });
+
+  it('checks the shared details before sending anything', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'x'.repeat(2001) } });
+    submit('Upload 2 files');
+    expect(screen.getByRole('alert').textContent).toBe('The note can have up to 2,000 characters.');
+    expect(mockApi.upload).not.toHaveBeenCalled();
+  });
+
+  it('says so when a file may have arrived, and sends it again only when asked', async () => {
+    mockApi.upload.mockImplementationOnce((_f, _m, opts) => {
+      opts?.onProgress?.({ loaded: 1, total: 1, percent: 100 });
+      return Promise.reject({ code: 'INTERNAL', status: 504 });
+    });
+    mockApi.upload.mockResolvedValue({ id: 'x' } as never);
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('1 of 2 uploaded, 1 to check'),
+    );
+    expect(row('a.pdf').getByText(/may have arrived/)).toBeTruthy();
+    const check = row('a.pdf').getByRole('link', { name: 'Check Documents' });
+    expect(check.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(row('a.pdf').getByRole('button', { name: 'Send a.pdf again' }));
+    submit('Upload 1 file');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
+  });
+
+  it('keeps an error until that field is changed, or its row is removed', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(row('b.pdf').getByLabelText(/^Amount/), { target: { value: '5' } });
+    submit('Upload 2 files');
+    fireEvent.blur(row('a.pdf').getByLabelText(/^Amount/));
+    fireEvent.change(row('a.pdf').getByLabelText(/^Document name/), { target: { value: 'A' } });
+    expect(row('a.pdf').getByText('Enter an amount like 1,250.00')).toBeTruthy();
+    expect(screen.getByText('Some files need more details.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
+    expect(screen.queryByText('Some files need more details.')).toBeNull();
+  });
+
+  it('moves focus to the next file after removing one', async () => {
+    await choose('a.pdf', 'b.pdf', 'c.pdf');
+    const remove = (name: string) => screen.getByRole('button', { name: `Remove ${name}` });
+    fireEvent.click(remove('b.pdf'));
+    expect(document.activeElement).toBe(remove('c.pdf'));
+    fireEvent.click(remove('c.pdf'));
+    expect(document.activeElement).toBe(remove('a.pdf'));
+    fireEvent.click(remove('a.pdf'));
+    expect(document.activeElement).toBe(screen.getByTestId('dropzone'));
+  });
+
+  it('still says how far it is after cancelling the first file', async () => {
+    mockApi.upload.mockImplementation(
+      (_f, _m, opts) =>
+        new Promise((_res, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject({ code: 'ABORTED' }));
+        }),
+    );
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    await screen.findByRole('button', { name: 'Upload 2 files' });
+    expect(screen.getByRole('status').textContent).toBe('0 of 2 uploaded');
+  });
+
+  it('uses a name, date and amount typed before the files were chosen', async () => {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'Typed' } });
+    fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-02-03' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } });
+    const pick = (...names: string[]) =>
+      fireEvent.change(container.querySelector('input[type="file"]')!, {
+        target: { files: names.map((n) => new File(['data'], n)) },
+      });
+    const values = (name: string) =>
+      [/^Document name/, /^Invoice date/, /^Amount/].map(
+        (label) => (row(name).getByLabelText(label) as HTMLInputElement).value,
+      );
+    pick('a.pdf', 'b.pdf');
+    pick('c.pdf');
+    expect(values('a.pdf')).toEqual(['Typed', '2026-02-03', '12.50']);
+    expect(values('b.pdf')).toEqual(['b', '2026-02-03', '']);
+    expect(values('c.pdf')).toEqual(['c', '2026-02-03', '']);
+
+    for (const name of ['a.pdf', 'b.pdf', 'c.pdf']) {
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+    }
+    pick('d.pdf', 'e.pdf');
+    expect(values('d.pdf')[0]).toBe('d');
+  });
+
+  it('does not add the same file twice', async () => {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    const [a, b] = [new File(['data'], 'a.pdf'), new File(['data'], 'b.pdf')];
+    const input = container.querySelector('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [a, b] } });
+    fireEvent.change(input, { target: { files: [a] } });
+    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2);
+    expect(screen.getByText('1 file is in the list already: a.pdf.')).toBeTruthy();
   });
 });

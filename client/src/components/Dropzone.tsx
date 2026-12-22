@@ -1,28 +1,43 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { Upload } from 'lucide-react';
-import { ACCEPT_ATTRIBUTE, isAcceptedFileName } from '../lib/acceptedFiles.js';
+import { ACCEPT_ATTRIBUTE, chooseFiles, MAX_FILES } from '../lib/acceptedFiles.js';
 import './dropzone.css';
 
 interface DropzoneProps {
-  onFile: (file: File) => void;
+  /** The accepted files, and a message about any that were left out (also shown here). */
+  onFiles: (files: File[], leftOut: string | null) => void;
+  /** id for the drop area itself, so a page can move focus to it. */
+  id?: string;
+  multiple?: boolean;
+  /** How many more files fit. Only used with `multiple`. */
+  maxFiles?: number;
   /** id for the hidden file input, so a <label> can point at it. */
   inputId?: string;
+  /** Files picked before, which aren't taken a second time. */
+  chosen?: File[];
 }
 
-export function Dropzone({ onFile, inputId = 'dropzone-file' }: DropzoneProps) {
+export function Dropzone({
+  onFiles,
+  id,
+  multiple = false,
+  maxFiles = MAX_FILES,
+  inputId = 'dropzone-file',
+  chosen,
+}: DropzoneProps) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function handleFiles(files: FileList | null) {
-    setError(null);
-    if (!files || files.length === 0) return;
-    const file = files[0]!;
-    if (!isAcceptedFileName(file.name)) {
-      setError('Unsupported file type. Use PDF, JPG, PNG, TXT, or an audio or video file.');
-      return;
-    }
-    onFile(file);
+  function handleFiles(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    const { files, leftOut } = chooseFiles(
+      multiple ? picked : picked.slice(0, 1),
+      maxFiles,
+      chosen,
+    );
+    setError(leftOut);
+    if (files.length > 0) onFiles(files, leftOut);
   }
 
   function onDragOver(e: DragEvent<HTMLButtonElement>) {
@@ -34,6 +49,7 @@ export function Dropzone({ onFile, inputId = 'dropzone-file' }: DropzoneProps) {
     <div className="dropzone">
       <button
         type="button"
+        id={id}
         data-testid="dropzone"
         className={`dropzone__target${dragging ? ' is-dragging' : ''}`}
         aria-describedby={error ? `${inputId}-error` : `${inputId}-hint`}
@@ -47,7 +63,9 @@ export function Dropzone({ onFile, inputId = 'dropzone-file' }: DropzoneProps) {
         }}
       >
         <Upload size={24} strokeWidth={1.75} aria-hidden className="dropzone__icon" />
-        <span className="dropzone__title">Drag & drop a file here, or browse</span>
+        <span className="dropzone__title">
+          {multiple ? 'Drag & drop files here, or browse' : 'Drag & drop a file here, or browse'}
+        </span>
         <span id={`${inputId}-hint`} className="dropzone__hint">
           PDF, images, text, audio or video · up to 4 GB
         </span>
@@ -56,6 +74,7 @@ export function Dropzone({ onFile, inputId = 'dropzone-file' }: DropzoneProps) {
         ref={inputRef}
         id={inputId}
         type="file"
+        multiple={multiple}
         accept={ACCEPT_ATTRIBUTE}
         className="dms-visually-hidden"
         tabIndex={-1}

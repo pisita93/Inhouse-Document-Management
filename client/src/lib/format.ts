@@ -1,3 +1,5 @@
+import { localISODate } from '@shared/dates.js';
+
 const EMPTY = '—';
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const BYTE_UNITS = ['KB', 'MB', 'GB', 'TB'] as const;
@@ -63,3 +65,6 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toFixed(1)} ${BYTE_UNITS[unit]}`;
 }
+
+/** Today where the user is, as the value of a date input, e.g. "2026-12-22". */
+export const todayISO = (): string => localISODate(new Date());
