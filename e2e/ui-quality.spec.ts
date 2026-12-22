@@ -158,6 +158,10 @@ test.describe('accessibility and layout', () => {
       },
     });
     expect(res.ok()).toBe(true);
+    // One document in the recycle bin, with a name that is hard to fit on a phone.
+    const binned = await uploadInvoice(page, `Deleted-${'long'.repeat(20)} เอกสารที่ถูกลบ`);
+    const gone = await page.request.delete(`/api/documents/${binned.split('/').pop()}`);
+    expect(gone.ok()).toBe(true);
   });
 
   const routes = () => [
@@ -167,6 +171,7 @@ test.describe('accessibility and layout', () => {
     ['settings', '/settings'],
     ['settings categories', '/settings/categories'],
     ['settings maintenance', '/settings/maintenance'],
+    ['settings recycle bin', '/settings/recycle-bin'],
     ['settings accounts', '/settings/accounts'],
   ];
 
@@ -199,6 +204,17 @@ test.describe('accessibility and layout', () => {
       }
     });
   }
+
+  test('the selected settings tab is in view on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    for (const tab of ['Recycle bin', 'Accounts', 'Document types']) {
+      const path = tab === 'Document types' ? '' : `/${tab.toLowerCase().replace(' ', '-')}`;
+      await page.goto(`/settings${path}`);
+      await expect(page.getByRole('tab', { name: tab, selected: true })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  });
 
   test('the sign-in page is accessible and fits a phone', async ({ browser }) => {
     const context = await browser.newContext({

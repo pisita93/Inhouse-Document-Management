@@ -225,7 +225,7 @@ export function DocumentDetailPage() {
           setDeleteError(null);
         }}
       >
-        The file and its history are removed permanently. This can&apos;t be undone.
+        It moves to the recycle bin, where you can restore it for 30 days.
       </ConfirmDialog>
     </>
   );

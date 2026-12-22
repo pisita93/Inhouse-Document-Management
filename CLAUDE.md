@@ -51,6 +51,8 @@ Migrations: plain SQL files in `migrations/`, applied in filename order at start
 
 Database backups: the file name repair (Settings → Maintenance, `db/fileNameRepair.ts`) is a manual action, never run at startup; before changing rows it writes a copy of `receipts.db` to `DATA_DIR/db/backups/receipts-YYYYMMDD-HHmmss.db` with `db.backup()`. Nothing deletes those copies. Startup writes `pre-migration-*.db` to the same folder when migrations are pending (newest five kept).
 
+Recycle bin (migration 008, `server/src/bin/`): `DELETE /api/documents/:id` only sets `deleted_at`; `routes/bin.ts` restores or removes for good, and `purge.ts` removes expired ones at startup and hourly. Every query that shows documents must leave out rows with `deleted_at`; the backup, the orphan sweep and `allFileStems()` must include them.
+
 Nightly backup (`server/src/backup/`): off unless `BACKUP_DIR` is set. `service.ts` runs snapshot → copy files → clean up, `schedule.ts` decides when. It only reads from `DATA_DIR/file`, deletes only its own file names inside `BACKUP_DIR`, and removes a backed-up file only when no kept nightly database lists it.
 
 E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a temp `DATA_DIR` and `E2E_RESET_ENABLED=1`, which exposes `POST /api/test/reset` for per-test cleanup. Single worker, no parallelism. To save time locally, run the two browsers side by side with `--project` and a different `E2E_PORT` and `--output` for each.

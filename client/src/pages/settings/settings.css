@@ -135,3 +135,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Empty until there is a message, like .settings-repair__status. */
+.settings-bin__status {
+  padding: var(--dms-space-3) var(--dms-space-4);
+  border-bottom: 1px solid var(--dms-line);
+  font-size: var(--dms-text-sm);
+}
+.settings-bin__status:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+.settings-bin__name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

@@ -9,6 +9,7 @@ vi.mock('../api.js', () => ({
   documentTypesApi: { list: vi.fn() },
   tagsApi: { list: vi.fn() },
   maintenanceApi: { sweepOrphans: vi.fn() },
+  binApi: { list: vi.fn(() => Promise.resolve({ items: [] })) },
 }));
 
 let path = '';
@@ -51,6 +52,13 @@ describe('SettingsPage', () => {
     expect(path).toBe('/settings/categories');
     fireEvent.click(screen.getByRole('tab', { name: 'Document types' }));
     expect(path).toBe('/settings');
+  });
+
+  it('has a recycle bin between Maintenance and Accounts', async () => {
+    renderAt('/settings/recycle-bin');
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs.slice(-3)).toEqual(['Maintenance', 'Recycle bin', 'Accounts']);
+    expect(await screen.findByText('The recycle bin is empty.')).toBeTruthy();
   });
 
   it('redirects an unknown tab to the default', () => {

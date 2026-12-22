@@ -102,6 +102,8 @@ Navigate to `/settings`. It has five tabs:
   `_` are allowed.
 - **Maintenance** — see and start the nightly [backup](#backups), remove orphan files left on disk, and repair stored file
   names (a backup of the database is saved before the repair).
+- **Recycle bin** — deleted documents. Restore one within 30 days, or delete it
+  for good. After 30 days it is removed by itself.
 - **Accounts** — add accounts, change your own password, reset someone else's,
   and switch accounts off or back on. Every account can do all of this.
 
@@ -194,14 +196,17 @@ for one more copy of all your files.
 
 ### Get one deleted document back
 
+Look in **Settings → Recycle bin** first: a deleted document can be restored
+there for 30 days. The steps below are for a document that is no longer in it.
+
 This runs a second copy of the app on a PC, so the NAS isn't touched. The PC
 needs this repository and Node.js 20 or newer.
 
 1. On the PC, create a folder outside this repository, such as `C:/dms-restore`,
    with a folder `db` inside it.
 2. Copy the whole `DMS-Backup/file` folder from the NAS into `C:/dms-restore`.
-3. Copy the `nightly-YYYYMMDD.db` from a night when the document still existed
-   into `C:/dms-restore/db`, and rename it to `receipts.db`.
+3. Copy the `nightly-YYYYMMDD.db` from a night before the document was
+   deleted into `C:/dms-restore/db`, and rename it to `receipts.db`.
 4. In a terminal in this repository (Git Bash on Windows):
    ```bash
    npm install
