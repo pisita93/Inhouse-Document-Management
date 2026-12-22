@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { logger } from './logger.js';
 import { openDatabase } from './db/connection.js';
 import { runMigrations } from './db/migrations.js';
+import { backupBeforeMigrations } from './backup/preMigration.js';
 import { createCategoriesRepo } from './db/categoriesRepo.js';
 import { createDocumentsRepo } from './db/documentsRepo.js';
 import { createDocumentTypesRepo } from './db/documentTypesRepo.js';
@@ -30,6 +31,9 @@ async function main(): Promise<void> {
   assertWritable(path.dirname(cfg.dbPath));
 
   const db = openDatabase(cfg.dbPath);
+  const dbBackupsDir = path.join(path.dirname(cfg.dbPath), 'backups');
+  const copy = await backupBeforeMigrations(db, dbBackupsDir, new Date());
+  if (copy) logger.info({ copy }, 'copied the database before migrating it');
   runMigrations(db);
   const repo = createDocumentsRepo(db);
   const documentTypesRepo = createDocumentTypesRepo(db);
@@ -56,7 +60,7 @@ async function main(): Promise<void> {
     store,
     db,
     fileRoot: cfg.fileRoot,
-    backupDir: path.join(path.dirname(cfg.dbPath), 'backups'),
+    backupDir: dbBackupsDir,
     staticDir: fs.existsSync(staticDir) ? staticDir : undefined,
     testResetEnabled: process.env.E2E_RESET_ENABLED === '1',
   });
