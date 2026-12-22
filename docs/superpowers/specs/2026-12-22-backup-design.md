@@ -1,187 +1,166 @@
-# Backup Outside the NAS — Design
+# Nightly Backup — Design
 
 **Date:** 2026-12-22
-**Status:** Proposed. Waiting for the decisions in [Open questions](#open-questions).
-**Scope:** A backlog item from [`docs/ROADMAP.md`](../../ROADMAP.md).
+**Status:** Waiting for the owner's approval. Replaces the first draft of the same day ("Backup Outside the NAS").
+**Scope:** The backup item in [`docs/ROADMAP.md`](../../ROADMAP.md).
 
-## Goal
+## Intent
 
-If the NAS is lost, broken, stolen or encrypted by malware, every document and
-its details can be brought back from a copy kept somewhere else, and someone has
-checked that this works.
+The NAS holds the only copy of the owner's documents. If someone deletes the wrong thing, or an update or crash damages
+the database, there is nothing to go back to. The app should copy itself every night to a second folder, without anyone
+remembering to do it, and say so when that stops working.
 
-## Current state
+## Goals
 
-- `DATA_DIR` holds everything: `db/receipts.db` and `file/<YYYY>/<MM>/…`.
-- The README says that backing up that one folder backs up everything. That is
-  true of the contents, but not of **how** they are copied. The database runs in
-  WAL mode (`db/connection.ts`), so recent changes can sit in
-  `receipts.db-wal`. A tool that copies the files while the app is writing can
-  get a mix of old and new content.
-  [SQLite lists this as a way to corrupt a database](https://sqlite.org/howtocorrupt.html)
-  and recommends its backup API for a live database.
-- The only backup the app makes is before a file name repair
-  (`routes/maintenance.ts`). It lands in `DATA_DIR/db/backups/`, on the same
-  disks as the original, and nothing deletes old ones.
-- Migrations run by themselves at startup (`index.ts`), and every push to `main`
-  redeploys. A bad migration would change the only copy of the database.
-- Whether the folder is copied off the NAS today isn't recorded in this repo.
+- A complete copy (database and files) every night in a second folder on the same NAS.
+- Any of the last 30 backups can be restored in full.
+- A failed or overdue backup is visible in the app.
+- The result is a plain folder that can be copied to a PC, USB drive or cloud later.
 
-## Decisions
+## Non-goals
 
-- **Split the work.** The app makes a safe copy of its own database every night.
-  Synology Hyper Backup copies the whole folder off the NAS. Each does the part
-  it is good at.
-- **The app never holds the keys to the outside copy.** Destination and
-  encryption settings stay in DSM.
-- **The app never claims more than it knows.** It can say "Database copied last
-  night". It can't see Hyper Backup, so it never says "Your documents are backed
-  up". DSM notifications cover that half.
-- **A backup counts only after a restore has been tried.** The restore check is
-  part of this feature, not an extra.
+- **Surviving the loss of the NAS or its drives.** The owner chose the same drive for now. The app must say this and
+  never claim that documents are "safe".
+- A Restore button, or undelete for one document. Restoring is a deliberate manual step, described in the README.
+- Encryption, cloud uploads, and configurable times or retention.
 
-Alternatives we rejected:
+## Anti-goals
 
-- **The app copies everything to a second disk or share.** It would need its own
-  versions, clean-up and encryption, and malware that reaches the app reaches
-  the copy as well.
-- **The app uploads to cloud storage.** It would hold cloud credentials while it
-  has no login of its own.
-- **RAID or a snapshot on the same NAS.** Useful, but gone together with the NAS.
+- The backup fills the drive and stops the DMS itself.
+- The backup quietly stops and nobody notices.
+- A bug in the backup deletes or changes live data.
 
-## Out of scope
+## Constraints
 
-- A restore button in the app. Restoring replaces everything, so it stays a
-  deliberate manual step.
-- Downloading the database from the browser. Without authentication, anyone on
-  the network could take it.
-- Backing up other apps on the NAS.
+- The database runs in WAL mode, so copying `receipts.db` as a plain file can give a damaged copy. SQLite's backup API
+  (`db.backup()`) is safe while the app is in use.
+- The container sees only the folders in `docker-compose.yml`, so the second folder needs its own mount.
+- Stored files never change once written: each has its own UUID name. A backup only has to copy new ones.
+- No new runtime dependencies. Uploads can be up to 4 GB, so files are copied on disk and never read into memory.
+- Merging does not update the NAS. The owner redeploys in Portainer.
 
-## Part 1 — nightly database copy
+## Approaches
 
-New `server/src/db/backup.ts`. The file-naming helpers in `routes/maintenance.ts`
-(`backupStem`, `reserveBackupFile`) move there, so repairs and nightly copies
-share one implementation.
+- **A. The app backs itself up (used here).** Little setup, and the app knows whether it worked. Needs one more folder
+  mount and about as much space again as the documents. Recommended by Claude; the owner asked to go ahead without
+  naming a letter, so approving this document confirms it.
+- **B. Hyper Backup copies the folder.** Keeps versions efficiently and adds a cloud or USB destination easily, but the
+  owner sets it up in DSM, the app still has to make the safe database copy, and it can't tell if the backup worked.
+- **C. A scheduled script in DSM.** Dropped: it lives outside the repo, is untested, and has the WAL problem.
 
-`createSnapshot(db, dir, now)`:
+A and B combine later: Hyper Backup can be pointed at the finished backup folder.
 
-1. Runs `db.backup()` to `nightly-YYYYMMDD.db.tmp`. This is safe while people
-   use the app.
-2. Opens the copy, runs `PRAGMA journal_mode = DELETE` and
-   `PRAGMA integrity_check`. The first turns it into one self-contained file: a
-   copy made by `db.backup()` is still marked as WAL.
-3. Renames it to `nightly-YYYYMMDD.db` only if the check says `ok`. Otherwise it
-   deletes the `.tmp` file and reports an error.
-4. Keeps the newest 14 `nightly-*.db` files and deletes older ones. It never
-   touches `receipts-*.db`, the copies made before a repair.
+## Design
 
-Copies go to the existing `DATA_DIR/db/backups/`.
+### Folder
 
-**Don't use `VACUUM INTO`** as a shortcut. SQLite
-[may renumber rowids](https://www.sqlite.org/rowidtable.html) in tables without an
-`INTEGER PRIMARY KEY`. `documents` is one of them, and search joins
-`documents_fts` to it by rowid, so a renumbered copy could return the wrong
-documents.
+| On the NAS                   | In the container | Variable             |
+| ---------------------------- | ---------------- | -------------------- |
+| `/volume1/docker/DMS-Backup` | `/backup`        | `BACKUP_DIR=/backup` |
 
-**Schedule.** An hourly check started from `index.ts` runs the copy once per
-local day after 02:00, and at startup when the newest copy is more than 24 hours
-old. It needs `TZ` in `docker-compose.yml`, as
-[Expiry Reminders](./2026-12-22-expiry-reminders-design.md) does. Whichever is
-built first adds `TZ` and the small daily scheduler; the other reuses them.
+```text
+DMS-Backup/
+  db/nightly-20261223.db      one per day, newest 30 kept
+  file/2026/12/<uuid>.pdf     same layout as the live folder
+  last-backup.json            result of the last run
+```
 
-**Before migrations.** When `runMigrations` finds migrations to apply on a
-database that has documents, the app first writes `pre-migration-<name>.db`. If
-that copy fails, the app stops and leaves the database alone. This makes `main()`
-in `index.ts` asynchronous. The newest five are kept.
+Without `BACKUP_DIR` (development) the feature is off and Settings says it isn't set up. The live folder and the backup
+folder must not contain each other; the server refuses to start if they do.
 
-## Part 2 — copy off the NAS
+### One backup run
 
-A README section that replaces today's "Backups" text:
+1. Copy the database with `db.backup()` to a `.tmp` file. Turn off WAL in the copy so it is a single file, run
+   `PRAGMA integrity_check`, then rename it to `nightly-YYYYMMDD.db`. A second run on the same day replaces that day's
+   copy only once the new one has passed.
+2. Read the list of files, current and archived versions, from that copy.
+3. Work out what is missing from the backup folder. If copying it would leave less than 2 GB free, stop with an error
+   before copying any file.
+4. Copy each missing or wrong-size file to a `.tmp` name, check its size, and rename it.
+5. A file the copy lists but the live folder lacks: if the document was deleted meanwhile, ignore it. Otherwise count
+   it as missing and report it. The other files are still copied.
+6. Clean up: keep the newest 30 nightly databases, then remove a backed-up file only when **none** of the kept databases
+   lists it. If any kept database can't be read, remove nothing.
+7. Write `last-backup.json`.
 
-1. In Hyper Backup, create a folder task for the app's data folder, daily at
-   03:00, after the nightly copy.
-2. Pick a destination that isn't this NAS: a USB drive kept elsewhere, another
-   NAS, or cloud storage. Hyper Backup
-   [supports all three](https://www.synology.com/en-us/dsm/7.4/software_spec/hyper_backup).
-3. Turn on client-side encryption for any destination outside the home or
-   office, and keep the key somewhere other than the NAS.
-4. Turn on version rotation, the integrity check, and failure notifications.
+Clean-up touches only names matching the app's own patterns inside `BACKUP_DIR`. Nothing in a run writes to or deletes
+from the live folder. Only one run happens at a time.
 
-The folder copy still includes the live `receipts.db`. The restore steps use the
-nightly file instead.
+### When
 
-**Order matters.** The database is copied first and the files after. A document
-uploaded in between leaves a file with no row, which the orphan sweep handles. The
-other order could leave a row with no file. A document deleted in between can
-still be listed with its file gone, and the restore check reports it.
+- Every night at 02:00 local time, which needs `TZ=Asia/Bangkok` in `docker-compose.yml`.
+- Shortly after startup, if the last good backup is more than 24 hours old.
+- When someone presses **Back up now**.
 
-## Part 3 — restore check
+### Before an update changes the database
 
-`npm run backup:check -- <restored folder>` runs on any computer with Node, on a
-copy restored from the outside backup. It never writes to that folder. It:
+When startup finds migrations to apply to a database that has documents, it first writes a checked copy to
+`DATA_DIR/db/backups/pre-migration-YYYYMMDD-HHmmss.db`. If that fails, the server stops with the database unchanged. The
+newest five are kept. This works without `BACKUP_DIR`.
 
-1. picks the newest `nightly-*.db` and runs `PRAGMA integrity_check`,
-2. builds the path of every current file and archived version, with the same
-   rules as `storage/fileStore.ts`,
-3. checks that each file exists and has the size stored in the database, and
-4. prints totals and the ids of missing or wrong-size files, not their names,
-   and exits with an error if there are any.
+### API
 
-The README gets restore steps: stop the stack, put the folder back, copy the
-chosen nightly file to `db/receipts.db`, delete any `receipts.db-wal` and
-`receipts.db-shm`, start the stack. Those two files belong to the old database
-and must not be applied to the restored one.
+Both need a signed-in account, like the rest of `/api`.
 
-Do a restore check after setting this up, then every six months. An
-[expiry reminder](./2026-12-22-expiry-reminders-design.md) on a "Restore check"
-document works well for that.
+| Method & path                  | Behaviour                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /api/maintenance/backup`  | `{ configured, running, lastSuccessAt, fileCount, totalBytes, missingFiles, lastError, overdue }` |
+| `POST /api/maintenance/backup` | Starts a run: 202. `409 BACKUP_RUNNING`, or `409 BACKUP_NOT_CONFIGURED`                           |
 
-## API and UI
+`overdue` is true when backup is set up and the last good one is more than 48 hours old, or there has never been one and
+the server has been up for an hour. A run with missing files counts as good but shows a warning.
 
-| Method & path                              | Behaviour                                                |
-| ------------------------------------------ | -------------------------------------------------------- |
-| `GET /api/maintenance/backup`              | `{ lastSuccessAt, lastError, fileName, sizeBytes }`      |
-| `POST /api/maintenance/backup`             | Makes a copy now. `409 BACKUP_RUNNING` if one is running |
-| `POST /api/maintenance/backup/check-files` | Runs Part 3's file check against the live data           |
+### Settings → Maintenance
 
-Settings → Maintenance gets a **Database copy** section
-(`pages/settings/DatabaseCopy.tsx`): when it last worked, its size, **Copy now**,
-**Check stored files**, and this sentence: "This copy is on the NAS itself. Use
-Hyper Backup to keep one somewhere else." If the last good copy is more than 48
-hours old, a warning appears there and on the Browse page.
+```text
+Backup                                                  [ Back up now ]
+A copy of every document and its details, made each night at 02:00.
+Last backup   23 Dec 2026, 02:00
+Contents      412 files, 1.8 GB
+This copy is on the same NAS. If the NAS is lost, so is the copy.
+```
 
-The status comes from the files in the backup folder plus the last error in
-memory, so there is no new table.
+While running, the button is busy and the page checks every two seconds. When a backup failed or is overdue, the reason
+appears here, and the Documents page shows one line linking here: "The last backup didn't work." or "No backup in the
+last 48 hours."
 
-## Error handling
+### Restoring (README)
 
-| Case                             | Behaviour                                                     |
-| -------------------------------- | ------------------------------------------------------------- |
-| Disk full or folder not writable | `.tmp` removed, error logged and shown; older copies are kept |
-| Integrity check fails            | Copy discarded; the UI says the database needs attention      |
-| Restart during a copy            | Leftover `.tmp` removed at startup; the copy runs again       |
-| Clean-up fails                   | The new copy still counts; the error is logged                |
+- **Everything:** stop the stack; rename the live folder to keep it; create a new one; copy in `file/`, and the chosen
+  `nightly-*.db` as `db/receipts.db`; start the stack. Changes made after that night are lost.
+- **One deleted document:** copy the backup folder to a PC, set it up the same way, run the app there against the copy,
+  download the document, and upload it again to the NAS.
+
+After the first deploy, the owner tries the second procedure once. A backup counts only when a restore has worked.
+
+### README corrections
+
+Replace "Backups", and fix the claim that every push redeploys the stack: that holds only if the webhook was added. Add
+the steps to **create `/volume1/docker/DMS-Backup` before redeploying**. Docker on Synology refuses to start a
+container whose mounted folder doesn't exist.
+
+## Errors
+
+| Case                           | Behaviour                                                              |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Not enough space               | Nothing copied; the message says how much is needed                    |
+| Folder not writable            | The DMS still starts and works; the backup shows the error             |
+| Database copy fails its check  | Copy discarded, older ones kept; says the database needs attention     |
+| Restart in the middle of a run | Leftover `.tmp` files removed; the next run continues where it stopped |
+| Clean-up fails                 | The backup still counts; the problem is logged                         |
 
 ## Testing
 
-- **Snapshot:** opens as one file with no `-wal`; includes a change made just
-  before; search results match the original; a failed check leaves no file.
-- **Clean-up:** keeps 14, ignores `receipts-*.db` and unknown files.
-- **Schedule:** fake clock: once per day, caught up after downtime, never two at
-  once.
-- **Before migrations:** a copy is made only when something is pending; a failed
-  copy stops startup with the database unchanged.
-- **Restore check:** a good folder passes; a missing file, a wrong size, a
-  missing archived version and a damaged database each fail with a clear message.
-- **UI:** success, error, running, and the 48-hour warning.
-- **By hand, once:** restore from the real outside copy and open five documents.
-  No automated test replaces this.
+- A real round trip: create documents with archived versions, back up, delete everything, restore by the README's steps,
+  and compare every row, file and a search result.
+- A file deleted live stays in the backup while any kept database lists it, and goes afterwards.
+- Unreadable nightly database: nothing is removed. Unknown files in the folder are never touched.
+- Not enough space, unwritable folder, missing live file, interrupted run, two runs at once.
+- Schedule with a fake clock: once a day, catches up after downtime.
+- Migration copy: only when something is pending; a failure leaves the database unchanged.
+- Settings and Documents page: every state above. End-to-end: **Back up now** shows a finished backup.
 
-## Open questions
+## Left to the builder
 
-1. **Is the data folder already copied off the NAS?** If so, part 2 may only
-   need the 03:00 start time and the restore check.
-2. **Where should the outside copy live?** A USB drive costs least but has to be
-   plugged in and kept elsewhere. Cloud storage runs by itself and has a monthly
-   fee. A second NAS is the fastest to restore from.
-3. **How much work is it acceptable to lose?** This spec assumes one day.
+- Module boundaries, and how free space is simulated in tests.
+- Exact wording of messages not quoted here.

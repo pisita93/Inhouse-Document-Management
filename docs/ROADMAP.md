@@ -62,9 +62,9 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 Not yet assigned to a phase. These are designs only: nothing is built, and each
 spec ends with questions to settle first.
 
-- **Backup outside the NAS.** A safe nightly copy of the database, Synology Hyper
-  Backup to carry the whole folder somewhere else, and a check that a restored
-  copy is complete.
+- **Nightly backup.** The app copies its database and files every night to a second
+  folder on the NAS, keeps the last 30, and shows when it last worked. A copy
+  outside the NAS follows as a second step.
   ([spec](./superpowers/specs/2026-12-22-backup-design.md))
 - **Expiry reminders.** An expiry date and advance notice on any document, and a
   Reminders page for what is coming up. Messages outside the app follow as a
