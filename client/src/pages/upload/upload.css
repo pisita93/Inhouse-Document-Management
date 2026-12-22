@@ -66,8 +66,73 @@
   text-align: right;
 }
 
+.upload-layout--list {
+  grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+}
+.upload-layout--list .upload-file {
+  position: static;
+}
+.upload-list {
+  display: grid;
+  gap: var(--dms-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upload-row {
+  display: grid;
+  gap: var(--dms-space-3);
+  padding: var(--dms-space-3) var(--dms-space-4);
+}
+.upload-row__head,
+.upload-row__done {
+  display: flex;
+  align-items: center;
+  gap: var(--dms-space-2);
+  min-width: 0;
+  font-size: var(--dms-text-sm);
+}
+.upload-row__head svg,
+.upload-row__done svg {
+  flex: none;
+}
+.upload-row__file {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.upload-row__done a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.upload-row__done > svg {
+  color: var(--dms-accent);
+}
+.upload-row__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--dms-space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.upload-row__name {
+  grid-column: 1 / -1;
+}
+.upload-summary {
+  font-size: var(--dms-text-sm);
+  font-weight: 500;
+}
+/* Empty until the upload starts: kept in the page (for screen readers) but out of the grid. */
+.upload-summary:empty {
+  position: absolute;
+}
+
 @media (max-width: 899px) {
-  .upload-layout {
+  .upload-layout,
+  .upload-layout--list {
     grid-template-columns: minmax(0, 1fr);
   }
   .upload-file {

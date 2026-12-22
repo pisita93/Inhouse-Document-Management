@@ -1,0 +1,60 @@
+import path from 'node:path';
+import { test, expect } from './test-helpers';
+
+const PDF = path.resolve('e2e/fixtures/sample.pdf');
+const PNG = path.resolve('e2e/fixtures/sample.png');
+const NOT_A_PDF = {
+  name: 'broken.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from([0, 1, 2, 3, 0, 255, 254]),
+};
+
+test('several files upload in turn, and Try again sends only the one that failed', async ({
+  page,
+}) => {
+  let sent = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/api/documents')) sent += 1;
+  });
+  await page.goto('/upload');
+  // Playwright can't mix paths and buffers in one call, so the broken file is added second.
+  await page.setInputFiles('input[type=file]', [PDF, PNG]);
+  await page.setInputFiles('input[type=file]', [NOT_A_PDF]);
+  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract' });
+  await page.getByLabel('Document name for sample.pdf').fill('Lease 2026');
+  await page.getByLabel('Document name for sample.png').fill('Lease photo');
+  await page.getByRole('button', { name: 'Upload 3 files' }).click();
+
+  await expect(page.getByText('2 of 3 uploaded, 1 failed')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'broken.pdf' })).toContainText("isn't supported");
+  expect(sent).toBe(3);
+
+  const answer = page.waitForResponse((r) => r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await answer;
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  expect(sent).toBe(4);
+
+  await page.getByRole('button', { name: 'Remove broken.pdf' }).click();
+  await page.getByRole('link', { name: 'Go to Documents' }).click();
+  await expect(page.getByRole('link', { name: 'Lease 2026' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Lease photo' })).toHaveCount(1);
+});
+
+test('leaving during an upload asks first', async ({ page }) => {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/documents', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue().catch(() => {}); // cancelled by leaving
+  });
+  await page.goto('/upload');
+  await page.setInputFiles('input[type=file]', [PDF, PNG]);
+  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract' });
+  await page.getByRole('button', { name: 'Upload 2 files' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Leave while uploading?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  release();
+});

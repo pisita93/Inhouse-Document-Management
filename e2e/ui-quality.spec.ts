@@ -205,6 +205,34 @@ test.describe('accessibility and layout', () => {
     });
   }
 
+  test('the list of several files is accessible and fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/upload');
+    const file = (name: string) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4'),
+    });
+    await page.setInputFiles('input[type=file]', [
+      file(`${'long'.repeat(20)}.pdf`),
+      file('สัญญาเช่าคลังสินค้า.pdf'),
+    ]);
+    await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Invoice' });
+    await page.getByRole('button', { name: 'Upload 2 files' }).click();
+    await expect(page.getByText('Some files need more details.')).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const remove = await page.getByRole('button', { name: /^Remove สัญญา/ }).boundingBox();
+    expect(remove!.height).toBeGreaterThanOrEqual(44);
+  });
+
   test('the selected settings tab is in view on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     for (const tab of ['Recycle bin', 'Accounts', 'Document types']) {

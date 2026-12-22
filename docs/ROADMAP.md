@@ -72,7 +72,7 @@ Four features in this order, each released on its own
 1. ✅ **Search that works for Thai.** Any word, anywhere in a name, note, tag,
    category or file name. Thai tags.
 2. ✅ **Recycle bin.** A deleted document can be restored for 30 days.
-3. **Upload several files at once.**
+3. ✅ **Upload several files at once.** Up to 50, each its own document.
 4. **Search inside PDFs and scans.** Starts with a trial on real files.
 
 ## Backlog — Unscheduled

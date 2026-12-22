@@ -63,3 +63,6 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toFixed(1)} ${BYTE_UNITS[unit]}`;
 }
+
+/** Today as the value of a date input, e.g. "2026-12-22". */
+export const todayISO = (): string => new Date().toISOString().slice(0, 10);
