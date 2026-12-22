@@ -54,7 +54,25 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 ## Backlog — Unscheduled
 
-Not yet assigned to a phase. Nothing is waiting here at the moment.
+Not yet assigned to a phase. These are designs only: nothing is built, and each
+spec ends with questions to settle first.
+
+- **Backup outside the NAS.** A safe nightly copy of the database, Synology Hyper
+  Backup to carry the whole folder somewhere else, and a check that a restored
+  copy is complete.
+  ([spec](./superpowers/specs/2026-12-22-backup-design.md))
+- **Expiry reminders.** An expiry date and advance notice on any document, and a
+  Reminders page for what is coming up. Messages outside the app follow as a
+  second step.
+  ([spec](./superpowers/specs/2026-12-22-expiry-reminders-design.md))
+- **Ask your documents.** Search that finds Thai words, then text read from inside
+  files, then answers with links to their sources from a model in LM Studio on the
+  local network.
+  ([spec](./superpowers/specs/2026-12-22-ask-documents-design.md))
+
+Suggested order: backup first if the data isn't copied off the NAS yet, then
+reminders. The first step of "Ask your documents" fixes today's search and can be
+built at any time.
 
 ## Cancelled
 
