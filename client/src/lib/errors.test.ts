@@ -11,6 +11,16 @@ describe('errorMessage', () => {
     );
   });
 
+  it('words the sign-in and session errors', () => {
+    expect(errorMessage({ code: 'BAD_CREDENTIALS' })).toBe('Wrong username or password.');
+    expect(errorMessage({ code: 'UNAUTHENTICATED' })).toBe(
+      'Your session has ended. Sign in again.',
+    );
+    expect(errorMessage({ code: 'FORBIDDEN_ORIGIN' })).toBe(
+      'This request came from another site and was blocked.',
+    );
+  });
+
   it('uses a context-specific override when given', () => {
     expect(
       errorMessage(

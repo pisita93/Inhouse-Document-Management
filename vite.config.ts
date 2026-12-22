@@ -10,7 +10,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:5900' },
+    // changeOrigin would rewrite Host, and the server refuses a POST whose Origin differs from it.
+    proxy: { '/api': { target: 'http://localhost:5900', changeOrigin: false } },
   },
   build: {
     outDir: 'dist',

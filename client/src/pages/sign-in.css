@@ -1,0 +1,23 @@
+.sign-in {
+  display: flex;
+  justify-content: center;
+  padding: 12vh var(--dms-space-4) var(--dms-space-5);
+}
+.sign-in__card {
+  width: 100%;
+  max-width: 340px;
+  padding: var(--dms-space-5);
+}
+.sign-in__app {
+  color: var(--dms-ink-soft);
+  font-weight: 600;
+}
+.sign-in__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dms-space-4);
+  margin-top: var(--dms-space-4);
+}
+.sign-in__submit {
+  align-self: flex-end;
+}

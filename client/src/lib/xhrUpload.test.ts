@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { xhrUpload } from './xhrUpload.js';
+import { onUnauthenticated } from './authEvents.js';
 
 class FakeXhr {
   static last: FakeXhr | null = null;
@@ -71,6 +72,18 @@ describe('xhrUpload', () => {
       message: 'nope',
       status: 415,
     });
+  });
+
+  it('a 401 UNAUTHENTICATED during upload notifies', async () => {
+    const listener = vi.fn();
+    const off = onUnauthenticated(listener);
+
+    const p = xhrUpload('/u', new FormData());
+    FakeXhr.last!.respond(401, { error: { code: 'UNAUTHENTICATED', message: 'Sign in' } });
+
+    await expect(p).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    off();
   });
 
   it('rejects with INTERNAL when the error body is not JSON', async () => {

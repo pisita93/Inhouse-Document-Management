@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { api, tagsApi, categoriesApi, documentTypesApi, maintenanceApi } from './api.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { api, authApi, tagsApi, categoriesApi, documentTypesApi, maintenanceApi } from './api.js';
+import { onUnauthenticated } from './lib/authEvents.js';
 import { xhrUpload } from './lib/xhrUpload.js';
 
 vi.mock('./lib/xhrUpload.js', () => ({ xhrUpload: vi.fn() }));
@@ -337,5 +338,75 @@ describe('maintenanceApi', () => {
     [url, init] = lastFetchCall();
     expect(url).toBe('/api/maintenance/file-names/repair');
     expect(init.method).toBe('POST');
+  });
+});
+
+describe('authApi', () => {
+  const unauthenticated = { error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue' } };
+  const listener = vi.fn();
+  let off: () => void;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    listener.mockReset();
+    off = onUnauthenticated(listener);
+  });
+  afterEach(() => off());
+
+  it('a 401 UNAUTHENTICATED notifies', async () => {
+    mockResponses({ status: 401, jsonBody: unauthenticated });
+
+    await expect(api.list({})).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(tagsApi.remove('t1')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(api.remove('d1')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it('a 401 BAD_CREDENTIALS from signIn does not', async () => {
+    mockResponses({
+      status: 401,
+      jsonBody: { error: { code: 'BAD_CREDENTIALS', message: 'Wrong username or password' } },
+    });
+
+    await expect(authApi.signIn('pisit', 'wrong')).rejects.toMatchObject({
+      code: 'BAD_CREDENTIALS',
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('signIn posts username and password as JSON', async () => {
+    mockResponses({ status: 200, jsonBody: { user: { username: 'pisit' } } });
+
+    await expect(authApi.signIn('pisit', ' secret12 ')).resolves.toEqual({
+      user: { username: 'pisit' },
+    });
+
+    const [url, init] = lastFetchCall();
+    expect(url).toBe('/api/auth/sign-in');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(init.body as string)).toEqual({ username: 'pisit', password: ' secret12 ' });
+  });
+
+  it('me, signOut and changePassword call their routes', async () => {
+    mockResponses({ status: 204 });
+
+    await authApi.me();
+    expect(lastFetchCall()[0]).toBe('/api/auth/me');
+
+    await authApi.signOut();
+    let [url, init] = lastFetchCall();
+    expect(url).toBe('/api/auth/sign-out');
+    expect(init.method).toBe('POST');
+
+    await authApi.changePassword('old-secret', 'new-secret');
+    [url, init] = lastFetchCall();
+    expect(url).toBe('/api/auth/password');
+    expect(JSON.parse(init.body as string)).toEqual({
+      currentPassword: 'old-secret',
+      newPassword: 'new-secret',
+    });
   });
 });

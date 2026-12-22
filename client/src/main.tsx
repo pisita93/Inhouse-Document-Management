@@ -14,11 +14,14 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/shell.css';
 import { App } from './App.js';
+import { AuthProvider } from './auth/AuthProvider.js';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,
 );
