@@ -41,6 +41,12 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   before file versioning. It lists the changes first and saves a database
   backup before fixing anything.
   ([plan](./superpowers/plans/2026-12-15-file-name-repair.md))
+- **Authentication & authorization.** Every page and API call needs a sign-in
+  with a username and password. Accounts are managed in Settings → Accounts,
+  all with the same rights, and the history records who edited a document or
+  replaced its file.
+  ([spec](./superpowers/specs/2026-12-17-sign-in-design.md),
+  [plan](./superpowers/plans/2026-12-17-sign-in.md))
 
 ## Phase 3 — Planned
 
@@ -48,7 +54,6 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 > remaining Phase 3 work only adds tables or columns
 > ([sign-off](./superpowers/specs/2026-12-15-phase2-schema-signoff.md)).
 
-- **Authentication & authorization.**
 - **Rate limiting.**
 - **FX conversion** for financial documents.
 
