@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authApi } from '../api.js';
+import { ApiClientError, authApi } from '../api.js';
 import { onUnauthenticated } from '../lib/authEvents.js';
 import type { UserDTO } from '../types.js';
 
@@ -53,7 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(res.user);
       },
       async signOut() {
-        await authApi.signOut();
+        try {
+          await authApi.signOut();
+        } catch (err) {
+          // An expired session is already signed out, which is what was asked for.
+          if (!(err instanceof ApiClientError && err.code === 'UNAUTHENTICATED')) throw err;
+        }
         setUser(null);
         navigate('/');
       },

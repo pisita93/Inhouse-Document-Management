@@ -84,6 +84,7 @@
   color: #fff;
 }
 .app-bar__signout:hover:not(:disabled) {
+  color: #fff;
   background: rgb(255 255 255 / 0.12);
 }
 .app-bar__error {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { App } from '../App.js';
 import { notifyUnauthenticated } from '../lib/authEvents.js';
@@ -123,6 +123,21 @@ describe('AuthProvider', () => {
     expect(await signInHeading()).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/');
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/sign-out', { method: 'POST' });
+  });
+
+  it('sign out with an already expired session still goes to /', async () => {
+    stubServer({
+      '/api/auth/me': { status: 200, body: { user: USER } },
+      '/api/auth/sign-out': { status: 401, body: UNAUTHENTICATED },
+    });
+    renderApp();
+    await signedInBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await signInHeading()).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('stays signed in and says so when sign out fails', async () => {
