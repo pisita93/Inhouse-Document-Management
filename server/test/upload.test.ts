@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { localISODate } from '../../shared/dates.js';
 import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,9 +23,9 @@ describe('POST /api/documents', () => {
   };
 
   it('uploads invoice PDF → 201, DTO has documentDate set to today, invoice_date preserved', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const yyyy = today.slice(0, 4);
-    const mm = today.slice(5, 7);
+    const today = localISODate(new Date());
+    // The folder goes by created_at, which is in UTC.
+    const [yyyy, mm] = new Date().toISOString().split('-') as [string, string];
 
     const res = await request(env.app)
       .post('/api/documents')
@@ -39,6 +40,26 @@ describe('POST /api/documents', () => {
 
     const onDisk = path.join(env.tmp, 'file', yyyy, mm, `${res.body.id}.pdf`);
     expect(fs.existsSync(onDisk)).toBe(true);
+  });
+
+  it('dates an early-morning upload by the local day, not the UTC day', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Asia/Bangkok';
+    vi.useFakeTimers({ now: new Date('2026-12-31T22:30:00.000Z'), toFake: ['Date'] });
+    try {
+      const res = await request(env.app)
+        .post('/api/documents')
+        .field('metadata', JSON.stringify(validContract))
+        .attach('file', env.fixtures.PDF_MIN, 'early.pdf');
+      expect(res.body.documentDate).toBe('2027-01-01');
+      expect(res.body.createdAt).toBe('2026-12-31T22:30:00.000Z');
+      const onDisk = path.join(env.tmp, 'file', '2026', '12', `${res.body.id}.pdf`);
+      expect(fs.existsSync(onDisk)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 
   it('uploads contract → 201, response invoiceDate/amount/currency are null', async () => {
