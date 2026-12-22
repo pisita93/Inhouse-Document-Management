@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -204,6 +204,103 @@ describe('ConfirmDialog', () => {
     expect(document.activeElement).toBe(cancel);
     fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(confirm);
+  });
+
+  /** A dialog whose owner flips `busy` and `error`, as after a click on confirm. */
+  function busyDialog(children?: ReactNode) {
+    const view = (busy: boolean, error: string | null = null) => (
+      <ConfirmDialog
+        open
+        title="t"
+        confirmLabel="Go"
+        busy={busy}
+        error={error}
+        onConfirm={() => {}}
+        onCancel={onCancel}
+      >
+        {children}
+      </ConfirmDialog>
+    );
+    const onCancel = vi.fn();
+    const { rerender } = render(view(false));
+    return {
+      onCancel,
+      setBusy: () => rerender(view(true)),
+      refuse: () => rerender(view(false, 'No.')),
+    };
+  }
+
+  const fields = (
+    <form>
+      <input aria-label="First" />
+      <input aria-label="Second" />
+      <button type="submit" hidden />
+    </form>
+  );
+
+  const press = (key: string, shiftKey = false) =>
+    fireEvent.keyDown(document.activeElement!, { key, shiftKey });
+
+  it('keeps focus inside while busy, with nowhere for Tab to go', () => {
+    const dialog = busyDialog('Body');
+    screen.getByRole('button', { name: 'Go' }).focus();
+    dialog.setBusy();
+
+    expect(document.activeElement).toBe(screen.getByRole('alertdialog'));
+    expect(press('Tab')).toBe(false);
+    expect(press('Tab', true)).toBe(false);
+  });
+
+  it('after a refusal focuses Cancel, traps Tab and closes on Escape', () => {
+    const dialog = busyDialog('Body');
+    const confirm = screen.getByRole('button', { name: 'Go' });
+    confirm.focus();
+    dialog.setBusy();
+    dialog.refuse();
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(document.activeElement).toBe(cancel);
+    press('Tab', true);
+    expect(document.activeElement).toBe(confirm);
+    press('Tab');
+    expect(document.activeElement).toBe(cancel);
+    press('Escape');
+    expect(dialog.onCancel).toHaveBeenCalled();
+  });
+
+  it('after a refusal focuses the first field', () => {
+    const dialog = busyDialog(fields);
+    screen.getByRole('button', { name: 'Go' }).focus();
+    dialog.setBusy();
+    dialog.refuse();
+
+    expect(document.activeElement).toBe(screen.getByLabelText('First'));
+    press('Escape');
+    expect(dialog.onCancel).toHaveBeenCalled();
+  });
+
+  it('leaves focus in the field the user is in', () => {
+    const dialog = busyDialog(fields);
+    const second = screen.getByLabelText('Second');
+    second.focus();
+    dialog.setBusy();
+    expect(document.activeElement).toBe(second);
+    dialog.refuse();
+    expect(document.activeElement).toBe(second);
+  });
+
+  it('wraps Tab from the last field to the first while busy', () => {
+    const dialog = busyDialog(fields);
+    dialog.setBusy();
+    screen.getByLabelText('Second').focus();
+
+    expect(press('Tab')).toBe(false);
+    expect(document.activeElement).toBe(screen.getByLabelText('First'));
+  });
+
+  it('opens on the first field when it has one', () => {
+    busyDialog(fields);
+    expect(document.activeElement).toBe(screen.getByLabelText('First'));
   });
 
   it('shows an inline error', () => {

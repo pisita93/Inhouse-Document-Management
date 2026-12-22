@@ -72,6 +72,29 @@ test('an account added in Settings can sign in', async ({ page, signedOut, brows
   await expect(signedOut.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
 });
 
+// jsdom keeps focus on a disabled button where browsers drop it, so this needs a real one.
+test('a refused password dialog keeps the keyboard inside it', async ({ page }) => {
+  await page.goto('/settings/accounts');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Change your password' });
+  const current = dialog.getByLabel('Current password');
+  await expect(current).toBeFocused();
+
+  await current.fill('not-the-password');
+  await dialog.getByLabel('New password').fill('never-applied-1');
+  await dialog.getByRole('button', { name: 'Change password' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Current password is wrong.');
+  await expect(current).toBeFocused();
+
+  // Two fields and two buttons: five presses go all the way round.
+  for (let i = 0; i < 5; i += 1) {
+    await page.keyboard.press('Tab');
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test("a document file can't be fetched signed out", async ({ page, signedOut }) => {
   const upload = await page.request.post('/api/documents', {
     multipart: {
