@@ -31,6 +31,9 @@ DATA_DIR=$(pwd)/.local-data DMS_INITIAL_USERNAME=dev DMS_INITIAL_PASSWORD=dev-pa
 
 Open http://localhost:5173.
 
+Backup is off in development. To try it, create a folder outside `.local-data`
+and pass it as `BACKUP_DIR`.
+
 ## Accounts and sign-in
 
 Everyone signs in with a username and password.
@@ -44,12 +47,10 @@ Once an account exists both variables are ignored.
 
 - **New stack:** add both under **Environment variables** in Portainer before
   you click **Deploy the stack**.
-- **Existing stack from before sign-in:** save both _before_ you merge the
-  version with sign-in into `main`, because the merge redeploys the stack. In
-  Portainer, open the stack, add them under **Environment variables** and save
-  the stack's settings. A redeploy at this point is harmless: the old version
-  ignores them. Then merge. If the new version is already failing to start, add
-  them and click **Pull and redeploy**.
+- **Existing stack from before sign-in:** in Portainer, open the stack, add
+  both under **Environment variables**, and then click **Pull and redeploy**. If
+  the stack redeploys by itself (see [Updates](#updates)), save them _before_
+  you merge the version with sign-in into `main`.
 
 For `DMS_INITIAL_PASSWORD` and `DMS_RECOVER_PASSWORD`, use letters and digits
 only. Docker Compose interpolation alters `$`, and `#`, quotes and spaces at the
@@ -97,7 +98,7 @@ Navigate to `/settings`. It has five tabs:
 - **Tags** — list of every tag ever attached to a document, with usage counts.
   Tags are created on demand from the upload form's chip input (lowercased,
   case-insensitively unique).
-- **Maintenance** — remove orphan files left on disk, and repair stored file
+- **Maintenance** — see and start the nightly [backup](#backups), remove orphan files left on disk, and repair stored file
   names (a backup of the database is saved before the repair).
 - **Accounts** — add accounts, change your own password, reset someone else's,
   and switch accounts off or back on. Every account can do all of this.
@@ -114,26 +115,35 @@ npm run test:e2e         # playwright
 
 ### One-time setup on the NAS
 
-1. Create the data directory:
+1. Create the data and backup directories. The container can't start if either
+   is missing.
    ```bash
    mkdir -p /volume1/docker/Document-Management/db
    mkdir -p /volume1/docker/Document-Management/file
+   mkdir -p /volume1/docker/DMS-Backup
    ```
 2. In Portainer, **Stacks → Add stack**.
 3. Choose **Repository** as the build method:
    - Repository URL: `https://github.com/<your-org>/Inhouse-Document-Management.git`
    - Reference: `refs/heads/main`
    - Compose path: `docker-compose.yml`
-4. Enable **GitOps updates** → choose **Webhook**. Copy the webhook URL.
-5. In GitHub: **Settings → Webhooks → Add webhook**:
-   - Payload URL: paste the Portainer webhook URL
-   - Content type: `application/json`
-   - Trigger: **Just the push event**
-6. Under **Environment variables**, add `DMS_INITIAL_USERNAME` and
+4. Under **Environment variables**, add `DMS_INITIAL_USERNAME` and
    `DMS_INITIAL_PASSWORD` (see [First start](#first-start)).
-7. Click **Deploy the stack** in Portainer.
+5. Click **Deploy the stack**.
 
-After this, every push to `main` redeploys the stack automatically.
+### Updates
+
+After merging to `main`, open the stack in Portainer and click **Pull and
+redeploy**. A merge on its own does not change what runs on the NAS.
+
+**Updating a stack from before nightly backups:** create
+`/volume1/docker/DMS-Backup` first (File Station → `docker` → new folder).
+Docker refuses to start the container without it.
+
+To redeploy on every push instead, enable **GitOps updates → Webhook** on the
+stack, and add its URL in GitHub under **Settings → Webhooks** (content type
+`application/json`, just the push event). GitHub must be able to reach that URL
+from the internet.
 
 ### Access
 
@@ -141,6 +151,57 @@ The app runs on `http://<NAS-IP>:5900`. Any device on the office LAN can reach i
 
 ## Backups
 
-The bind-mounted folder `/volume1/docker/Document-Management` contains both
-the SQLite database (`db/receipts.db`) and all uploaded files (`file/...`).
-Backing up that one folder backs up everything.
+Every night at 02:00 the app copies its database and every stored file to
+`/volume1/docker/DMS-Backup`. **Settings → Maintenance** shows the last backup
+and has a **Back up now** button. The Documents page shows a line when a backup
+fails, or when there has been none for 48 hours.
+
+> **This copy is on the same NAS.** It helps when something is deleted by
+> mistake or the database is damaged. It does not help if the NAS or its drives
+> are lost. For that, copy the `DMS-Backup` folder to a PC, USB drive or cloud
+> now and then.
+
+| In `DMS-Backup`          | What it is                                                   |
+| ------------------------ | ------------------------------------------------------------ |
+| `db/nightly-YYYYMMDD.db` | The database that night. The newest 30 are kept.             |
+| `file/YYYY/MM/…`         | Every file that at least one of those databases still lists. |
+| `last-backup.json`       | The result of the last backup.                               |
+
+A second backup on the same day replaces that day's database. A backup always
+leaves at least 2 GB free. If the NAS is too full it stops and says so.
+
+Before an update changes the database, the app also saves a copy as
+`Document-Management/db/backups/pre-migration-….db` and keeps the newest five.
+
+### Restore everything
+
+Anything added or changed after the chosen night is lost, including passwords.
+
+1. In Portainer, stop the stack.
+2. In File Station, rename `docker/Document-Management` to
+   `Document-Management-old`. Keep it until you have checked the result.
+3. Create a new `docker/Document-Management` with a folder `db` inside.
+4. Copy the whole `DMS-Backup/file` folder into it.
+5. Copy `DMS-Backup/db/nightly-YYYYMMDD.db` for the chosen night into the new
+   `db` folder, and rename the copy to `receipts.db`.
+6. Start the stack, sign in, and open a few documents.
+
+### Get one deleted document back
+
+This runs a second copy of the app on a PC, so the NAS isn't touched. The PC
+needs this repository and Node.js 20 or newer.
+
+1. On the PC, create a folder outside this repository, such as `C:/dms-restore`,
+   with a folder `db` inside it.
+2. Copy the whole `DMS-Backup/file` folder from the NAS into `C:/dms-restore`.
+3. Copy the `nightly-YYYYMMDD.db` from a night when the document still existed
+   into `C:/dms-restore/db`, and rename it to `receipts.db`.
+4. In a terminal in this repository (Git Bash on Windows):
+   ```bash
+   npm install
+   npm run build
+   DATA_DIR=C:/dms-restore npm start
+   ```
+5. Open http://localhost:5900 and sign in with the account you had that night.
+6. Find the document and download it. Then upload it again on the NAS.
+7. Press Ctrl+C in the terminal, and delete `C:/dms-restore`.

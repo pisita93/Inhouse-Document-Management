@@ -7,6 +7,7 @@ import { E2E_PASSWORD, E2E_USERNAME, STORAGE_STATE } from './e2e/global-setup';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'receipts-e2e-'));
 fs.mkdirSync(path.join(dataDir, 'db'), { recursive: true });
 fs.mkdirSync(path.join(dataDir, 'file'), { recursive: true });
+const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'receipts-e2e-backup-'));
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,6 +25,7 @@ export default defineConfig({
     url: 'http://127.0.0.1:5900/api/health',
     env: {
       DATA_DIR: dataDir,
+      BACKUP_DIR: backupDir,
       PORT: '5900',
       NODE_ENV: 'production',
       LOG_LEVEL: 'warn',

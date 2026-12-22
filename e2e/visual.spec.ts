@@ -84,8 +84,18 @@ async function seed(api: APIRequestContext): Promise<string> {
   return lastId;
 }
 
+/** Settings shows different rows before and after the first backup, so always have one. */
+async function backUp(api: APIRequestContext): Promise<void> {
+  const res = await api.post('/api/maintenance/backup');
+  // 409: the server's own first backup is already running.
+  expect([202, 409]).toContain(res.status());
+  await expect
+    .poll(async () => (await api.get('/api/maintenance/backup')).json())
+    .toMatchObject({ running: false, lastSuccessAt: expect.any(String), lastError: null });
+}
+
 /**
- * Values that change on every run: upload dates, timestamps, date inputs that default to
+ * Values that change on every run: upload dates, backup results, timestamps, date inputs that default to
  * today (the Upload form's invoice date) and the browser's PDF viewer.
  */
 function volatile(page: Page): Locator[] {
@@ -109,6 +119,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
 
     test('pages match their baselines', async ({ page }) => {
       const detailId = await seed(page.request);
+      await backUp(page.request);
       const routes: Array<[string, string]> = [
         ['browse', '/'],
         ['upload', '/upload'],

@@ -13,7 +13,7 @@ IMAGE="mcr.microsoft.com/playwright:v${PW_VERSION}-noble"
 # Git Bash on Windows: give Docker a C:/ path and stop MSYS rewriting /src.
 HOST_DIR=$(pwd -W 2>/dev/null || pwd)
 
-MSYS_NO_PATHCONV=1 docker run --rm --ipc=host -v "${HOST_DIR}:/src" -w /work "$IMAGE" bash -c '
+MSYS_NO_PATHCONV=1 docker run --rm --cpus=4 --ipc=host -v "${HOST_DIR}:/src" -w /work "$IMAGE" bash -c '
   set -euo pipefail
   tar -C /src --exclude=./node_modules --exclude=./.git --exclude=./.local-data \
       --exclude=./test-results --exclude=./playwright-report -cf - . | tar -xf -

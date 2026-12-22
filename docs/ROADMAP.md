@@ -47,6 +47,12 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
   replaced its file.
   ([spec](./superpowers/specs/2026-12-17-sign-in-design.md),
   [plan](./superpowers/plans/2026-12-17-sign-in.md))
+- **Nightly backup.** The app copies its database and files every night to a second
+  folder on the NAS, keeps the last 30 databases, and warns in the app when a
+  backup fails or is overdue. It also copies the database before an update changes
+  it. The README has the restore steps.
+  ([spec](./superpowers/specs/2026-12-22-backup-design.md),
+  [plan](./superpowers/plans/2026-12-22-nightly-backup.md))
 
 ## Phase 3 — Planned
 
@@ -59,13 +65,12 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 
 ## Backlog — Unscheduled
 
-Not yet assigned to a phase. These are designs only: nothing is built, and each
-spec ends with questions to settle first.
+Not yet assigned to a phase. Nothing here is built, and each spec ends with
+questions to settle first.
 
-- **Nightly backup.** The app copies its database and files every night to a second
-  folder on the NAS, keeps the last 30, and shows when it last worked. A copy
-  outside the NAS follows as a second step.
-  ([spec](./superpowers/specs/2026-12-22-backup-design.md))
+- **Copy the backup off the NAS.** The nightly backup is on the same drive as the
+  documents, so losing the NAS loses both. Send the finished backup folder to
+  another device or a cloud.
 - **Expiry reminders.** An expiry date and advance notice on any document, and a
   Reminders page for what is coming up. Messages outside the app follow as a
   second step.
@@ -75,8 +80,7 @@ spec ends with questions to settle first.
   local network.
   ([spec](./superpowers/specs/2026-12-22-ask-documents-design.md))
 
-Suggested order: backup first if the data isn't copied off the NAS yet, then
-reminders. The first step of "Ask your documents" fixes today's search and can be
+Suggested order: the copy off the NAS first, then reminders. The first step of "Ask your documents" fixes today's search and can be
 built at any time.
 
 ## Cancelled
