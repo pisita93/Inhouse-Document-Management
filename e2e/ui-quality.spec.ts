@@ -60,6 +60,7 @@ test('upload, find, open, edit and delete a document using only the keyboard', a
 
   // Upload: the dropzone is a real button that opens the file chooser.
   await page.goto('/upload');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await tabUntilFocused(page, /Drag & drop/);
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
@@ -76,6 +77,7 @@ test('upload, find, open, edit and delete a document using only the keyboard', a
 
   // Find it from Browse with the search box, then open it.
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await tabUntilFocused(page, /^Search documents$/);
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
