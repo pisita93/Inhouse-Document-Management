@@ -150,9 +150,9 @@ which usernames exist.
 
 ### Client
 
-- **Auth state:** an `AuthProvider` calls `GET /api/auth/me` on load. While it waits, it shows nothing but the app
-  bar shell. If signed out, it shows the sign-in page **in place of the app at whatever URL was requested**. There
-  is no `/sign-in` route and no redirect, so after signing in the person is already where they meant to go. After
+- **Auth state:** an `AuthProvider` calls `GET /api/auth/me` on load. While it waits, the page is
+  empty. If signed out, it shows the sign-in page **in place of the app at whatever URL was requested**. There is no
+  `/sign-in` route and no redirect, so after signing in the person is already where they meant to go. After
   "Sign out" the app navigates to `/`, which then shows the sign-in page.
 - **Session ending mid-use:** `api.ts` (and `xhrUpload`) report any 401 `UNAUTHENTICATED` to the provider, which
   switches to the sign-in page. A failed upload or unsaved edit is lost in that case, which is acceptable.

@@ -44,9 +44,17 @@ Once an account exists both variables are ignored.
 
 - **New stack:** add both under **Environment variables** in Portainer before
   you click **Deploy the stack**.
-- **Existing stack from before sign-in:** add both to the stack's
-  **Environment variables** _before_ the version with sign-in is deployed. If
-  it is already failing to start, add them and click **Pull and redeploy**.
+- **Existing stack from before sign-in:** save both _before_ you merge the
+  version with sign-in into `main`, because the merge redeploys the stack. In
+  Portainer, open the stack, add them under **Environment variables** and save
+  the stack's settings. A redeploy at this point is harmless: the old version
+  ignores them. Then merge. If the new version is already failing to start, add
+  them and click **Pull and redeploy**.
+
+For `DMS_INITIAL_PASSWORD` and `DMS_RECOVER_PASSWORD`, use letters and digits
+only. Docker Compose interpolation alters `$`, and `#`, quotes and spaces at the
+start or end may be altered too. These passwords are temporary: you can set any
+password in the app afterwards.
 
 ### Change the first password
 
@@ -62,8 +70,8 @@ They reset it for you in **Settings → Accounts**. No restart is needed.
 ### Forgot password: nobody can sign in
 
 1. In Portainer, open the stack, add `DMS_RECOVER_USERNAME` (an existing
-   account) and `DMS_RECOVER_PASSWORD` (8–200 characters) under **Environment
-   variables**, and click **Pull and redeploy**.
+   account) and `DMS_RECOVER_PASSWORD` (8–200 letters and digits) under
+   **Environment variables**, and click **Pull and redeploy**.
 2. Sign in with that password. The account is switched back on if it was off,
    and it is signed out everywhere else.
 3. Delete both variables from Portainer and click **Pull and redeploy** again.
@@ -76,7 +84,7 @@ variables, stops the server from starting.
 
 ## Admin
 
-Navigate to `/settings` to manage the taxonomy in three tabs:
+Navigate to `/settings`. It has five tabs:
 
 - **Document Types** — add new types (e.g. `tax_form`, `audit_letter`) with an
   optional **Requires Financial** flag. The flag is set at creation and is
@@ -89,6 +97,10 @@ Navigate to `/settings` to manage the taxonomy in three tabs:
 - **Tags** — list of every tag ever attached to a document, with usage counts.
   Tags are created on demand from the upload form's chip input (lowercased,
   case-insensitively unique).
+- **Maintenance** — remove orphan files left on disk, and repair stored file
+  names (a backup of the database is saved before the repair).
+- **Accounts** — add accounts, change your own password, reset someone else's,
+  and switch accounts off or back on. Every account can do all of this.
 
 ## Testing
 
