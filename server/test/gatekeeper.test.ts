@@ -90,6 +90,32 @@ describe('originCheck', () => {
     expect((await request(env.app).post('/api/auth/sign-out')).status).toBe(204);
   });
 
+  // An HTTPS reverse proxy (Synology) passes requests on over plain HTTP and keeps the Host header.
+  it.each([
+    ['with Sec-Fetch-Site', { 'Sec-Fetch-Site': 'same-origin' }],
+    ['from a browser without Sec-Fetch-Site', {}],
+  ])('allows the app served over HTTPS by a reverse proxy, %s', async (_name, headers) => {
+    const res = await request(env.app)
+      .post('/api/auth/sign-out')
+      .set({ Host: 'dms.example.com', Origin: 'https://dms.example.com', ...headers });
+    expect(res.status).toBe(204);
+  });
+
+  it.each([
+    ['another site', { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }],
+    ['another subdomain', { Origin: 'https://x.example.com', 'Sec-Fetch-Site': 'same-site' }],
+    ['another site, without Sec-Fetch-Site', { Origin: 'https://evil.example' }],
+    ['another port, without Sec-Fetch-Site', { Origin: 'https://dms.example.com:5001' }],
+    ['a sandboxed page', { Origin: 'null' }],
+  ])('refuses %s when behind a reverse proxy', async (_name, headers) => {
+    const res = await request(env.app)
+      .post('/api/auth/sign-in')
+      .set({ Host: 'dms.example.com', ...headers })
+      .send({ username: 'tester', password: 'whatever-1' });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN_ORIGIN');
+  });
+
   it('ignores GET', async () => {
     const res = await request(env.app).get('/api/documents').set('Origin', 'http://nas:5000');
     expect(res.status).toBe(200);

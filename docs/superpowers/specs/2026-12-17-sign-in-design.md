@@ -85,10 +85,12 @@ CREATE INDEX idx_sessions_user ON sessions(user_id);
 - Cookie `dms_session`: `HttpOnly; SameSite=Strict; Path=/; Max-Age=30 days`. No `Secure` flag (no HTTPS).
 - **Forged requests:** `SameSite=Strict` alone isn't enough. Browsers count every port on the NAS's address
   (DSM on :5000, Portainer, other containers) as the same site, so a page served by one of them would still send
-  the cookie. The gatekeeper therefore also rejects any non-`GET`/`HEAD` request whose `Origin` header is present
-  and differs from the app's own origin (scheme, host and port of the request), or whose `Sec-Fetch-Site` is
-  `cross-site` or `same-site`, with `403 { code: 'FORBIDDEN_ORIGIN' }`. Requests with neither header (curl, the
-  e2e request context) pass. _(Implementer's call, added after the builder check.)_
+  the cookie. The gatekeeper therefore also checks every non-`GET`/`HEAD` request and answers
+  `403 { code: 'FORBIDDEN_ORIGIN' }` when it comes from elsewhere. `Sec-Fetch-Site` decides when present: only
+  `same-origin` and `none` pass. Without it (plain HTTP), the host and port in `Origin` must match the `Host`
+  header. The scheme is not compared, because the owner opens the app through Synology's HTTPS reverse proxy, which
+  passes requests on as HTTP. Requests with neither header (curl, the e2e request context) pass. _(Implementer's
+  call; corrected 2026-12-22 after sign-in was refused behind the proxy.)_
 - **Sliding 30 days:** a session expires 30 days after it was last used. The server pushes `expires_at` (and the
   cookie's `Max-Age`) forward at most once a day, so not every request writes to the database.
 - A request with an unknown, expired, or disabled-account session is treated as signed out. Expired rows are
