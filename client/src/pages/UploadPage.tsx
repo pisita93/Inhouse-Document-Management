@@ -160,7 +160,7 @@ export function UploadPage() {
               </Button>
             </div>
           ) : (
-            <Dropzone onFile={chooseFile} />
+            <Dropzone onFiles={([first]) => first && chooseFile(first)} />
           )}
           {submitting && file && (
             <UploadProgress

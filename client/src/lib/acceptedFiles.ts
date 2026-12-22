@@ -50,6 +50,42 @@ export function isAcceptedFileName(name: string): boolean {
   return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
+export const MAX_FILES = 50;
+
+const NAMES_SHOWN = 5;
+const USE_THESE = 'Use PDF, JPG, PNG, TXT, or an audio or video file.';
+
+function refusedMessage(names: string[]): string {
+  const more = names.length - NAMES_SHOWN;
+  const list = names.slice(0, NAMES_SHOWN).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  const count = names.length === 1 ? '1 file was' : `${names.length} files were`;
+  return `${count} left out: ${list}. ${USE_THESE}`;
+}
+
+export interface FileChoice {
+  files: File[];
+  /** What was left out and why, ready to show. Null when every file was taken. */
+  leftOut: string | null;
+}
+
+/** Splits picked or dropped files into those to upload and a message about the rest. */
+export function chooseFiles(picked: File[], maxFiles: number): FileChoice {
+  const accepted = picked.filter((f) => isAcceptedFileName(f.name));
+  if (picked.length === 1 && accepted.length === 0) {
+    return { files: [], leftOut: `Unsupported file type. ${USE_THESE}` };
+  }
+  const files = accepted.slice(0, maxFiles);
+  const refused = picked.filter((f) => !isAcceptedFileName(f.name)).map((f) => f.name);
+  const extra = accepted.length - files.length;
+  const messages = [
+    refused.length > 0 ? refusedMessage(refused) : '',
+    extra > 0
+      ? `You can upload ${MAX_FILES} files at a time, so ${extra} ${extra === 1 ? 'was' : 'were'} left out.`
+      : '',
+  ].filter(Boolean);
+  return { files, leftOut: messages.join(' ') || null };
+}
+
 /** "Q3 invoice.final.pdf" → "Q3 invoice.final" */
 export function stripExtension(name: string): string {
   const dot = name.lastIndexOf('.');
