@@ -1,7 +1,7 @@
 # Expiry Reminders — Design
 
 **Date:** 2026-12-22
-**Status:** Proposed. Waiting for the decisions in [Open questions](#open-questions).
+**Status:** Cancelled by the owner on 2026-12-22.
 **Scope:** A backlog item from [`docs/ROADMAP.md`](../../ROADMAP.md).
 
 ## Goal

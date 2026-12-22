@@ -63,25 +63,23 @@ truth for what has shipped and what is planned. Detailed specs and plans live in
 - **Rate limiting.**
 - **FX conversion** for financial documents.
 
+## Next
+
+Four features in this order, each released on its own
+([design](./superpowers/specs/2026-12-22-find-restore-upload-design.md),
+[plan](./superpowers/plans/2026-12-22-find-restore-upload.md)):
+
+1. **Search that works for Thai.** Any word, anywhere in a name, note, tag,
+   category or file name. Thai tags.
+2. **Recycle bin.** A deleted document can be restored for 30 days.
+3. **Upload several files at once.**
+4. **Search inside PDFs and scans.** Starts with a trial on real files.
+
 ## Backlog — Unscheduled
 
-Not yet assigned to a phase. Nothing here is built, and each spec ends with
-questions to settle first.
-
-- **Copy the backup off the NAS.** The nightly backup is on the same drive as the
-  documents, so losing the NAS loses both. Send the finished backup folder to
-  another device or a cloud.
-- **Expiry reminders.** An expiry date and advance notice on any document, and a
-  Reminders page for what is coming up. Messages outside the app follow as a
-  second step.
-  ([spec](./superpowers/specs/2026-12-22-expiry-reminders-design.md))
-- **Ask your documents.** Search that finds Thai words, then text read from inside
-  files, then answers with links to their sources from a model in LM Studio on the
-  local network.
-  ([spec](./superpowers/specs/2026-12-22-ask-documents-design.md))
-
-Suggested order: the copy off the NAS first, then reminders. The first step of "Ask your documents" fixes today's search and can be
-built at any time.
+- **Ask your documents.** Answers with links to their sources, from a model in LM
+  Studio on the local network. Needs item 4 above first.
+  ([spec](./superpowers/specs/2026-12-22-ask-documents-design.md), step 3)
 
 ## Cancelled
 
@@ -91,3 +89,11 @@ Dropped from Phase 3 on 2026-12-17.
 - **HTTPS / nginx** reverse proxy. The app stays LAN-only. If it is ever
   reachable from outside the office, put HTTPS in front of it first.
 - **Multi-language UI.**
+
+Decided against on 2026-12-22.
+
+- **Automatic copy of the backup off the NAS.** The nightly backup stays on the
+  same NAS; copying it elsewhere is done by hand.
+- **Expiry reminders.**
+  ([spec](./superpowers/specs/2026-12-22-expiry-reminders-design.md))
+- **Spending summary** by month and category.

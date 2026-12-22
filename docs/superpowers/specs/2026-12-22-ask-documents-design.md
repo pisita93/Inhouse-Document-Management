@@ -1,7 +1,7 @@
 # Ask Your Documents (Thai) — Design
 
 **Date:** 2026-12-22
-**Status:** Proposed. Waiting for the decisions in [Open questions](#open-questions).
+**Status:** Steps 1 and 2 are replaced by [Search, Recycle Bin, Several Files, Text in Files](./2026-12-22-find-restore-upload-design.md). Step 3 is in the backlog.
 **Scope:** A backlog item from [`docs/ROADMAP.md`](../../ROADMAP.md).
 
 ## Goal
