@@ -6,6 +6,8 @@ import './dropzone.css';
 interface DropzoneProps {
   /** The accepted files, and a message about any that were left out (also shown here). */
   onFiles: (files: File[], leftOut: string | null) => void;
+  /** id for the drop area itself, so a page can move focus to it. */
+  id?: string;
   multiple?: boolean;
   /** How many more files fit. Only used with `multiple`. */
   maxFiles?: number;
@@ -15,6 +17,7 @@ interface DropzoneProps {
 
 export function Dropzone({
   onFiles,
+  id,
   multiple = false,
   maxFiles = MAX_FILES,
   inputId = 'dropzone-file',
@@ -39,6 +42,7 @@ export function Dropzone({
     <div className="dropzone">
       <button
         type="button"
+        id={id}
         data-testid="dropzone"
         className={`dropzone__target${dragging ? ' is-dragging' : ''}`}
         aria-describedby={error ? `${inputId}-error` : `${inputId}-hint`}

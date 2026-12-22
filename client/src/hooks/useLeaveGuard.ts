@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 /** The address a click would open in this tab, or null if the page stays open. */
-function leavesTo(e: MouseEvent): string | null {
+function leavesTo(e: MouseEvent, current: string): string | null {
   if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return null;
   const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
   if (!link || link.target === '_blank' || link.hasAttribute('download')) return null;
   const url = new URL(link.href, window.location.href);
   if (url.origin !== window.location.origin) return null; // the browser asks for these
-  if (link.getAttribute('href')!.startsWith('#')) return null;
+  if (url.pathname + url.search === current) return null; // stays on this page
   return url.pathname + url.search + url.hash;
 }
 
@@ -17,12 +18,17 @@ function leavesTo(e: MouseEvent): string | null {
  */
 export function useLeaveGuard(active: boolean): { leavingTo: string | null; stay: () => void } {
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const { pathname, search } = useLocation();
+  const current = pathname + search;
 
   useEffect(() => {
     if (!active) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true; // for browsers that ignore preventDefault here
+    };
     const onClick = (e: MouseEvent) => {
-      const to = leavesTo(e);
+      const to = leavesTo(e, current);
       if (to === null) return;
       e.preventDefault();
       e.stopPropagation(); // before the router sees it
@@ -35,7 +41,7 @@ export function useLeaveGuard(active: boolean): { leavingTo: string | null; stay
       document.removeEventListener('click', onClick, true);
       setLeavingTo(null);
     };
-  }, [active]);
+  }, [active, current]);
 
   return { leavingTo, stay: () => setLeavingTo(null) };
 }

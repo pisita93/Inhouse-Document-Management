@@ -118,6 +118,11 @@
   border: 0;
   min-width: 0;
 }
+.upload-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dms-space-2);
+}
 .upload-row__name {
   grid-column: 1 / -1;
 }

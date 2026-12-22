@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CircleCheck, X } from 'lucide-react';
-import { Button } from '../../components/ui/Button.js';
+import { Button, buttonClass } from '../../components/ui/Button.js';
 import { Field } from '../../components/ui/Field.js';
 import { FileTypeIcon } from '../../components/ui/FileTypeIcon.js';
 import type { QueueItem, QueuePatch } from '../../hooks/useUploadQueue.js';
@@ -11,6 +11,8 @@ import { formatAmountInput } from './FinancialFields.js';
 /** The id of a row's input, so the page can move focus to the first one with an error. */
 export const fieldId = (key: string, field: keyof FileDetails): string => `${key}-${field}`;
 
+export const removeId = (key: string): string => `${key}-remove`;
+
 interface FileListProps {
   items: QueueItem[];
   errors: Record<string, FileErrors>;
@@ -18,30 +20,111 @@ interface FileListProps {
   disabled: boolean;
   onUpdate: (key: string, patch: QueuePatch) => void;
   onRemove: (key: string) => void;
+  onSendAgain: (key: string) => void;
 }
 
 /** The files to upload, each with its own name (and date and amount) and its progress. */
-export function FileList({ items, onUpdate, onRemove, errors, ...rest }: FileListProps) {
+export function FileList({
+  items,
+  errors,
+  needsFinancial,
+  disabled,
+  onUpdate,
+  onRemove,
+  onSendAgain,
+}: FileListProps) {
+  function row(item: QueueItem) {
+    const remove = () => onRemove(item.key);
+    if (item.state.kind === 'done') {
+      return <DoneRow item={item} documentId={item.state.documentId} />;
+    }
+    if (item.state.kind === 'unsure') {
+      return (
+        <UnsureRow
+          item={item}
+          disabled={disabled}
+          onSendAgain={() => onSendAgain(item.key)}
+          onRemove={remove}
+        />
+      );
+    }
+    return (
+      <PendingRow
+        item={item}
+        errors={errors[item.key] ?? {}}
+        needsFinancial={needsFinancial}
+        disabled={disabled}
+        onUpdate={(patch) => onUpdate(item.key, patch)}
+        onRemove={remove}
+      />
+    );
+  }
+
   return (
     <ul className="upload-list" aria-label="Files to upload">
       {items.map((item) => (
         <li key={item.key} className="dms-card">
           <div role="group" aria-label={item.file.name} className="upload-row">
-            {item.state.kind === 'done' ? (
-              <DoneRow item={item} documentId={item.state.documentId} />
-            ) : (
-              <PendingRow
-                item={item}
-                errors={errors[item.key] ?? {}}
-                onUpdate={(patch) => onUpdate(item.key, patch)}
-                onRemove={() => onRemove(item.key)}
-                {...rest}
-              />
-            )}
+            {row(item)}
           </div>
         </li>
       ))}
     </ul>
+  );
+}
+
+function RowHead({ item, onRemove }: { item: QueueItem; onRemove?: () => void }) {
+  const { file, key } = item;
+  return (
+    <div className="upload-row__head">
+      <FileTypeIcon mimeType={file.type} size={18} />
+      <span className="upload-row__file">{file.name}</span>
+      <span className="dms-muted dms-mono">{formatBytes(file.size)}</span>
+      {onRemove && (
+        <Button
+          id={removeId(key)}
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={<X size={15} aria-hidden />}
+          aria-label={`Remove ${file.name}`}
+          title={`Remove ${file.name}`}
+          onClick={onRemove}
+        />
+      )}
+    </div>
+  );
+}
+
+interface UnsureRowProps {
+  item: QueueItem;
+  disabled: boolean;
+  onSendAgain: () => void;
+  onRemove: () => void;
+}
+
+function UnsureRow({ item, disabled, onSendAgain, onRemove }: UnsureRowProps) {
+  return (
+    <>
+      <RowHead item={item} onRemove={disabled ? undefined : onRemove} />
+      <p className="dms-field__error">
+        The connection was lost at the end, so “{item.documentName}” may have arrived. Look for it
+        before you send it again.
+      </p>
+      <div className="upload-row__actions">
+        <Link to="/" target="_blank" rel="noopener" className={buttonClass('secondary', 'sm')}>
+          Check Documents
+        </Link>
+        <Button
+          size="sm"
+          disabled={disabled}
+          aria-label={`Send ${item.file.name} again`}
+          onClick={onSendAgain}
+        >
+          Send again
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -81,22 +164,7 @@ function PendingRow({
   );
   return (
     <>
-      <div className="upload-row__head">
-        <FileTypeIcon mimeType={file.type} size={18} />
-        <span className="upload-row__file">{file.name}</span>
-        <span className="dms-muted dms-mono">{formatBytes(file.size)}</span>
-        {!disabled && (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            icon={<X size={15} aria-hidden />}
-            aria-label={`Remove ${file.name}`}
-            title={`Remove ${file.name}`}
-            onClick={onRemove}
-          />
-        )}
-      </div>
+      <RowHead item={item} onRemove={disabled ? undefined : onRemove} />
       <fieldset className="upload-row__fields" disabled={disabled}>
         <Field
           id={fieldId(key, 'documentName')}

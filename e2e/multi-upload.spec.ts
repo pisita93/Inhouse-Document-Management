@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './test-helpers';
 
@@ -39,6 +40,38 @@ test('several files upload in turn, and Try again sends only the one that failed
   await page.getByRole('link', { name: 'Go to Documents' }).click();
   await expect(page.getByRole('link', { name: 'Lease 2026' })).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Lease photo' })).toHaveCount(1);
+});
+
+test('a file whose answer was lost is not sent again by itself', async ({ page }) => {
+  let sent = 0;
+  await page.route('**/api/documents', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    sent += 1;
+    if (sent > 1) return route.continue();
+    // Stored, but the proxy gives up before the answer comes. Sent separately, because Chromium
+    // doesn't give intercepted requests their file contents.
+    const stored = await page.request.post('/api/documents', {
+      multipart: {
+        metadata: JSON.stringify({ documentName: 'sample', type: 'contract' }),
+        file: { name: 'sample.pdf', mimeType: 'application/pdf', buffer: readFileSync(PDF) },
+      },
+    });
+    expect(stored.ok()).toBe(true);
+    return route.fulfill({ status: 504, contentType: 'text/html', body: '<h1>Timeout</h1>' });
+  });
+  await page.goto('/upload');
+  await page.setInputFiles('input[type=file]', [PDF, PNG]);
+  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract' });
+  await page.getByLabel('Document name for sample.pdf').press('Enter');
+  expect(sent).toBe(0);
+  await page.getByRole('button', { name: 'Upload 2 files' }).click();
+  await expect(page.getByText('1 of 2 uploaded, 1 to check')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: 'Check Documents' }).click();
+  await expect((await popup).getByRole('link', { name: 'sample', exact: true })).toHaveCount(2);
+  expect(sent).toBe(2);
 });
 
 test('leaving during an upload asks first', async ({ page }) => {

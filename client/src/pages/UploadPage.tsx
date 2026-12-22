@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
@@ -19,13 +19,25 @@ import { errorMessage } from '../lib/errors.js';
 import { formatBytes, todayISO } from '../lib/format.js';
 import type { UploadProgress as Progress } from '../lib/xhrUpload.js';
 import { CURRENCIES, type CategoryDTO, type Currency } from '../types.js';
-import { checkFile, toMeta, type FileDetails, type FileErrors } from './upload/details.js';
-import { FileList, fieldId } from './upload/FileList.js';
+import {
+  checkFile,
+  checkShared,
+  toMeta,
+  type FileDetails,
+  type FileErrors,
+} from './upload/details.js';
+import { FileList, fieldId, removeId } from './upload/FileList.js';
 import { FinancialFields } from './upload/FinancialFields.js';
 import { QueueActions } from './upload/QueueActions.js';
 import './upload/upload.css';
 
 const SHORT_NOTE_MAX = 30;
+const DROPZONE_ID = 'upload-dropzone';
+
+const omit = (errors: FileErrors, fields: Array<keyof FileDetails>): FileErrors =>
+  Object.fromEntries(
+    Object.entries(errors).filter(([f]) => !fields.includes(f as keyof FileDetails)),
+  );
 
 interface UploadForm {
   documentName: string;
@@ -84,7 +96,8 @@ export function UploadPage() {
 
   const showFinancials = types.find((t) => t.id === form.type)?.requiresFinancial ?? false;
 
-  const isAllDone = isBatch && !queue.items.some(isPending) && !queue.isRunning;
+  const isAllDone = isBatch && queue.items.every((i) => i.state.kind === 'done');
+  const needsDetails = queue.items.some((i) => Object.keys(rowErrors[i.key] ?? {}).length > 0);
   const canAddFiles = !isBusy && !isAllDone && queue.items.length < MAX_FILES;
 
   function update<K extends keyof UploadForm>(k: K, v: UploadForm[K]) {
@@ -106,22 +119,46 @@ export function UploadPage() {
   }
 
   function updateRow(key: string, patch: QueuePatch) {
+    const item = queue.items.find((i) => i.key === key);
+    const fields = Object.keys(patch) as Array<keyof FileDetails>;
+    const changed = fields.filter((f) => item?.[f] !== patch[f]);
+    if (changed.length === 0) return; // leaving a field also ends up here
     queue.update(key, patch);
-    setRowErrors((all) => ({ ...all, [key]: {} }));
+    setRowErrors((all) => ({ ...all, [key]: omit(all[key] ?? {}, changed) }));
+  }
+
+  function removeRow(key: string) {
+    const { items } = queue;
+    const at = items.findIndex((i) => i.key === key);
+    // Move focus before the button that has it is gone.
+    const near = [...items.slice(at + 1), ...items.slice(0, at).reverse()];
+    const target = near.map((i) => document.getElementById(removeId(i.key))).find(Boolean);
+    (target ?? document.getElementById(DROPZONE_ID))?.focus();
+    queue.remove(key);
   }
 
   async function uploadAll() {
+    const shared = { ...form, tagNames };
     const pending = queue.items.filter(isPending);
     const errors = Object.fromEntries(pending.map((i) => [i.key, checkFile(i, showFinancials)]));
     setRowErrors(errors);
     for (const { key } of pending) {
       const [field] = Object.keys(errors[key]!) as Array<keyof FileDetails>;
       if (!field) continue;
-      setServerError('Some files need more details.');
       document.getElementById(fieldId(key, field))?.focus();
       return;
     }
-    await queue.start((item) => toMeta({ ...form, tagNames }, item, showFinancials));
+    const problem = checkShared(shared);
+    if (problem) {
+      setServerError(problem);
+      return;
+    }
+    await queue.start((item) => toMeta(shared, item, showFinancials));
+  }
+
+  /** Enter in a text box would send the whole list, before its other names are filled in. */
+  function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if (isBatch && e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
   }
 
   async function onSubmit(e: FormEvent) {
@@ -175,6 +212,7 @@ export function UploadPage() {
       <form
         className={`dms-page upload-layout${isBatch ? ' upload-layout--list' : ''}`}
         onSubmit={onSubmit}
+        onKeyDown={onKeyDown}
       >
         <section className="upload-file" aria-label={isBatch ? 'Files' : 'File'}>
           {isBatch && (
@@ -184,7 +222,8 @@ export function UploadPage() {
               needsFinancial={showFinancials}
               disabled={queue.isRunning}
               onUpdate={updateRow}
-              onRemove={queue.remove}
+              onRemove={removeRow}
+              onSendAgain={queue.sendAgain}
             />
           )}
           {file ? (
@@ -205,7 +244,12 @@ export function UploadPage() {
             </div>
           ) : (
             canAddFiles && (
-              <Dropzone multiple maxFiles={MAX_FILES - queue.items.length} onFiles={chooseFiles} />
+              <Dropzone
+                id={DROPZONE_ID}
+                multiple
+                maxFiles={MAX_FILES - queue.items.length}
+                onFiles={chooseFiles}
+              />
             )
           )}
           {submitting && file && (
@@ -329,6 +373,11 @@ export function UploadPage() {
             </Field>
           </fieldset>
 
+          {needsDetails && (
+            <p role="alert" className="dms-alert dms-alert--danger">
+              Some files need more details.
+            </p>
+          )}
           {serverError && (
             <p role="alert" className="dms-alert dms-alert--danger">
               {serverError}
@@ -360,7 +409,10 @@ export function UploadPage() {
         confirmLabel="Leave"
         cancelLabel="Stay"
         onCancel={stay}
-        onConfirm={() => leavingTo && navigate(leavingTo)}
+        onConfirm={() => {
+          stay(); // closes the dialog
+          if (leavingTo) navigate(leavingTo);
+        }}
       >
         Files that haven&apos;t finished won&apos;t be uploaded.
       </ConfirmDialog>

@@ -1,8 +1,10 @@
 import type { QueueItem } from '../../hooks/useUploadQueue.js';
-import type { Currency, DocumentCreate } from '../../types.js';
+import { fieldLabel } from '../../lib/fieldLabels.js';
+import { DocumentCreateSchema, type Currency, type DocumentCreate } from '../../types.js';
 import { parseAmount } from './FinancialFields.js';
 
-export const AMOUNT_ERROR = 'Enter an amount like 1,250.00';
+const AMOUNT_ERROR = 'Enter an amount like 1,250.00';
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Entered once, for every file. */
 export interface SharedDetails {
@@ -22,7 +24,9 @@ export type FileErrors = Partial<Record<keyof FileDetails, string>>;
 export function checkFile(file: FileDetails, needsFinancial: boolean): FileErrors {
   return {
     ...(file.documentName.trim() ? {} : { documentName: 'Enter a name' }),
-    ...(needsFinancial && !file.invoiceDate ? { invoiceDate: 'Enter a date' } : {}),
+    ...(needsFinancial && !DATE_PATTERN.test(file.invoiceDate)
+      ? { invoiceDate: 'Enter a date' }
+      : {}),
     ...(needsFinancial && parseAmount(file.amountMajor) == null
       ? { amountMajor: AMOUNT_ERROR }
       : {}),
@@ -50,4 +54,22 @@ export function toMeta(
     amount: parseAmount(file.amountMajor) ?? undefined,
     currency: shared.currency,
   };
+}
+
+const VALID_FILE: FileDetails = { documentName: 'x', invoiceDate: '2026-01-01', amountMajor: '0' };
+
+/** What is wrong with the shared details, by the server's own rules. Null when all is well. */
+export function checkShared(shared: SharedDetails): string | null {
+  const result = DocumentCreateSchema.safeParse(toMeta(shared, VALID_FILE, true));
+  if (result.success) return null;
+  const { path, code } = result.error.issues[0]!;
+  const field = String(path[0]);
+  if (field === 'type') return 'Choose a type.';
+  if (field === 'note') return 'The note can have up to 2,000 characters.';
+  if (field === 'tagNames') {
+    if (path.length === 1) return 'Use up to 20 tags.';
+    if (code === 'too_big') return 'A tag can have up to 40 characters.';
+    return 'Tags can only have letters, digits, spaces, _ and -.';
+  }
+  return `Check this field: ${fieldLabel(field)}.`;
 }

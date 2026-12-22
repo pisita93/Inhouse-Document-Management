@@ -343,4 +343,82 @@ describe('UploadPage with several files', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     expect(screen.getByText('documents page')).toBeTruthy();
   });
+
+  it('Enter in a text box does not upload the list', async () => {
+    await choose('a.pdf', 'b.pdf');
+    // fireEvent returns false when the default action (sending the form) was stopped.
+    expect(fireEvent.keyDown(row('a.pdf').getByLabelText(/^Document name/), { key: 'Enter' })).toBe(
+      false,
+    );
+    expect(fireEvent.keyDown(screen.getByLabelText(/^Short note/), { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(screen.getByLabelText(/^Note/), { key: 'Enter' })).toBe(true);
+    const button = screen.getByRole('button', { name: 'Upload 2 files' });
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+  });
+
+  it('checks the shared details before sending anything', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'x'.repeat(2001) } });
+    submit('Upload 2 files');
+    expect(screen.getByRole('alert').textContent).toBe('The note can have up to 2,000 characters.');
+    expect(mockApi.upload).not.toHaveBeenCalled();
+  });
+
+  it('says so when a file may have arrived, and sends it again only when asked', async () => {
+    mockApi.upload.mockImplementationOnce((_f, _m, opts) => {
+      opts?.onProgress?.({ loaded: 1, total: 1, percent: 100 });
+      return Promise.reject({ code: 'INTERNAL', status: 504 });
+    });
+    mockApi.upload.mockResolvedValue({ id: 'x' } as never);
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('1 of 2 uploaded, 1 to check'),
+    );
+    expect(row('a.pdf').getByText(/may have arrived/)).toBeTruthy();
+    const check = row('a.pdf').getByRole('link', { name: 'Check Documents' });
+    expect(check.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(row('a.pdf').getByRole('button', { name: 'Send a.pdf again' }));
+    submit('Upload 1 file');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
+  });
+
+  it('keeps an error until that field is changed, or its row is removed', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(row('b.pdf').getByLabelText(/^Amount/), { target: { value: '5' } });
+    submit('Upload 2 files');
+    fireEvent.blur(row('a.pdf').getByLabelText(/^Amount/));
+    fireEvent.change(row('a.pdf').getByLabelText(/^Document name/), { target: { value: 'A' } });
+    expect(row('a.pdf').getByText('Enter an amount like 1,250.00')).toBeTruthy();
+    expect(screen.getByText('Some files need more details.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
+    expect(screen.queryByText('Some files need more details.')).toBeNull();
+  });
+
+  it('moves focus to the next file after removing one', async () => {
+    await choose('a.pdf', 'b.pdf', 'c.pdf');
+    const remove = (name: string) => screen.getByRole('button', { name: `Remove ${name}` });
+    fireEvent.click(remove('b.pdf'));
+    expect(document.activeElement).toBe(remove('c.pdf'));
+    fireEvent.click(remove('c.pdf'));
+    expect(document.activeElement).toBe(remove('a.pdf'));
+    fireEvent.click(remove('a.pdf'));
+    expect(document.activeElement).toBe(screen.getByTestId('dropzone'));
+  });
+
+  it('still says how far it is after cancelling the first file', async () => {
+    mockApi.upload.mockImplementation(
+      (_f, _m, opts) =>
+        new Promise((_res, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject({ code: 'ABORTED' }));
+        }),
+    );
+    await choose('a.pdf', 'b.pdf');
+    submit('Upload 2 files');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    await screen.findByRole('button', { name: 'Upload 2 files' });
+    expect(screen.getByRole('status').textContent).toBe('0 of 2 uploaded');
+  });
 });

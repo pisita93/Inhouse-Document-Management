@@ -9,6 +9,7 @@ function Page({ active }: { active: boolean }) {
     <>
       <Link to="/settings/tags?x=1">Away</Link>
       <a href="#main">Skip</a>
+      <Link to="/">Here</Link>
       <p>at {useLocation().pathname}</p>
       <p>asked {leavingTo ?? 'no'}</p>
       <button onClick={stay}>Stay</button>
@@ -48,6 +49,7 @@ describe('useLeaveGuard', () => {
   it('leaves links within the page and links to a new tab alone', () => {
     show(true);
     fireEvent.click(screen.getByText('Skip'));
+    fireEvent.click(screen.getByText('Here'));
     // jsdom can't open the new tab, so stop it after the guard has had its say.
     window.addEventListener('click', (e) => e.preventDefault(), { once: true });
     fireEvent.click(screen.getByText('Away'), { ctrlKey: true });

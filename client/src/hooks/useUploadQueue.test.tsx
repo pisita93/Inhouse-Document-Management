@@ -113,21 +113,82 @@ describe('useUploadQueue', () => {
     act(() => calls[0]!.opts.onProgress?.({ loaded: 10, total: 10, percent: 100 }));
     await settle(() => hook.result.current.cancel());
     expect(calls[0]!.opts.signal!.aborted).toBe(false);
+    expect(hook.result.current.isCancelling).toBe(true);
     await settle(calls[0]!.finish);
     expect(kinds()).toEqual(['done', 'waiting']);
     expect(sentNames()).toEqual(['a.pdf']);
     expect(hook.result.current.isRunning).toBe(false);
   });
 
-  it('warns when the connection drops after a file was fully sent', async () => {
-    const { hook, start, settle } = setup('a.pdf');
-    start();
-    act(() => calls[0]!.opts.onProgress?.({ loaded: 10, total: 10, percent: 100 }));
-    await settle(() => calls[0]!.fail({ code: 'NETWORK' }));
-    expect(hook.result.current.items[0]!.state).toEqual({
-      kind: 'failed',
-      message: 'The connection was lost at the end. Check Documents before you try again.',
+  describe('when the answer is lost after a file was fully sent', () => {
+    const sendAll = () => calls[0]!.opts.onProgress?.({ loaded: 10, total: 10, percent: 100 });
+
+    it.each([
+      ['the connection dropped', { code: 'NETWORK' }],
+      ['the proxy timed out', { code: 'INTERNAL', status: 504 }],
+      ['the proxy lost the server', { code: 'INTERNAL', status: 502 }],
+    ])('%s: not sent again until asked', async (_name, error) => {
+      const { hook, kinds, start, settle } = setup('a.pdf', 'b.pdf');
+      start();
+      act(sendAll);
+      await settle(() => calls[0]!.fail(error));
+      await settle(calls[1]!.finish);
+      expect(kinds()).toEqual(['unsure', 'done']);
+      start();
+      expect(sentNames()).toEqual(['a.pdf', 'b.pdf']);
+
+      await settle(() => undefined);
+      act(() => hook.result.current.sendAgain(hook.result.current.items[0]!.key));
+      expect(kinds()).toEqual(['waiting', 'done']);
+      start();
+      expect(sentNames()).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
     });
+
+    it('a proxy error counts even if the browser never reported the file as sent', async () => {
+      const { kinds, start, settle } = setup('a.pdf');
+      start();
+      await settle(() => calls[0]!.fail({ code: 'INTERNAL', status: 504 }));
+      expect(kinds()).toEqual(['unsure']);
+    });
+
+    it('an unreadable answer counts as lost too', async () => {
+      upload.mockImplementationOnce((_f, _m, opts) => {
+        opts?.onProgress?.({ loaded: 10, total: 10, percent: 100 });
+        return Promise.resolve(null as unknown as DocumentDTO);
+      });
+      const { kinds, start, settle } = setup('a.pdf');
+      start();
+      await settle(() => undefined);
+      expect(kinds()).toEqual(['unsure']);
+    });
+
+    it("the server's own errors are plain failures", async () => {
+      const { kinds, start, settle } = setup('a.pdf');
+      start();
+      act(sendAll);
+      await settle(() => calls[0]!.fail({ code: 'DB_BUSY', status: 503 }));
+      expect(kinds()).toEqual(['failed']);
+    });
+  });
+
+  it('a connection lost before that is a plain failure', async () => {
+    const { kinds, start, settle } = setup('a.pdf');
+    start();
+    act(() => calls[0]!.opts.onProgress?.({ loaded: 5, total: 10, percent: 50 }));
+    await settle(() => calls[0]!.fail({ code: 'NETWORK' }));
+    expect(kinds()).toEqual(['failed']);
+  });
+
+  it('is never stuck as running, even if the details of a file cannot be built', async () => {
+    const { hook, kinds, settle } = setup('a.pdf', 'b.pdf');
+    const broken = (item: QueueItem) => {
+      if (item.file.name === 'a.pdf') throw new Error('bad details');
+      return toMeta(item);
+    };
+    await settle(() => void hook.result.current.start(broken));
+    await settle(calls[0]!.finish);
+    expect(kinds()).toEqual(['failed', 'done']);
+    expect(hook.result.current.isRunning).toBe(false);
   });
 
   it('ignores a second start while running', () => {
