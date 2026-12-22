@@ -116,6 +116,29 @@ describe('DocumentDetailPage edit', () => {
     );
   });
 
+  it('moves focus into the form on Edit, and back to Edit on Cancel', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Document name'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
+  });
+
+  it('returns focus to Edit after saving', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const edit = await screen.findByRole('button', { name: 'Edit' });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
+  it('leaves focus alone when the page opens', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Edit' });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('renders the history panel from api.revisions', async () => {
     mockApi.revisions.mockResolvedValue({
       items: [

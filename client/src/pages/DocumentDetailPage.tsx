@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Download, FileX, Pencil, Trash2 } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
@@ -34,6 +34,8 @@ export function DocumentDetailPage() {
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [status, setStatus] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -54,6 +56,12 @@ export function DocumentDetailPage() {
       .then((r) => setVersions(r.items))
       .catch(() => setVersions([]));
   }, [id]);
+
+  // Closing the form removes the focused button; hand focus back to Edit.
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButtonRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,7 +150,11 @@ export function DocumentDetailPage() {
               }}
             />
             {!editing && (
-              <Button icon={<Pencil size={16} aria-hidden />} onClick={() => setEditing(true)}>
+              <Button
+                ref={editButtonRef}
+                icon={<Pencil size={16} aria-hidden />}
+                onClick={() => setEditing(true)}
+              >
                 Edit
               </Button>
             )}
