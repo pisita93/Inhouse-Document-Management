@@ -73,7 +73,8 @@ describe('AuthProvider', () => {
     expect(await signInHeading()).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/documents/abc');
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(document.title).toBe('Sign in · Inhouse DMS');
+    // The title is set in an effect, which can run after the heading is already in the page.
+    await waitFor(() => expect(document.title).toBe('Sign in · Inhouse DMS'));
   });
 
   it('shows the sign-in page, not a blank page, when me fails for another reason', async () => {
