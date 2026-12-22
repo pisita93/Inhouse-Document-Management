@@ -148,7 +148,7 @@ export function createBackupService(opts: BackupServiceOptions): BackupService {
       live,
       backup: createFileStore(path.join(backupDir, 'file')),
       backupRoot: backupDir,
-      isStillStored: (stem) => fileVersionsRepo.allFileStems().includes(stem),
+      storedStems: () => fileVersionsRepo.allFileStems(),
       freeBytes,
     });
     return { ...copied, lastSuccessAt: now().toISOString(), lastError: null };
@@ -171,8 +171,10 @@ export function createBackupService(opts: BackupServiceOptions): BackupService {
       logger.info({ ...result }, 'backup finished');
     } catch (err) {
       logger.error({ err }, 'backup failed');
-      await remember({ ...last, lastError: toLastError(err) });
-      return;
+      const lastError = toLastError(err);
+      await remember({ ...last, lastError });
+      // Only a full disk goes on to the clean-up: expired copies may be what fills it.
+      if (lastError.code !== 'NO_SPACE') return;
     }
     try {
       await cleanUp(backupDir);

@@ -16,4 +16,6 @@ export const nightlyName = (now: Date): string => `nightly-${localDate(now)}.db`
 export const laterNightlyName = (now: Date): string => `nightly-${localStamp(now)}.db`;
 
 export const PRE_MIGRATION_NAME = /^pre-migration-\d{8}-\d{6}\.db$/;
+/** What an interrupted copy leaves behind. */
+export const PRE_MIGRATION_LEFTOVER = /^pre-migration-\d{8}-\d{6}\.db\.tmp(-wal|-shm|-journal)?$/;
 export const preMigrationName = (now: Date): string => `pre-migration-${localStamp(now)}.db`;

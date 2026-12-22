@@ -79,7 +79,8 @@ folder must not contain each other; the server refuses to start if they do.
 5. A file the copy lists but the live folder lacks: if the document was deleted meanwhile, ignore it. Otherwise count
    it as missing and report it. A file that can't be read counts the same. The other files are still copied.
 6. Clean up: keep the nightly databases of the newest 30 days, then remove a backed-up file only when **none** of the kept databases
-   lists it. If any kept database can't be read, remove nothing.
+   lists it. If any kept database can't be read, remove nothing. This also runs when a backup stops for lack of space, so
+   expired copies make room for the next try. After any other failure nothing is removed.
 7. Write `last-backup.json`.
 
 Clean-up touches only names matching the app's own patterns inside `BACKUP_DIR`. Nothing in a run writes to or deletes

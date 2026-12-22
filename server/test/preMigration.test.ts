@@ -88,4 +88,20 @@ describe('backupBeforeMigrations', () => {
       'receipts-20250101-000000.db',
     ]);
   });
+
+  it('removes what an interrupted copy left behind, and nothing else', async () => {
+    await addDocument(env, { id: uuid(1) });
+    fs.mkdirSync(env.backupDir);
+    const leftovers = ['', '-wal', '-shm', '-journal'].map(
+      (suffix) => `pre-migration-20260114-080000.db.tmp${suffix}`,
+    );
+    const others = ['notes.tmp', 'receipts-20250101-000000.db.tmp'];
+    for (const f of [...leftovers, ...others]) fs.writeFileSync(path.join(env.backupDir, f), 'x');
+    await backupBeforeMigrations(env.db, env.backupDir, NOW, migrationsDir);
+    expect(fs.readdirSync(env.backupDir).sort()).toEqual([
+      'notes.tmp',
+      'pre-migration-20260115-090507.db',
+      'receipts-20250101-000000.db.tmp',
+    ]);
+  });
 });

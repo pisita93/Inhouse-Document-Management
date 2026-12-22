@@ -85,8 +85,9 @@ interface CopyFilesOptions {
   live: FileStore;
   backup: FileStore;
   backupRoot: string;
-  /** Asked when a live file is missing: false means its document was deleted meanwhile. */
-  isStillStored: (stem: string) => boolean;
+  /** The files that exist now, asked once at the end if any are missing: a file that is no
+   * longer listed had its document deleted during the backup. */
+  storedStems: () => string[];
   freeBytes: FreeBytes;
 }
 
@@ -107,20 +108,17 @@ export async function copyFiles(opts: CopyFilesOptions): Promise<CopyFilesResult
   const toCopy: StoredFileRef[] = [];
   let fileCount = 0;
   let totalBytes = 0;
-  let missingFiles = 0;
+  const missing: StoredFileRef[] = [];
 
   const countCopy = (f: StoredFileRef): void => {
     fileCount += 1;
     totalBytes += f.sizeBytes;
   };
-  const countMissing = (f: StoredFileRef): void => {
-    if (opts.isStillStored(f.stem)) missingFiles += 1;
-  };
 
   for (const f of opts.files) {
     const isLiveGood = (await liveSizeOf(pathIn(opts.live, f))) === f.sizeBytes;
     const isBackedUp = (await sizeOf(pathIn(opts.backup, f))) === f.sizeBytes;
-    if (!isLiveGood) countMissing(f);
+    if (!isLiveGood) missing.push(f);
     if (isBackedUp) countCopy(f);
     else if (isLiveGood) toCopy.push(f);
   }
@@ -138,8 +136,10 @@ export async function copyFiles(opts: CopyFilesOptions): Promise<CopyFilesResult
     } catch (e) {
       // A good original means the backup folder is the problem, and that ends the run.
       if (await isReadable(from)) throw e;
-      countMissing(f);
+      missing.push(f);
     }
   }
+  const stored = new Set(missing.length > 0 ? opts.storedStems() : []);
+  const missingFiles = missing.filter((f) => stored.has(f.stem)).length;
   return { fileCount, totalBytes, missingFiles };
 }
