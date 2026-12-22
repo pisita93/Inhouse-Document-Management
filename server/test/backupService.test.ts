@@ -199,6 +199,43 @@ describe('backup service', () => {
     });
   });
 
+  it('a second backup on the day of a mistaken delete keeps the deleted files', async () => {
+    const file = path.join(backupDir, 'file', '2026', '01', `${uuid(1)}.pdf`);
+    await addDocument(env, { id: uuid(1) });
+    const service = makeService();
+    await service.run();
+
+    env.repo.reset();
+    await env.store.reset();
+    later(8 * HOUR);
+    await service.run();
+    expect(fs.existsSync(file)).toBe(true);
+    expect(fs.readdirSync(path.join(backupDir, 'db'))).toEqual([
+      'nightly-20260115-100000.db',
+      'nightly-20260115.db',
+    ]);
+
+    // Nor does the next night remove them.
+    later(16 * HOUR);
+    await service.run();
+    expect(fs.existsSync(file)).toBe(true);
+  });
+
+  it('hourly retries do not pile up databases', async () => {
+    await addDocument(env, { id: uuid(1) });
+    let checks = 0;
+    // Enough space for the database, never for the files.
+    const service = makeService({
+      freeBytes: async () => (checks++ % 2 === 0 ? Number.MAX_SAFE_INTEGER : 0),
+    });
+    for (let i = 0; i < 3; i++) {
+      await service.run();
+      expect(service.status().lastError?.code).toBe('NO_SPACE');
+      later(HOUR);
+    }
+    expect(fs.readdirSync(path.join(backupDir, 'db'))).toEqual(['nightly-20260115.db']);
+  });
+
   it('is overdue 48 hours after the last good backup', async () => {
     const service = makeService();
     await service.run();

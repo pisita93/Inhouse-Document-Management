@@ -154,7 +154,8 @@ The app runs on `http://<NAS-IP>:5900`. Any device on the office LAN can reach i
 Every night at 02:00 the app copies its database and every stored file to
 `/volume1/docker/DMS-Backup`. **Settings → Maintenance** shows the last backup
 and has a **Back up now** button. The Documents page shows a line when a backup
-fails, or when there has been none for 48 hours.
+fails, when there has been none for 48 hours, or when stored files are missing
+or damaged.
 
 > **This copy is on the same NAS.** It helps when something is deleted by
 > mistake or the database is damaged. It does not help if the NAS or its drives
@@ -163,12 +164,13 @@ fails, or when there has been none for 48 hours.
 
 | In `DMS-Backup`          | What it is                                                   |
 | ------------------------ | ------------------------------------------------------------ |
-| `db/nightly-YYYYMMDD.db` | The database that night. The newest 30 are kept.             |
+| `db/nightly-YYYYMMDD.db` | The database that night. The newest 30 days are kept.        |
 | `file/YYYY/MM/…`         | Every file that at least one of those databases still lists. |
 | `last-backup.json`       | The result of the last backup.                               |
 
-A second backup on the same day replaces that day's database. A backup always
-leaves at least 2 GB free. If the NAS is too full it stops and says so.
+A later backup on the same day is kept beside the first, with the time in its
+name (`nightly-YYYYMMDD-HHmmss.db`). A backup always leaves at least 2 GB free;
+if the NAS is too full, it stops and says so.
 
 Before an update changes the database, the app also saves a copy as
 `Document-Management/db/backups/pre-migration-….db` and keeps the newest five.
@@ -176,6 +178,8 @@ Before an update changes the database, the app also saves a copy as
 ### Restore everything
 
 Anything added or changed after the chosen night is lost, including passwords.
+These steps keep the old folder until the end, so the NAS needs enough free space
+for one more copy of all your files.
 
 1. In Portainer, stop the stack.
 2. In File Station, rename `docker/Document-Management` to

@@ -36,5 +36,6 @@ export function backupProblem(status: BackupStatusDTO): string | null {
 export function backupNotice(status: BackupStatusDTO): string | null {
   if (!status.configured) return null;
   if (status.lastError) return "The last backup didn't work.";
-  return status.overdue ? OVERDUE : null;
+  if (status.overdue) return OVERDUE;
+  return status.missingFiles > 0 ? 'Some files are missing or damaged.' : null;
 }

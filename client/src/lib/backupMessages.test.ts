@@ -64,7 +64,7 @@ describe('backupNotice', () => {
     ['all is well', {}, null],
     ['failed', { overdue: true, lastError: { code: 'FAILED' } }, "The last backup didn't work."],
     ['overdue', { overdue: true }, OVERDUE],
-    ['missing files are only in Settings', { missingFiles: 1 }, null],
+    ['missing files', { missingFiles: 1 }, 'Some files are missing or damaged.'],
     ['not configured', { configured: false, lastSuccessAt: null }, null],
   ])('%s', (_name, patch, expected) => {
     expect(backupNotice({ ...GOOD, ...patch })).toBe(expected);

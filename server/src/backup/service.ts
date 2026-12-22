@@ -15,7 +15,7 @@ import {
   NoSpaceError,
   type FreeBytes,
 } from './copyFiles.js';
-import { nightlyName } from './names.js';
+import { laterNightlyName, nightlyName } from './names.js';
 import { createSnapshot, DamagedDatabaseError } from './snapshot.js';
 import { listStoredFiles } from './storedFiles.js';
 
@@ -127,8 +127,22 @@ export function createBackupService(opts: BackupServiceOptions): BackupService {
   async function backUp(at: Date): Promise<LastResult> {
     await prepareFolders(backupDir);
     await assertSpace(backupDir, databaseBytes(db), freeBytes);
-    const snapshot = path.join(backupDir, 'db', nightlyName(at));
+    // A later backup on the same day gets its own name. Replacing the first one would lose
+    // the files of documents deleted since, which is when someone presses "Back up now".
+    const first = path.join(backupDir, 'db', nightlyName(at));
+    const isLater = fs.existsSync(first);
+    const snapshot = isLater ? path.join(backupDir, 'db', laterNightlyName(at)) : first;
     await createSnapshot(db, snapshot);
+    try {
+      return await copyListedFiles(snapshot);
+    } catch (e) {
+      // Failed runs are retried hourly; don't keep another database for each.
+      if (isLater) await fsp.rm(snapshot, { force: true });
+      throw e;
+    }
+  }
+
+  async function copyListedFiles(snapshot: string): Promise<LastResult> {
     const copied = await copyFiles({
       files: listStoredFiles(snapshot),
       live,

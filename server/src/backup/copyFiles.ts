@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { logger } from '../logger.js';
 import type { FileStore } from '../storage/fileStore.js';
 import type { StoredFileRef } from './storedFiles.js';
 
@@ -40,6 +42,27 @@ async function sizeOf(file: string): Promise<number | null> {
   }
 }
 
+/** Like sizeOf, but a live file that can't be looked up counts as gone instead of failing. */
+async function liveSizeOf(file: string): Promise<number | null> {
+  try {
+    return await sizeOf(file);
+  } catch (err) {
+    logger.error({ err, file }, "stored file can't be read");
+    return null;
+  }
+}
+
+/** Reads the file to its end, to tell a damaged original from a problem in the backup folder. */
+async function isReadable(file: string): Promise<boolean> {
+  try {
+    for await (const _chunk of fs.createReadStream(file));
+    return true;
+  } catch (err) {
+    if (!isNotFound(err)) logger.error({ err, file }, "stored file can't be read");
+    return false;
+  }
+}
+
 /** Copies through a `.tmp` name, so a finished name always means a complete file. */
 async function copyOne(from: string, to: string, sizeBytes: number): Promise<void> {
   const tmp = `${to}.tmp`;
@@ -75,7 +98,8 @@ export interface CopyFilesResult {
 
 /**
  * Copies the files the backup doesn't have yet. Only reads from the live folder. A live file
- * that is gone or has the wrong size is counted, and never replaces a good copy.
+ * that is gone, unreadable or the wrong size is counted, never replaces a good copy, and
+ * doesn't stop the others from being copied.
  */
 export async function copyFiles(opts: CopyFilesOptions): Promise<CopyFilesResult> {
   const pathIn = (store: FileStore, f: StoredFileRef): string =>
@@ -94,7 +118,7 @@ export async function copyFiles(opts: CopyFilesOptions): Promise<CopyFilesResult
   };
 
   for (const f of opts.files) {
-    const isLiveGood = (await sizeOf(pathIn(opts.live, f))) === f.sizeBytes;
+    const isLiveGood = (await liveSizeOf(pathIn(opts.live, f))) === f.sizeBytes;
     const isBackedUp = (await sizeOf(pathIn(opts.backup, f))) === f.sizeBytes;
     if (!isLiveGood) countMissing(f);
     if (isBackedUp) countCopy(f);
@@ -112,8 +136,8 @@ export async function copyFiles(opts: CopyFilesOptions): Promise<CopyFilesResult
       await copyOne(from, pathIn(opts.backup, f), f.sizeBytes);
       countCopy(f);
     } catch (e) {
-      // Deleted since the check above; anything else is a real failure.
-      if (!isNotFound(e) || (await sizeOf(from)) !== null) throw e;
+      // A good original means the backup folder is the problem, and that ends the run.
+      if (await isReadable(from)) throw e;
       countMissing(f);
     }
   }

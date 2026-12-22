@@ -59,7 +59,7 @@ A and B combine later: Hyper Backup can be pointed at the finished backup folder
 
 ```text
 DMS-Backup/
-  db/nightly-20261223.db      one per day, newest 30 kept
+  db/nightly-20261223.db      one or more per day, newest 30 days kept
   file/2026/12/<uuid>.pdf     same layout as the live folder
   last-backup.json            result of the last run
 ```
@@ -70,15 +70,15 @@ folder must not contain each other; the server refuses to start if they do.
 ### One backup run
 
 1. Copy the database with `db.backup()` to a `.tmp` file. Turn off WAL in the copy so it is a single file, run
-   `PRAGMA integrity_check`, then rename it to `nightly-YYYYMMDD.db`. A second run on the same day replaces that day's
-   copy only once the new one has passed.
+   `PRAGMA integrity_check`, then rename it to `nightly-YYYYMMDD.db`. A later run on the same day
+   gets its own `nightly-YYYYMMDD-HHmmss.db`: replacing the first would lose files deleted since. _(Changed after review.)_
 2. Read the list of files, current and archived versions, from that copy.
 3. Work out what is missing from the backup folder. If copying it would leave less than 2 GB free, stop with an error
    before copying any file.
 4. Copy each missing or wrong-size file to a `.tmp` name, check its size, and rename it.
 5. A file the copy lists but the live folder lacks: if the document was deleted meanwhile, ignore it. Otherwise count
-   it as missing and report it. The other files are still copied.
-6. Clean up: keep the newest 30 nightly databases, then remove a backed-up file only when **none** of the kept databases
+   it as missing and report it. A file that can't be read counts the same. The other files are still copied.
+6. Clean up: keep the nightly databases of the newest 30 days, then remove a backed-up file only when **none** of the kept databases
    lists it. If any kept database can't be read, remove nothing.
 7. Write `last-backup.json`.
 
@@ -122,7 +122,7 @@ This copy is on the same NAS. If the NAS is lost, so is the copy.
 
 While running, the button is busy and the page checks every two seconds. When a backup failed or is overdue, the reason
 appears here, and the Documents page shows one line linking here: "The last backup didn't work." or "No backup in the
-last 48 hours."
+last 48 hours." or "Some files are missing or damaged."
 
 ### Restoring (README)
 

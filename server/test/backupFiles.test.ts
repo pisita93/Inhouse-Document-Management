@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { makeTestEnv } from './helpers.js';
 import { addDocument, CREATED_AT, uuid } from './backupHelpers.js';
 import { createSnapshot } from '../src/backup/snapshot.js';
@@ -132,6 +133,32 @@ describe('copyFiles', () => {
     expect(fs.readdirSync(path.dirname(backedUp(1)))).toEqual([]);
   });
 
+  it('counts an unreadable live file as missing and still copies the others', async () => {
+    for (const n of [1, 2, 3]) await addDocument(env, { id: uuid(n) });
+    const broken = Object.assign(new Error('bad sector'), { code: 'EIO' });
+    const { copyFile, stat } = fsp;
+    // The first can't be read; the second can't even be looked up.
+    vi.spyOn(fsp, 'copyFile').mockImplementation(async (src, dest, mode) => {
+      if (src === live(1)) throw broken;
+      return copyFile(src, dest, mode);
+    });
+    vi.spyOn(fs, 'createReadStream').mockImplementation(
+      () =>
+        new Readable({
+          read() {
+            this.destroy(broken);
+          },
+        }) as fs.ReadStream,
+    );
+    vi.spyOn(fsp, 'stat').mockImplementation((async (file: string) => {
+      if (file === live(2)) throw broken;
+      return stat(file);
+    }) as typeof fsp.stat);
+
+    expect(await backUp()).toMatchObject({ fileCount: 1, missingFiles: 2 });
+    expect(fs.existsSync(backedUp(3))).toBe(true);
+  });
+
   it('reads the real free space', async () => {
     expect(await diskFreeBytes(env.tmp)).toBeGreaterThan(0);
   });
@@ -144,6 +171,19 @@ describe('cleanUp', () => {
     expect(fs.readdirSync(path.join(root, 'db'))).toEqual([
       'nightly-20260103.db',
       'nightly-20260104.db',
+    ]);
+  });
+
+  it('keeps every database of the newest days', async () => {
+    for (const name of ['20260101', '20260101-090000', '20260102', '20260102-090000', '20260103']) {
+      await backUp(name);
+    }
+    fs.writeFileSync(`${nightly('20260103-100000')}.tmp`, 'x');
+    await cleanUp(root, 2);
+    expect(fs.readdirSync(path.join(root, 'db')).sort()).toEqual([
+      'nightly-20260102-090000.db',
+      'nightly-20260102.db',
+      'nightly-20260103.db',
     ]);
   });
 
