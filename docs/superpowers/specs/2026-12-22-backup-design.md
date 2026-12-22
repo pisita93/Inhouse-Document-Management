@@ -1,7 +1,7 @@
 # Nightly Backup — Design
 
 **Date:** 2026-12-22
-**Status:** Waiting for the owner's approval. Replaces the first draft of the same day ("Backup Outside the NAS").
+**Status:** Approved by the owner on 2026-12-22. Replaces the first draft of the same day ("Backup Outside the NAS").
 **Scope:** The backup item in [`docs/ROADMAP.md`](../../ROADMAP.md).
 
 ## Intent
@@ -42,8 +42,7 @@ remembering to do it, and say so when that stops working.
 ## Approaches
 
 - **A. The app backs itself up (used here).** Little setup, and the app knows whether it worked. Needs one more folder
-  mount and about as much space again as the documents. Recommended by Claude; the owner asked to go ahead without
-  naming a letter, so approving this document confirms it.
+  mount and about as much space again as the documents. Recommended by Claude and approved by the owner.
 - **B. Hyper Backup copies the folder.** Keeps versions efficiently and adds a cloud or USB destination easily, but the
   owner sets it up in DSM, the app still has to make the safe database copy, and it can't tell if the backup worked.
 - **C. A scheduled script in DSM.** Dropped: it lives outside the repo, is untested, and has the WAL problem.
@@ -89,7 +88,8 @@ from the live folder. Only one run happens at a time.
 ### When
 
 - Every night at 02:00 local time, which needs `TZ=Asia/Bangkok` in `docker-compose.yml`.
-- Shortly after startup, if the last good backup is more than 24 hours old.
+- Shortly after startup, if the latest 02:00 passed without a good backup since.
+- After a failed run, again every hour until one works. _(Added while planning.)_
 - When someone presses **Back up now**.
 
 ### Before an update changes the database
