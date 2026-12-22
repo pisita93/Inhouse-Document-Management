@@ -100,6 +100,14 @@
   font-size: var(--dms-text-sm);
 }
 
+.settings-backup {
+  display: grid;
+  gap: var(--dms-space-3);
+}
+.settings-backup__note {
+  font-size: var(--dms-text-sm);
+}
+
 .settings-repair {
   display: grid;
   gap: var(--dms-space-3);

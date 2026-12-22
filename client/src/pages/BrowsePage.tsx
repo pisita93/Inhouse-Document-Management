@@ -29,6 +29,7 @@ import {
 } from '../lib/browseQuery.js';
 import { errorMessage } from '../lib/errors.js';
 import type { CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
+import { BackupNotice } from './browse/BackupNotice.js';
 import { FilterPanel } from './browse/FilterPanel.js';
 import { DocumentTable } from './browse/DocumentTable.js';
 import { ActiveFilters } from './browse/ActiveFilters.js';
@@ -123,6 +124,7 @@ export function BrowsePage() {
       </PageHeader>
 
       <div className="dms-page browse-layout">
+        <BackupNotice />
         <aside className="browse-sidebar" aria-label="Filters">
           <h2 className="dms-section-title">Filters</h2>
           <FilterPanel idPrefix="filter" {...panelProps} />

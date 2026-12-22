@@ -14,6 +14,8 @@ const MESSAGES: Record<string, string> = {
   USERNAME_TAKEN: 'That username is already taken.',
   CANNOT_DISABLE_SELF: "You can't switch off your own account.",
   USE_CHANGE_PASSWORD: 'Change your own password in Settings → Accounts.',
+  BACKUP_RUNNING: 'A backup is already running.',
+  BACKUP_NOT_CONFIGURED: "Backup isn't set up on this server.",
   FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 
