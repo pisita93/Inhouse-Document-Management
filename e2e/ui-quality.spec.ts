@@ -22,11 +22,14 @@ async function uploadInvoice(page: Page, name: string): Promise<string> {
   return page.url();
 }
 
-/** Accessible-ish name of the focused element: aria-label, its <label>, or its text. */
+/**
+ * Accessible-ish name of the focused element: aria-label, its <label>, or its text. Empty when
+ * nothing has focus: that is <body>, whose text is the whole page and would match anything.
+ */
 async function focusedName(page: Page): Promise<string> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
-    if (!el) return '';
+    if (!el || el === document.body) return '';
     const labelled = el as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
     return (
       el.getAttribute('aria-label') ??
@@ -57,6 +60,7 @@ test('upload, find, open, edit and delete a document using only the keyboard', a
 
   // Upload: the dropzone is a real button that opens the file chooser.
   await page.goto('/upload');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await tabUntilFocused(page, /Drag & drop/);
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
@@ -73,6 +77,7 @@ test('upload, find, open, edit and delete a document using only the keyboard', a
 
   // Find it from Browse with the search box, then open it.
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await tabUntilFocused(page, /^Search documents$/);
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
@@ -84,7 +89,7 @@ test('upload, find, open, edit and delete a document using only the keyboard', a
   // Edit the name.
   await tabUntilFocused(page, /^Edit$/);
   await page.keyboard.press('Enter');
-  await tabUntilFocused(page, /^Document name/);
+  await expect(page.getByLabel('Document name')).toBeFocused();
   await replaceFocusedText(page, renamed);
   await tabUntilFocused(page, /^Save changes$/);
   await page.keyboard.press('Enter');

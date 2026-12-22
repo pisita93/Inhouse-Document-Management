@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../api.js';
 import { Field } from '../../components/ui/Field.js';
 import { Button } from '../../components/ui/Button.js';
@@ -39,6 +39,10 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
   const [amountError, setAmountError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // The Edit button that opened the form is gone, so without this the keyboard loses its place.
+  useEffect(() => nameRef.current?.focus(), []);
 
   // Offer active types, plus the document's current type even if it was disabled since.
   const typeOptions = types.filter((t) => t.disabledAt == null || t.id === dto.type);
@@ -83,6 +87,7 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
     <form className="detail-edit" onSubmit={onSubmit} aria-label="Edit details">
       <Field id="edit-document-name" label="Document name">
         <input
+          ref={nameRef}
           className="dms-input"
           value={documentName}
           onChange={(e) => setDocumentName(e.target.value)}
