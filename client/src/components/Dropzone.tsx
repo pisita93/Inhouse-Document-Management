@@ -13,6 +13,8 @@ interface DropzoneProps {
   maxFiles?: number;
   /** id for the hidden file input, so a <label> can point at it. */
   inputId?: string;
+  /** Files picked before, which aren't taken a second time. */
+  chosen?: File[];
 }
 
 export function Dropzone({
@@ -21,6 +23,7 @@ export function Dropzone({
   multiple = false,
   maxFiles = MAX_FILES,
   inputId = 'dropzone-file',
+  chosen,
 }: DropzoneProps) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -28,7 +31,11 @@ export function Dropzone({
 
   function handleFiles(list: FileList | null) {
     const picked = Array.from(list ?? []);
-    const { files, leftOut } = chooseFiles(multiple ? picked : picked.slice(0, 1), maxFiles);
+    const { files, leftOut } = chooseFiles(
+      multiple ? picked : picked.slice(0, 1),
+      maxFiles,
+      chosen,
+    );
     setError(leftOut);
     if (files.length > 0) onFiles(files, leftOut);
   }

@@ -62,6 +62,7 @@ export function AppBar() {
           aria-label="Sign out"
           className="app-bar__signout"
           loading={isSigningOut}
+          data-leaves-page
           onClick={handleSignOut}
         />
       </div>

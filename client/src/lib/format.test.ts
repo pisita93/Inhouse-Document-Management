@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, formatDateTime, formatMoney, formatTimeLeft } from './format.js';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatTimeLeft,
+  todayISO,
+} from './format.js';
 
 describe('formatMoney', () => {
   it('groups digits and keeps two decimals with the currency code', () => {
@@ -70,5 +77,23 @@ describe('formatBytes', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(14.2 * 1024 * 1024)).toBe('14.2 MB');
     expect(formatBytes(3 * 1024 ** 3)).toBe('3.0 GB');
+  });
+});
+
+describe('todayISO', () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    vi.useRealTimers();
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it.each([
+    ['Asia/Bangkok', '2026-12-22'],
+    ['America/New_York', '2026-12-21'],
+  ])("is the date where the user is, not London's (%s)", (tz, expected) => {
+    process.env.TZ = tz;
+    vi.useFakeTimers({ now: new Date('2026-12-21T23:30:00.000Z'), toFake: ['Date'] });
+    expect(todayISO()).toBe(expected);
   });
 });

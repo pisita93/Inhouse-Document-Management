@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
 import { Dropzone } from '../components/Dropzone.js';
@@ -52,7 +52,6 @@ interface UploadForm {
 
 export function UploadPage() {
   useDocumentTitle('Upload');
-  const navigate = useNavigate();
   const { active: types, error: typesError } = useDocumentTypes();
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -79,7 +78,7 @@ export function UploadPage() {
   const [rowErrors, setRowErrors] = useState<Record<string, FileErrors>>({});
   const isBatch = queue.items.length > 0;
   const isBusy = submitting || queue.isRunning;
-  const { leavingTo, stay } = useLeaveGuard(isBusy);
+  const { isLeaving, stay, leave, exitTo } = useLeaveGuard(isBusy);
 
   useEffect(() => {
     categoriesApi
@@ -109,13 +108,27 @@ export function UploadPage() {
     if (isBatch || files.length > 1) {
       // The drop area shows the message, but it goes away once the list is full.
       setNotice(queue.items.length + files.length >= MAX_FILES ? leftOut : null);
-      queue.add(files);
+      addToList(files);
       return;
     }
     const next = files[0]!;
     setFile(next);
     setNotice(leftOut);
     if (!nameTouched) update('documentName', stripExtension(next.name));
+  }
+
+  function addToList(files: File[]) {
+    // What was typed before the list opened can only be meant for its first file.
+    const typed: QueuePatch = {
+      ...(nameTouched && form.documentName.trim() ? { documentName: form.documentName } : {}),
+      amountMajor: form.amountMajor,
+    };
+    queue.add(files, (index) => ({
+      invoiceDate: form.invoiceDate,
+      ...(!isBatch && index === 0 ? typed : {}),
+    }));
+    setForm((s) => ({ ...s, documentName: '', amountMajor: '' }));
+    setNameTouched(false);
   }
 
   function updateRow(key: string, patch: QueuePatch) {
@@ -190,7 +203,7 @@ export function UploadPage() {
         onProgress: setProgress,
         signal: controller.signal,
       });
-      navigate(`/documents/${dto.id}`);
+      exitTo(`/documents/${dto.id}`);
     } catch (err) {
       const apiErr = err as { code?: string; fields?: Record<string, string> };
       if (apiErr.code === 'ABORTED') {
@@ -248,6 +261,7 @@ export function UploadPage() {
                 id={DROPZONE_ID}
                 multiple
                 maxFiles={MAX_FILES - queue.items.length}
+                chosen={queue.items.map((i) => i.file)}
                 onFiles={chooseFiles}
               />
             )
@@ -404,15 +418,12 @@ export function UploadPage() {
         </section>
       </form>
       <ConfirmDialog
-        open={leavingTo !== null}
+        open={isLeaving}
         title="Leave while uploading?"
         confirmLabel="Leave"
         cancelLabel="Stay"
         onCancel={stay}
-        onConfirm={() => {
-          stay(); // closes the dialog
-          if (leavingTo) navigate(leavingTo);
-        }}
+        onConfirm={leave}
       >
         Files that haven&apos;t finished won&apos;t be uploaded.
       </ConfirmDialog>

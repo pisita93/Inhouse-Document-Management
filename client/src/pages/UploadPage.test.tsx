@@ -421,4 +421,43 @@ describe('UploadPage with several files', () => {
     await screen.findByRole('button', { name: 'Upload 2 files' });
     expect(screen.getByRole('status').textContent).toBe('0 of 2 uploaded');
   });
+
+  it('uses a name, date and amount typed before the files were chosen', async () => {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'Typed' } });
+    fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-02-03' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } });
+    const pick = (...names: string[]) =>
+      fireEvent.change(container.querySelector('input[type="file"]')!, {
+        target: { files: names.map((n) => new File(['data'], n)) },
+      });
+    const values = (name: string) =>
+      [/^Document name/, /^Invoice date/, /^Amount/].map(
+        (label) => (row(name).getByLabelText(label) as HTMLInputElement).value,
+      );
+    pick('a.pdf', 'b.pdf');
+    pick('c.pdf');
+    expect(values('a.pdf')).toEqual(['Typed', '2026-02-03', '12.50']);
+    expect(values('b.pdf')).toEqual(['b', '2026-02-03', '']);
+    expect(values('c.pdf')).toEqual(['c', '2026-02-03', '']);
+
+    for (const name of ['a.pdf', 'b.pdf', 'c.pdf']) {
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+    }
+    pick('d.pdf', 'e.pdf');
+    expect(values('d.pdf')[0]).toBe('d');
+  });
+
+  it('does not add the same file twice', async () => {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Invoice' });
+    const [a, b] = [new File(['data'], 'a.pdf'), new File(['data'], 'b.pdf')];
+    const input = container.querySelector('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [a, b] } });
+    fireEvent.change(input, { target: { files: [a] } });
+    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2);
+    expect(screen.getByText('1 file is in the list already: a.pdf.')).toBeTruthy();
+  });
 });

@@ -33,7 +33,8 @@ export interface UploadQueue {
   isRunning: boolean;
   /** Cancelled, but the current file is still being finished. */
   isCancelling: boolean;
-  add: (files: File[]) => void;
+  /** `details` fills in what is known about a file; the rest gets a default. */
+  add: (files: File[], details?: (index: number) => QueuePatch) => void;
   update: (key: string, patch: QueuePatch) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -87,13 +88,14 @@ export function useUploadQueue(): UploadQueue {
   const patch = (key: string, change: Partial<QueueItem>) =>
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)));
 
-  function add(files: File[]) {
-    const added = files.map((file) => ({
+  function add(files: File[], details: (index: number) => QueuePatch = () => ({})) {
+    const added = files.map((file, index) => ({
       key: `upload-file-${nextKeyRef.current++}`,
       file,
       documentName: stripExtension(file.name).slice(0, NAME_MAX),
       invoiceDate: todayISO(),
       amountMajor: '',
+      ...details(index),
       state: WAITING,
     }));
     setItems((list) => [...list, ...added]);

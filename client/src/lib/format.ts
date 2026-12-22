@@ -64,5 +64,9 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${BYTE_UNITS[unit]}`;
 }
 
-/** Today as the value of a date input, e.g. "2026-12-22". */
-export const todayISO = (): string => new Date().toISOString().slice(0, 10);
+/** Today where the user is, as the value of a date input, e.g. "2026-12-22". */
+export function todayISO(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { test, expect } from './test-helpers';
 
 const PDF = path.resolve('e2e/fixtures/sample.pdf');
@@ -74,20 +75,58 @@ test('a file whose answer was lost is not sent again by itself', async ({ page }
   expect(sent).toBe(2);
 });
 
-test('leaving during an upload asks first', async ({ page }) => {
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/api/documents', async (route) => {
-    if (route.request().method() === 'POST') await held;
-    await route.continue().catch(() => {}); // cancelled by leaving
+test.describe('leaving during an upload', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/documents', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      // Never answered: the upload goes on until the page is left.
+    });
+    await page.goto('/settings/tags');
+    await page.getByRole('link', { name: 'Upload' }).click();
+    await page.setInputFiles('input[type=file]', [PDF, PNG]);
+    await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract' });
+    await page.getByRole('button', { name: 'Upload 2 files' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel upload' })).toBeVisible();
   });
-  await page.goto('/upload');
-  await page.setInputFiles('input[type=file]', [PDF, PNG]);
-  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract' });
-  await page.getByRole('button', { name: 'Upload 2 files' }).click();
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByRole('alertdialog', { name: 'Leave while uploading?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Leave' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  release();
+
+  const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+  const question = (page: Page) =>
+    page.getByRole('alertdialog', { name: 'Leave while uploading?' });
+
+  test('a link asks first', async ({ page }) => {
+    await page.getByRole('link', { name: 'Documents' }).first().click();
+    await expect(question(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Leave' }).click();
+    await expect(heading(page, 'Documents')).toBeVisible();
+  });
+
+  test('Back asks first, every time', async ({ page }) => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => window.history.back());
+      await expect(question(page)).toBeVisible();
+      await page.getByRole('button', { name: 'Stay' }).click();
+      await expect(question(page)).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Cancel upload' })).toBeVisible();
+    }
+    await page.evaluate(() => window.history.back());
+    await page.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/\/settings\/tags$/);
+    await expect(heading(page, 'Settings')).toBeVisible();
+  });
+
+  test('after cancelling, Back leaves at once', async ({ page }) => {
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+    await expect(page.getByText('0 of 2 uploaded')).toBeVisible();
+    await page.evaluate(() => window.history.back());
+    await expect(page).toHaveURL(/\/settings\/tags$/);
+  });
+
+  test('Sign out asks first', async ({ page }) => {
+    // Answered here, so that the session the other tests share stays valid.
+    await page.route('**/api/auth/sign-out', (route) => route.fulfill({ status: 204 }));
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(question(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Leave' }).click();
+    await expect(heading(page, 'Sign in')).toBeVisible();
+  });
 });

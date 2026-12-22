@@ -93,9 +93,11 @@ describe('Dropzone', () => {
 
   describe('multiple', () => {
     const named = (...names: string[]) => names.map((n) => new File(['x'], n));
-    function drop(files: File[], maxFiles?: number) {
+    function drop(files: File[], maxFiles?: number, chosen?: File[]) {
       const onFiles = vi.fn();
-      const { container } = render(<Dropzone multiple maxFiles={maxFiles} onFiles={onFiles} />);
+      const { container } = render(
+        <Dropzone multiple maxFiles={maxFiles} chosen={chosen} onFiles={onFiles} />,
+      );
       expect(container.querySelector('input')!.multiple).toBe(true);
       fireEvent.drop(screen.getByTestId('dropzone'), { dataTransfer: { files } });
       return onFiles;
@@ -128,6 +130,16 @@ describe('Dropzone', () => {
       expect(onFiles.mock.calls[0]![0]).toEqual(files.slice(0, 50));
       expect(screen.getByRole('alert').textContent).toBe(
         'You can upload 50 files at a time, so 2 were left out.',
+      );
+    });
+
+    it('leaves out files that are in the list already', () => {
+      const at = (name: string, lastModified: number) => new File(['x'], name, { lastModified });
+      const files = [at('a.pdf', 1), at('a.pdf', 2), at('b.pdf', 1)];
+      const onFiles = drop(files, 50, [at('a.pdf', 1), at('b.pdf', 1)]);
+      expect(onFiles.mock.calls[0]![0]).toEqual([files[1]]);
+      expect(screen.getByRole('alert').textContent).toBe(
+        '2 files are in the list already: a.pdf, b.pdf.',
       );
     });
 
