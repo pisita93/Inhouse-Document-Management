@@ -7,9 +7,10 @@ Deployed via Portainer on a Synology NAS.
 
 Documents are organised by **type**, **category**, and **tags**. Types and
 categories are managed in `/settings` (admin); tags are created on the fly from
-the upload form's chip input. Browse supports filtering and full-text search
-that covers names, notes, tag names, and category names. Image and PDF
-attachments preview inline on the document detail page.
+the upload form's chip input. Browse supports filtering, and search that
+finds every word you type anywhere in a name, note, tag, category or file name,
+Thai included. Image and PDF attachments preview inline on the document detail
+page.
 
 ## Quick start (development)
 
@@ -97,7 +98,8 @@ Navigate to `/settings`. It has five tabs:
   than removing the documents.
 - **Tags** — list of every tag ever attached to a document, with usage counts.
   Tags are created on demand from the upload form's chip input (lowercased,
-  case-insensitively unique).
+  case-insensitively unique). Letters of any language, digits, spaces, `-` and
+  `_` are allowed.
 - **Maintenance** — see and start the nightly [backup](#backups), remove orphan files left on disk, and repair stored file
   names (a backup of the database is saved before the repair).
 - **Accounts** — add accounts, change your own password, reset someone else's,

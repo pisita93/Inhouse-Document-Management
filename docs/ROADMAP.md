@@ -69,7 +69,7 @@ Four features in this order, each released on its own
 ([design](./superpowers/specs/2026-12-22-find-restore-upload-design.md),
 [plan](./superpowers/plans/2026-12-22-find-restore-upload.md)):
 
-1. **Search that works for Thai.** Any word, anywhere in a name, note, tag,
+1. ✅ **Search that works for Thai.** Any word, anywhere in a name, note, tag,
    category or file name. Thai tags.
 2. **Recycle bin.** A deleted document can be restored for 30 days.
 3. **Upload several files at once.**

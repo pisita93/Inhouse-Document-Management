@@ -23,7 +23,8 @@ were found. Symbols such as the `-` in `INV-2026` cause an error.
 - `%`, `_`, `"`, `-` and `*` are ordinary characters.
 - Documents with every word in the name come first, then newest first.
 - Tags may contain Thai (any letters, marks and digits; the other rules stay).
-- No database change. The search reads the text already in `documents_fts`.
+- No database change. The search reads the documents, tags and categories themselves. _(Changed while building: the copy
+  in `documents_fts` keeps a tag's old name after a rename.)_
 
 **Approaches.** _Match anywhere (chosen):_ finds everything, simple. It reads every document's text on each search, which
 is fine up to many thousands of documents, and it can give an extra result ("ยา" also finds "ยาง"). _Split Thai into words

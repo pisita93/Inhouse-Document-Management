@@ -29,7 +29,7 @@ export const TagNameSchema = z
   .toLowerCase()
   .min(1)
   .max(40)
-  .regex(/^[a-z0-9][a-z0-9 _-]*$/, 'letters, digits, space, _, - only');
+  .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u, 'letters, digits, space, _, - only');
 
 export const DocumentCreateSchema = z.object({
   documentName: z.string().min(1).max(200),
