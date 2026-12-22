@@ -75,6 +75,9 @@ Four features in this order, each released on its own
 3. ✅ **Upload several files at once.** Up to 50, each its own document.
 4. **Search inside PDFs and scans.** Starts with a trial on real files.
 
+Before the fourth: three small leftovers
+([plan](./superpowers/plans/2026-12-22-leftovers.md)).
+
 ## Backlog — Unscheduled
 
 - **Ask your documents.** Answers with links to their sources, from a model in LM
