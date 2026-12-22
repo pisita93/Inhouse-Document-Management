@@ -86,6 +86,13 @@
   font-size: var(--dms-text-xs);
   font-family: var(--dms-font-mono);
 }
+.history__meta {
+  overflow-wrap: anywhere;
+}
+.history__by {
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-xs);
+}
 .history__more {
   margin-top: var(--dms-space-2);
   padding: 0;

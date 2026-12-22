@@ -162,6 +162,7 @@ test.describe('accessibility and layout', () => {
     ['settings', '/settings'],
     ['settings categories', '/settings/categories'],
     ['settings maintenance', '/settings/maintenance'],
+    ['settings accounts', '/settings/accounts'],
   ];
 
   test('pages have no axe violations at WCAG A/AA', async ({ page }) => {
@@ -193,6 +194,26 @@ test.describe('accessibility and layout', () => {
       }
     });
   }
+
+  test('the sign-in page is accessible and fits a phone', async ({ browser }) => {
+    const context = await browser.newContext({
+      storageState: undefined,
+      viewport: { width: 375, height: 800 },
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `sign-in overflows by ${overflow}px`).toBeLessThanOrEqual(0);
+    await context.close();
+  });
 
   test('controls are at least 44px tall on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });

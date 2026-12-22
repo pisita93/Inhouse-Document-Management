@@ -28,4 +28,36 @@ describe('loadConfig', () => {
     expect(cfg.dbPath).toBe('/x/db/receipts.db');
     expect(cfg.fileRoot).toBe('/x/file');
   });
+
+  it('reads the four auth variables', () => {
+    const cfg = loadConfig({
+      DATA_DIR: '/data',
+      DMS_INITIAL_USERNAME: 'pisit',
+      DMS_INITIAL_PASSWORD: 'first-password',
+      DMS_RECOVER_USERNAME: 'amy',
+      DMS_RECOVER_PASSWORD: 'recover-password',
+    });
+    expect(cfg.auth).toEqual({
+      initialUsername: 'pisit',
+      initialPassword: 'first-password',
+      recoverUsername: 'amy',
+      recoverPassword: 'recover-password',
+    });
+  });
+
+  it('treats empty strings as unset', () => {
+    const cfg = loadConfig({
+      DATA_DIR: '/data',
+      DMS_INITIAL_USERNAME: '',
+      DMS_INITIAL_PASSWORD: '',
+      DMS_RECOVER_USERNAME: '',
+      DMS_RECOVER_PASSWORD: '',
+    });
+    expect(cfg.auth).toEqual({
+      initialUsername: undefined,
+      initialPassword: undefined,
+      recoverUsername: undefined,
+      recoverPassword: undefined,
+    });
+  });
 });

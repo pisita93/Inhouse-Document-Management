@@ -11,7 +11,8 @@ Inhouse DMS — LAN-only document management (Node.js, Express, React, SQLite FT
 ```bash
 # Development (server requires DATA_DIR; it has no default)
 mkdir -p ./.local-data/db ./.local-data/file
-DATA_DIR=$(pwd)/.local-data npm run dev:server   # API at :5900
+# The two DMS_INITIAL_* variables create the first account; needed only while there is none
+DATA_DIR=$(pwd)/.local-data DMS_INITIAL_USERNAME=dev DMS_INITIAL_PASSWORD=dev-password npm run dev:server   # API at :5900
 npm run dev:client                               # Vite at :5173, proxies /api
 
 npm test                          # all unit + integration tests (vitest)
@@ -41,6 +42,8 @@ Single npm package with three TypeScript roots sharing one `node_modules`:
 - **`shared/`** — Zod schemas (`shared/schemas.ts`) used by both server routes (request validation) and client (types). Imported via the `@shared` alias (configured in vite/vitest configs and tsconfigs).
 
 Server layering: route (`routes/*.ts`, Zod-validates input) → repo (`db/*Repo.ts`, factory functions over better-sqlite3, fully synchronous) → SQLite. File bytes live on disk under `DATA_DIR/file` via `storage/fileStore.ts`; metadata in `DATA_DIR/db/receipts.db`. Errors flow to `middleware/errorHandler.ts` as `{ error: { code, message } }`.
+
+Auth: `app.ts` mounts health and the test reset route first, then `originCheck` and `requireSession` over all of `/api`, so a router added after them is protected by default; in integration tests `makeTestEnv().app` is already signed in and `anonApp` is not.
 
 Upload path: `middleware/upload.ts` (multer **memoryStorage** — whole file buffers in RAM; size cap 4 GB) → magic-byte sniffing via `file-type` (`sniffOrThrow`, with a UTF-8 heuristic for `.txt`) → fileStore write. The MIME allowlist lives in that middleware; adding a new accepted format touches it plus the client Dropzone.
 

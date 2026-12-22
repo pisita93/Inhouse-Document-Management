@@ -47,6 +47,7 @@ client/dist/
 # Playwright
 test-results/
 playwright-report/
+e2e/.auth/
 
 # Local dev data (SQLite db + uploaded files)
 .local-data/

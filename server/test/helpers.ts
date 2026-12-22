@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,9 @@ import { createDocumentsRepo } from '../src/db/documentsRepo.js';
 import { createDocumentTypesRepo } from '../src/db/documentTypesRepo.js';
 import { createTagsRepo } from '../src/db/tagsRepo.js';
 import { createFileVersionsRepo } from '../src/db/fileVersionsRepo.js';
+import { createUsersRepo } from '../src/db/usersRepo.js';
+import { createSessionsRepo } from '../src/db/sessionsRepo.js';
+import { SESSION_COOKIE } from '../src/auth/cookies.js';
 import { createFileStore } from '../src/storage/fileStore.js';
 
 const PNG_1x1 = Buffer.from(
@@ -88,20 +92,39 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
   const store = createFileStore(path.join(tmp, 'file'));
   const backupDir = path.join(tmp, 'db', 'backups');
   if (opts.backupDirIsFile) fs.writeFileSync(backupDir, 'not a folder');
-  const app: Express = buildApp({
+  const usersRepo = createUsersRepo(db);
+  const sessionsRepo = createSessionsRepo(db);
+  const user = usersRepo.create({
+    username: 'tester',
+    passwordHash: 'placeholder',
+    createdAt: new Date().toISOString(),
+  });
+  const testToken = sessionsRepo.create(user.id, new Date());
+  const anonApp: Express = buildApp({
     repo,
     documentTypesRepo,
     categoriesRepo,
     tagsRepo,
     fileVersionsRepo,
+    usersRepo,
+    sessionsRepo,
     store,
     db,
     fileRoot: path.join(tmp, 'file'),
     backupDir,
     testResetEnabled: opts.testResetEnabled,
   });
+  // Requests without their own Cookie header carry the test user's session.
+  const app = ((req: IncomingMessage, res: ServerResponse) => {
+    if (!req.headers.cookie) req.headers.cookie = `${SESSION_COOKIE}=${testToken}`;
+    anonApp(req, res);
+  }) as unknown as Express;
   return {
     tmp,
+    anonApp,
+    user,
+    usersRepo,
+    sessionsRepo,
     db,
     repo,
     documentTypesRepo,

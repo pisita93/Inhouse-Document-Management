@@ -1,14 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen } from '@testing-library/react';
 import { AppBar } from './AppBar.js';
+import { renderSignedIn } from '../test/renderSignedIn.js';
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AppBar />
-    </MemoryRouter>,
-  );
+  return renderSignedIn(<AppBar />, { route: path });
 }
 
 describe('AppBar', () => {
@@ -43,5 +39,11 @@ describe('AppBar', () => {
   it('shows no placeholder user avatar', () => {
     renderAt('/');
     expect(screen.queryByText('PS')).toBeNull();
+  });
+
+  it('shows the signed-in username and a Sign out button', () => {
+    renderAt('/');
+    expect(screen.getByText('pisit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });

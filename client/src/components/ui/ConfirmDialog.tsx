@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.js';
 
@@ -15,12 +15,14 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FIELD =
+  'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
+const FOCUSABLE = `button:not([disabled]):not([hidden]), [href], ${FIELD}, [tabindex]:not([tabindex="-1"])`;
 
 /**
- * Modal confirmation. Focus starts on Cancel (the safe choice), Tab is
- * trapped inside, Esc cancels, and focus returns to the opener on close.
+ * Modal confirmation. Focus starts on the first field, or on Cancel (the safe
+ * choice) when there is none. It stays inside while busy, Tab is trapped, Esc
+ * cancels, and focus returns to the opener on close.
  */
 export function ConfirmDialog({
   open,
@@ -38,13 +40,34 @@ export function ConfirmDialog({
   const bodyId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const wasBusyRef = useRef(false);
+
+  const focusStart = useCallback(() => {
+    const field = panelRef.current?.querySelector<HTMLElement>(FIELD);
+    (field ?? cancelRef.current)?.focus();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();
+    focusStart();
     return () => opener?.focus?.();
-  }, [open]);
+  }, [open, focusStart]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    const wasBusy = wasBusyRef.current;
+    wasBusyRef.current = open && busy;
+    if (!open || !panel) return;
+    const active = document.activeElement;
+    const isInside = panel.contains(active);
+    if (busy) {
+      // A disabled button drops focus, and Esc and the Tab trap stop with it.
+      if (!isInside || active?.matches(':disabled')) panel.focus();
+    } else if (wasBusy && !(isInside && active?.matches(FIELD))) {
+      focusStart();
+    }
+  }, [open, busy, focusStart]);
 
   if (!open) return null;
 
@@ -56,13 +79,19 @@ export function ConfirmDialog({
     }
     if (e.key !== 'Tab' || !panelRef.current) return;
     const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (nodes.length === 0) return;
+    if (nodes.length === 0) {
+      e.preventDefault();
+      return;
+    }
     const first = nodes[0]!;
     const last = nodes[nodes.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
+    // The panel itself holds focus while busy and is not one of the stops.
+    const active = document.activeElement as HTMLElement;
+    const isOffPath = !nodes.includes(active);
+    if (e.shiftKey && (isOffPath || active === first)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && (isOffPath || active === last)) {
       e.preventDefault();
       first.focus();
     }
@@ -76,6 +105,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={children ? bodyId : undefined}
+        tabIndex={-1}
         className="dms-dialog"
       >
         <h2 id={titleId} className="dms-dialog__title">

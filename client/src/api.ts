@@ -9,9 +9,11 @@ import type {
   RevisionDTO,
   FileVersionDTO,
   TagDTO,
+  UserDTO,
+  UserPatch,
 } from './types.js';
 
-import { ApiClientError, apiErrorFromBody } from './lib/apiError.js';
+import { apiErrorFromBody } from './lib/apiError.js';
 import { xhrUpload, type UploadOptions } from './lib/xhrUpload.js';
 
 export { ApiClientError } from './lib/apiError.js';
@@ -118,11 +120,50 @@ export const api = {
   },
 
   async remove(id: string): Promise<void> {
-    const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-    if (!res.ok && res.status !== 204) {
-      const body = await res.json().catch(() => ({ error: { code: 'INTERNAL', message: '' } }));
-      throw new ApiClientError(body.error.code, body.error.message);
-    }
+    return requestVoid(`/api/documents/${id}`, { method: 'DELETE' });
+  },
+};
+
+export const authApi = {
+  me(): Promise<{ user: UserDTO }> {
+    return request('/api/auth/me');
+  },
+  signIn(username: string, password: string): Promise<{ user: UserDTO }> {
+    return request('/api/auth/sign-in', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ username, password }),
+    });
+  },
+  signOut(): Promise<void> {
+    return requestVoid('/api/auth/sign-out', { method: 'POST' });
+  },
+  changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return requestVoid('/api/auth/password', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+};
+
+export const usersApi = {
+  list(): Promise<UserDTO[]> {
+    return request('/api/users');
+  },
+  create(username: string, password: string): Promise<UserDTO> {
+    return request('/api/users', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ username, password }),
+    });
+  },
+  update(id: string, patch: UserPatch): Promise<UserDTO> {
+    return request(`/api/users/${id}`, {
+      method: 'PATCH',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(patch),
+    });
   },
 };
 

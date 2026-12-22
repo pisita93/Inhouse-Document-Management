@@ -9,6 +9,12 @@ const MESSAGES: Record<string, string> = {
   DB_BUSY: 'The server is busy. Wait a moment and try again.',
   NETWORK: 'Could not reach the server. Check your connection and try again.',
   ABORTED: 'Upload cancelled.',
+  BAD_CREDENTIALS: 'Wrong username or password.',
+  UNAUTHENTICATED: 'Your session has ended. Sign in again.',
+  USERNAME_TAKEN: 'That username is already taken.',
+  CANNOT_DISABLE_SELF: "You can't switch off your own account.",
+  USE_CHANGE_PASSWORD: 'Change your own password in Settings → Accounts.',
+  FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 
 interface CodedError {

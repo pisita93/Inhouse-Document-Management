@@ -66,6 +66,10 @@
   justify-content: flex-end;
   gap: var(--dms-space-2);
 }
+.settings-dialog-form {
+  display: grid;
+  gap: var(--dms-space-3);
+}
 .settings-check {
   grid-column: 1 / -1;
   display: flex;

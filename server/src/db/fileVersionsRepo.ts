@@ -61,7 +61,7 @@ export function createFileVersionsRepo(db: DB) {
   const insertVersionStmt = db.prepare(`
     INSERT INTO document_file_versions
       (id, document_id, version_no, filename, original_name, mime_type, size_bytes, replaced_at, replaced_by)
-    VALUES (@id, @documentId, @versionNo, @filename, @originalName, @mimeType, @sizeBytes, @replacedAt, NULL)
+    VALUES (@id, @documentId, @versionNo, @filename, @originalName, @mimeType, @sizeBytes, @replacedAt, @replacedBy)
   `);
   const updateFileStmt = db.prepare(`
     UPDATE documents
@@ -70,7 +70,7 @@ export function createFileVersionsRepo(db: DB) {
   `);
   const insertRevisionStmt = db.prepare(`
     INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
-    VALUES (?, ?, 'file', ?, ?, NULL, ?)
+    VALUES (?, ?, 'file', ?, ?, ?, ?)
   `);
   const versionsStmt = db.prepare(
     `SELECT version_no, filename, original_name, mime_type, size_bytes, replaced_at
@@ -82,7 +82,12 @@ export function createFileVersionsRepo(db: DB) {
   );
 
   const replaceTxn = db.transaction(
-    (documentId: string, next: StoredFile, replacedAt: string): { versionNo: number } | null => {
+    (
+      documentId: string,
+      next: StoredFile,
+      replacedAt: string,
+      replacedBy: string | null,
+    ): { versionNo: number } | null => {
       const current = currentStmt.get(documentId) as CurrentFileRow | undefined;
       if (!current) return null;
       const { c } = countStmt.get(documentId) as { c: number };
@@ -95,6 +100,7 @@ export function createFileVersionsRepo(db: DB) {
         mimeType: current.mime_type,
         sizeBytes: current.size_bytes,
         replacedAt,
+        replacedBy,
       });
       updateFileStmt.run({ id: documentId, ...next });
       insertRevisionStmt.run(
@@ -102,6 +108,7 @@ export function createFileVersionsRepo(db: DB) {
         documentId,
         current.original_name,
         next.originalName,
+        replacedBy,
         replacedAt,
       );
       return { versionNo: c + 2 };
@@ -114,8 +121,9 @@ export function createFileVersionsRepo(db: DB) {
       documentId: string,
       next: StoredFile,
       replacedAt: string,
+      replacedBy: string | null,
     ): { versionNo: number } | null {
-      return replaceTxn(documentId, next, replacedAt);
+      return replaceTxn(documentId, next, replacedAt, replacedBy);
     },
 
     /** Every version, newest first, including the current one. */

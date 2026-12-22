@@ -2,7 +2,7 @@ services:
   receipts:
     build: .
     image: receipts-app:latest
-    container_name: receipts
+    container_name: Local_DMS
     restart: unless-stopped
     ports:
       - '5900:5900'
@@ -12,3 +12,11 @@ services:
       - PORT=5900
       - DATA_DIR=/data
       - NODE_ENV=production
+      # Values come from the stack's environment variables in Portainer. Never write a password here.
+      # First start only: the account created when there are none. Remove after it exists.
+      - DMS_INITIAL_USERNAME=${DMS_INITIAL_USERNAME:-}
+      - DMS_INITIAL_PASSWORD=${DMS_INITIAL_PASSWORD:-}
+      # Recovery, when nobody can sign in (see README): normally left unset in Portainer.
+      # Applied on every start while set.
+      - DMS_RECOVER_USERNAME=${DMS_RECOVER_USERNAME:-}
+      - DMS_RECOVER_PASSWORD=${DMS_RECOVER_PASSWORD:-}

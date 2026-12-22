@@ -61,9 +61,12 @@ export function HistoryPanel({ revisions, labelForType }: HistoryPanelProps) {
         {visible.map((r) => (
           <li key={r.id} className="history__item">
             <span className="history__text">{describe(r, labelForType)}</span>
-            <time className="history__time" dateTime={r.changedAt}>
-              {formatDateTime(r.changedAt)}
-            </time>
+            <span className="history__meta">
+              <time className="history__time" dateTime={r.changedAt}>
+                {formatDateTime(r.changedAt)}
+              </time>
+              {r.changedByName && <span className="history__by"> by {r.changedByName}</span>}
+            </span>
           </li>
         ))}
       </ol>

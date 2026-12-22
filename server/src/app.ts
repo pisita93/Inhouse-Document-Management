@@ -8,6 +8,12 @@ import { documentTypesRouter } from './routes/documentTypes.js';
 import { healthRouter } from './routes/health.js';
 import { maintenanceRouter } from './routes/maintenance.js';
 import { tagsRouter } from './routes/tags.js';
+import { authRouter } from './routes/auth.js';
+import { usersRouter } from './routes/users.js';
+import { originCheck } from './auth/originCheck.js';
+import { requireSession } from './auth/requireSession.js';
+import type { UsersRepo } from './db/usersRepo.js';
+import type { SessionsRepo } from './db/sessionsRepo.js';
 import type { createCategoriesRepo } from './db/categoriesRepo.js';
 import type { createDocumentsRepo } from './db/documentsRepo.js';
 import type { createDocumentTypesRepo } from './db/documentTypesRepo.js';
@@ -22,6 +28,8 @@ export interface AppDeps {
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
   fileVersionsRepo: FileVersionsRepo;
+  usersRepo: UsersRepo;
+  sessionsRepo: SessionsRepo;
   store: FileStore;
   db: DB;
   fileRoot: string;
@@ -48,6 +56,13 @@ export function buildApp(deps: AppDeps): Express {
       }
     });
   }
+  app.use('/api', originCheck());
+  app.use('/api', requireSession({ sessionsRepo: deps.sessionsRepo }));
+  app.use('/api/auth', authRouter({ usersRepo: deps.usersRepo, sessionsRepo: deps.sessionsRepo }));
+  app.use(
+    '/api/users',
+    usersRouter({ usersRepo: deps.usersRepo, sessionsRepo: deps.sessionsRepo }),
+  );
   app.use('/api/documents', documentsRouter(deps));
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));

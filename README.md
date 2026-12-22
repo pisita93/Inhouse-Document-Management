@@ -20,11 +20,71 @@ DATA_DIR=$(pwd)/.local-data npm run dev:server   # API at :5900
 npm run dev:client                                # Vite dev at :5173 (proxies /api)
 ```
 
+On the first run there are no accounts yet, so the server refuses to start
+until you name the first one (username 1–40 characters of `a-z 0-9 . _ -`,
+password 8–200 characters):
+
+```bash
+DATA_DIR=$(pwd)/.local-data DMS_INITIAL_USERNAME=dev DMS_INITIAL_PASSWORD=dev-password \
+  npm run dev:server
+```
+
 Open http://localhost:5173.
+
+## Accounts and sign-in
+
+Everyone signs in with a username and password.
+
+### First start
+
+While there are no accounts, the server creates one from
+`DMS_INITIAL_USERNAME` and `DMS_INITIAL_PASSWORD`. If either is missing or
+invalid it does not start, and the container log says which variable to fix.
+Once an account exists both variables are ignored.
+
+- **New stack:** add both under **Environment variables** in Portainer before
+  you click **Deploy the stack**.
+- **Existing stack from before sign-in:** save both _before_ you merge the
+  version with sign-in into `main`, because the merge redeploys the stack. In
+  Portainer, open the stack, add them under **Environment variables** and save
+  the stack's settings. A redeploy at this point is harmless: the old version
+  ignores them. Then merge. If the new version is already failing to start, add
+  them and click **Pull and redeploy**.
+
+For `DMS_INITIAL_PASSWORD` and `DMS_RECOVER_PASSWORD`, use letters and digits
+only. Docker Compose interpolation alters `$`, and `#`, quotes and spaces at the
+start or end may be altered too. These passwords are temporary: you can set any
+password in the app afterwards.
+
+### Change the first password
+
+Sign in, open **Settings → Accounts** and change the password. Then delete
+`DMS_INITIAL_USERNAME` and `DMS_INITIAL_PASSWORD` from the stack's environment
+variables and click **Pull and redeploy**, so the first password is no longer
+stored in Portainer.
+
+### Forgot password: someone else can still sign in
+
+They reset it for you in **Settings → Accounts**. No restart is needed.
+
+### Forgot password: nobody can sign in
+
+1. In Portainer, open the stack, add `DMS_RECOVER_USERNAME` (an existing
+   account) and `DMS_RECOVER_PASSWORD` (8–200 letters and digits) under
+   **Environment variables**, and click **Pull and redeploy**.
+2. Sign in with that password. The account is switched back on if it was off,
+   and it is signed out everywhere else.
+3. Delete both variables from Portainer and click **Pull and redeploy** again.
+   Then change the password in **Settings → Accounts**.
+
+Do not skip step 3: while the variables are set, **every** start (including a
+NAS reboot) signs that person out and puts the recovery password back. The
+server logs a warning each time. An unknown username, or only one of the two
+variables, stops the server from starting.
 
 ## Admin
 
-Navigate to `/settings` to manage the taxonomy in three tabs:
+Navigate to `/settings`. It has five tabs:
 
 - **Document Types** — add new types (e.g. `tax_form`, `audit_letter`) with an
   optional **Requires Financial** flag. The flag is set at creation and is
@@ -37,6 +97,10 @@ Navigate to `/settings` to manage the taxonomy in three tabs:
 - **Tags** — list of every tag ever attached to a document, with usage counts.
   Tags are created on demand from the upload form's chip input (lowercased,
   case-insensitively unique).
+- **Maintenance** — remove orphan files left on disk, and repair stored file
+  names (a backup of the database is saved before the repair).
+- **Accounts** — add accounts, change your own password, reset someone else's,
+  and switch accounts off or back on. Every account can do all of this.
 
 ## Testing
 
@@ -65,7 +129,9 @@ npm run test:e2e         # playwright
    - Payload URL: paste the Portainer webhook URL
    - Content type: `application/json`
    - Trigger: **Just the push event**
-6. Click **Deploy the stack** in Portainer.
+6. Under **Environment variables**, add `DMS_INITIAL_USERNAME` and
+   `DMS_INITIAL_PASSWORD` (see [First start](#first-start)).
+7. Click **Deploy the stack** in Portainer.
 
 After this, every push to `main` redeploys the stack automatically.
 

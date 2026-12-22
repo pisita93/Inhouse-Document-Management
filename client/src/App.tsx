@@ -5,6 +5,8 @@ import { DocumentDetailPage } from './pages/DocumentDetailPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
 import { AppBar } from './components/AppBar.js';
+import { useAuth } from './auth/AuthProvider.js';
+import { SignInPage } from './pages/SignInPage.js';
 
 /** Old /browse links keep working, filters included. */
 function BrowseRedirect() {
@@ -13,6 +15,10 @@ function BrowseRedirect() {
 }
 
 export function App() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <main />;
+  if (!user) return <SignInPage />;
+
   return (
     <>
       <a href="#main" className="dms-skip-link">

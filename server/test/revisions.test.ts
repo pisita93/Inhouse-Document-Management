@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import request from 'supertest';
 import { makeTestEnv } from './helpers.js';
 import type { DocumentRowInput } from '../src/db/documentsRepo.js';
 
@@ -27,7 +28,7 @@ describe('documentsRepo.update', () => {
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Old'), categoryId: null, tagNames: ['a'] });
 
-      const updated = env.repo.update('id1', { documentName: 'New', amount: 2000 });
+      const updated = env.repo.update('id1', { documentName: 'New', amount: 2000 }, null);
       expect(updated?.documentName).toBe('New');
       expect(updated?.amount).toBe(2000);
 
@@ -49,7 +50,7 @@ describe('documentsRepo.update', () => {
       const cat = env.categoriesRepo.create({ name: 'Finance', sortOrder: 0 });
       env.repo.insertWithRelations({ dto: dto('id1', 'Doc'), categoryId: null, tagNames: ['a'] });
 
-      env.repo.update('id1', { tagNames: ['a', 'b'], categoryId: cat.id });
+      env.repo.update('id1', { tagNames: ['a', 'b'], categoryId: cat.id }, null);
 
       const revs = env.repo.getRevisions('id1');
       const byField = new Map(revs.map((r) => [r.field, r]));
@@ -66,7 +67,7 @@ describe('documentsRepo.update', () => {
     const env = makeTestEnv();
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Doc'), categoryId: null, tagNames: [] });
-      const updated = env.repo.update('id1', { documentName: 'Doc' });
+      const updated = env.repo.update('id1', { documentName: 'Doc' }, null);
       expect(updated?.documentName).toBe('Doc');
       expect(env.repo.getRevisions('id1').length).toBe(0);
     } finally {
@@ -77,7 +78,7 @@ describe('documentsRepo.update', () => {
   it('returns null for an unknown id', () => {
     const env = makeTestEnv();
     try {
-      expect(env.repo.update('nope', { documentName: 'X' })).toBeNull();
+      expect(env.repo.update('nope', { documentName: 'X' }, null)).toBeNull();
     } finally {
       env.cleanup();
     }
@@ -87,9 +88,63 @@ describe('documentsRepo.update', () => {
     const env = makeTestEnv();
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Old'), categoryId: null, tagNames: [] });
-      env.repo.update('id1', { documentName: 'New' });
+      env.repo.update('id1', { documentName: 'New' }, null);
       env.repo.delete('id1');
       expect(env.repo.getRevisions('id1').length).toBe(0);
+    } finally {
+      env.cleanup();
+    }
+  });
+});
+
+describe('who made a change', () => {
+  it('an edit records who made it', async () => {
+    const env = makeTestEnv();
+    try {
+      const id = '11111111-1111-4111-8111-111111111111';
+      env.repo.insertWithRelations({
+        dto: {
+          ...dto(id, 'Old'),
+          type: 'contract',
+          invoiceDate: null,
+          amount: null,
+          currency: null,
+        },
+        categoryId: null,
+        tagNames: [],
+      });
+
+      const patched = await request(env.app)
+        .patch(`/api/documents/${id}`)
+        .send({ documentName: 'New' });
+      expect(patched.status).toBe(200);
+
+      const res = await request(env.app).get(`/api/documents/${id}/revisions`);
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0]).toMatchObject({
+        changedBy: env.user.id,
+        changedByName: 'tester',
+      });
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  it('older revisions stay anonymous', () => {
+    const env = makeTestEnv();
+    try {
+      env.repo.insertWithRelations({ dto: dto('id1', 'Doc'), categoryId: null, tagNames: [] });
+      env.db
+        .prepare(
+          `INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_by, changed_at)
+           VALUES ('r1', 'id1', 'documentName', 'A', 'Doc', NULL, '2026-01-02T00:00:00.000Z')`,
+        )
+        .run();
+
+      expect(env.repo.getRevisions('id1')[0]).toMatchObject({
+        changedBy: null,
+        changedByName: null,
+      });
     } finally {
       env.cleanup();
     }

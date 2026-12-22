@@ -72,7 +72,31 @@
 .app-bar__upload:hover {
   background: #e9e7e2;
 }
+.app-bar__user {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.72);
+}
+.app-bar__signout {
+  flex-shrink: 0;
+  color: #fff;
+}
+.app-bar__signout:hover:not(:disabled) {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+}
+.app-bar__error {
+  border-radius: 0;
+  text-align: center;
+}
 
+@media (max-width: 599px) {
+  .app-bar__user {
+    display: none;
+  }
+}
 @media (max-width: 767px) {
   .app-bar__inner {
     padding: 0 var(--dms-space-4);
@@ -87,6 +111,18 @@
   }
 }
 @media (max-width: 420px) {
+  /* Keeps Upload and Sign out inside a 360px screen. */
+  .app-bar__inner {
+    padding: 0 var(--dms-space-3);
+    gap: var(--dms-space-2);
+  }
+  .app-bar__link {
+    padding: 0 var(--dms-space-1);
+  }
+  .app-bar__link.is-active::after {
+    left: var(--dms-space-1);
+    right: var(--dms-space-1);
+  }
   .app-bar__brand {
     justify-content: center;
     min-width: var(--dms-touch);

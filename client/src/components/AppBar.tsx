@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Plus } from 'lucide-react';
-import { buttonClass } from './ui/Button.js';
+import { LogOut, Plus } from 'lucide-react';
+import { Button, buttonClass } from './ui/Button.js';
+import { useAuth } from '../auth/AuthProvider.js';
+import { errorMessage } from '../lib/errors.js';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `app-bar__link${isActive ? ' is-active' : ''}`;
@@ -9,6 +12,21 @@ export function AppBar() {
   const { pathname } = useLocation();
   // "Documents" stays highlighted while viewing a single document.
   const documentsActive = pathname === '/' || pathname.startsWith('/documents');
+  const { user, signOut } = useAuth();
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSignOutError(null);
+    setIsSigningOut(true);
+    try {
+      await signOut();
+    } catch (err) {
+      // The session still exists on the server, so don't pretend otherwise.
+      setSignOutError(errorMessage(err));
+      setIsSigningOut(false);
+    }
+  }
 
   return (
     <header className="app-bar">
@@ -35,7 +53,23 @@ export function AppBar() {
           <Plus size={16} aria-hidden />
           Upload
         </Link>
+        <span className="app-bar__user">{user?.username}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={<LogOut size={16} aria-hidden />}
+          aria-label="Sign out"
+          className="app-bar__signout"
+          loading={isSigningOut}
+          onClick={handleSignOut}
+        />
       </div>
+      {signOutError && (
+        <p role="alert" className="dms-alert dms-alert--danger app-bar__error">
+          {signOutError}
+        </p>
+      )}
     </header>
   );
 }
