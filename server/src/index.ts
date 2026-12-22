@@ -12,6 +12,7 @@ import { createUsersRepo } from './db/usersRepo.js';
 import { createSessionsRepo } from './db/sessionsRepo.js';
 import { createFileStore } from './storage/fileStore.js';
 import { buildApp } from './app.js';
+import { ensureAccounts } from './auth/bootstrap.js';
 import path from 'node:path';
 
 function assertWritable(dir: string): void {
@@ -21,7 +22,7 @@ function assertWritable(dir: string): void {
   fs.unlinkSync(probe);
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const cfg = loadConfig(process.env);
   logger.info({ port: cfg.port, dataDir: cfg.dataDir }, 'starting');
 
@@ -38,6 +39,10 @@ function main(): void {
   const usersRepo = createUsersRepo(db);
   const sessionsRepo = createSessionsRepo(db);
   const store = createFileStore(cfg.fileRoot);
+
+  const now = new Date();
+  sessionsRepo.deleteExpired(now);
+  await ensureAccounts({ usersRepo, sessionsRepo }, cfg.auth, now);
 
   const staticDir = path.resolve(process.cwd(), 'client/dist');
   const app = buildApp({
@@ -71,4 +76,7 @@ function main(): void {
   }
 }
 
-main();
+main().catch((err: unknown) => {
+  logger.fatal({ err }, err instanceof Error ? err.message : 'startup failed');
+  process.exit(1);
+});

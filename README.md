@@ -20,7 +20,63 @@ DATA_DIR=$(pwd)/.local-data npm run dev:server   # API at :5900
 npm run dev:client                                # Vite dev at :5173 (proxies /api)
 ```
 
+On the first run there are no accounts yet, so the server refuses to start
+until you name the first one (username 1–40 characters of `a-z 0-9 . _ -`,
+password 8–200 characters):
+
+```bash
+DATA_DIR=$(pwd)/.local-data DMS_INITIAL_USERNAME=dev DMS_INITIAL_PASSWORD=dev-password \
+  npm run dev:server
+```
+
 Open http://localhost:5173.
+
+## Accounts and sign-in
+
+Everyone signs in with a username and password.
+
+### First start
+
+While there are no accounts, the server creates one from
+`DMS_INITIAL_USERNAME` and `DMS_INITIAL_PASSWORD`. If either is missing or
+invalid it does not start, and the container log says which variable to fix.
+Once an account exists both variables are ignored.
+
+- **New stack:** add both under **Environment variables** in Portainer before
+  you click **Deploy the stack**.
+- **Existing stack from before sign-in:** add both to the stack's
+  **Environment variables** _before_ the version with sign-in is deployed. If
+  it is already failing to start, add them and click **Pull and redeploy**.
+
+### Change the first password
+
+Sign in, open **Settings → Accounts** and change the password. Then delete
+`DMS_INITIAL_USERNAME` and `DMS_INITIAL_PASSWORD` from the stack's environment
+variables and click **Pull and redeploy**, so the first password is no longer
+stored in Portainer.
+
+### Forgot password: someone else can still sign in
+
+They reset it for you in **Settings → Accounts**. No restart is needed.
+
+### Forgot password: nobody can sign in
+
+1. In `docker-compose.yml` in the repository, remove the `#` in front of the
+   `DMS_RECOVER_USERNAME` and `DMS_RECOVER_PASSWORD` lines, then commit and push
+   to `main`. Do not write the password into the file.
+2. In Portainer, open the stack, add `DMS_RECOVER_USERNAME` (an existing
+   account) and `DMS_RECOVER_PASSWORD` (8–200 characters) under **Environment
+   variables**, and click **Pull and redeploy**.
+3. Sign in with that password. The account is switched back on if it was off,
+   and it is signed out everywhere else.
+4. Delete both variables from Portainer and click **Pull and redeploy** again.
+   Then change the password in **Settings → Accounts**.
+5. Comment the two lines out again, commit and push.
+
+Do not skip step 4: while the variables are set, **every** start (including a
+NAS reboot) signs that person out and puts the recovery password back. The
+server logs a warning each time. An unknown username, or only one of the two
+variables, stops the server from starting.
 
 ## Admin
 
@@ -65,7 +121,9 @@ npm run test:e2e         # playwright
    - Payload URL: paste the Portainer webhook URL
    - Content type: `application/json`
    - Trigger: **Just the push event**
-6. Click **Deploy the stack** in Portainer.
+6. Under **Environment variables**, add `DMS_INITIAL_USERNAME` and
+   `DMS_INITIAL_PASSWORD` (see [First start](#first-start)).
+7. Click **Deploy the stack** in Portainer.
 
 After this, every push to `main` redeploys the stack automatically.
 
