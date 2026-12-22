@@ -13,6 +13,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The status of a request the body parser refused. Such an error carries the raw
+ * body, which can hold a password, so it must never be logged.
+ */
+function refusedBodyStatus(err: unknown): number | null {
+  const { type, status } = (err ?? {}) as { type?: unknown; status?: unknown };
+  if (typeof type !== 'string' || typeof status !== 'number') return null;
+  return status >= 400 && status < 500 ? status : null;
+}
+
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ApiError) {
     res.status(err.status).json({
@@ -29,6 +39,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({
       error: { code: 'VALIDATION', message: 'Invalid request', fields },
     });
+    return;
+  }
+  const bodyStatus = refusedBodyStatus(err);
+  if (bodyStatus !== null) {
+    res.status(bodyStatus).json({ error: { code: 'VALIDATION', message: 'Invalid request' } });
     return;
   }
   logger.error({ err }, 'unexpected error');
