@@ -2,7 +2,7 @@ services:
   receipts:
     build: .
     image: receipts-app:latest
-    container_name: receipts
+    container_name: Local_DMS
     restart: unless-stopped
     ports:
       - '5900:5900'
