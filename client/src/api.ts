@@ -6,6 +6,7 @@ import type {
   DocumentUpdate,
   ListQuery,
   NameRepairReportDTO,
+  BackupStatusDTO,
   RevisionDTO,
   FileVersionDTO,
   TagDTO,
@@ -261,6 +262,13 @@ export const documentTypesApi = {
 };
 
 export const maintenanceApi = {
+  backupStatus(): Promise<BackupStatusDTO> {
+    return request('/api/maintenance/backup');
+  },
+  /** Starts a backup, which goes on after this resolves; follow it with backupStatus. */
+  startBackup(): Promise<BackupStatusDTO> {
+    return request('/api/maintenance/backup', { method: 'POST' });
+  },
   sweepOrphans(): Promise<{ scanned: number; removed: number; bytesFreed: number }> {
     return request('/api/maintenance/orphans/sweep', { method: 'POST' });
   },

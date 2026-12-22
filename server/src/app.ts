@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import { logger } from './logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { backupRouter } from './routes/backup.js';
 import { categoriesRouter } from './routes/categories.js';
 import { documentsRouter } from './routes/documents.js';
 import { documentTypesRouter } from './routes/documentTypes.js';
@@ -21,6 +22,7 @@ import type { createTagsRepo } from './db/tagsRepo.js';
 import type { FileVersionsRepo } from './db/fileVersionsRepo.js';
 import type { FileStore } from './storage/fileStore.js';
 import type { DB } from './db/connection.js';
+import type { BackupService } from './backup/service.js';
 
 export interface AppDeps {
   repo: ReturnType<typeof createDocumentsRepo>;
@@ -35,6 +37,8 @@ export interface AppDeps {
   fileRoot: string;
   /** Where database backups are written, e.g. before a file name repair. */
   backupDir: string;
+  /** The nightly backup; left out when BACKUP_DIR isn't set. */
+  backup?: BackupService;
   staticDir?: string;
   testResetEnabled?: boolean;
 }
@@ -67,6 +71,7 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));
+  app.use('/api/maintenance/backup', backupRouter({ backup: deps.backup }));
   app.use(
     '/api/maintenance',
     maintenanceRouter({

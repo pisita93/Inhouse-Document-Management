@@ -14,6 +14,7 @@ import { createFileVersionsRepo } from '../src/db/fileVersionsRepo.js';
 import { createUsersRepo } from '../src/db/usersRepo.js';
 import { createSessionsRepo } from '../src/db/sessionsRepo.js';
 import { SESSION_COOKIE } from '../src/auth/cookies.js';
+import { createBackupService } from '../src/backup/service.js';
 import { createFileStore } from '../src/storage/fileStore.js';
 
 const PNG_1x1 = Buffer.from(
@@ -76,6 +77,8 @@ export interface MakeTestEnvOptions {
   testResetEnabled?: boolean;
   /** Put a plain file where the backups folder should be, so backups fail. */
   backupDirIsFile?: boolean;
+  /** Set up the nightly backup, into a folder beside the test's data folder. */
+  backup?: boolean;
 }
 
 export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
@@ -92,6 +95,11 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
   const store = createFileStore(path.join(tmp, 'file'));
   const backupDir = path.join(tmp, 'db', 'backups');
   if (opts.backupDirIsFile) fs.writeFileSync(backupDir, 'not a folder');
+  const nightlyDir = `${tmp}-backup`;
+  if (opts.backup) fs.mkdirSync(nightlyDir);
+  const backup = opts.backup
+    ? createBackupService({ db, live: store, fileVersionsRepo, backupDir: nightlyDir })
+    : undefined;
   const usersRepo = createUsersRepo(db);
   const sessionsRepo = createSessionsRepo(db);
   const user = usersRepo.create({
@@ -112,6 +120,7 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     db,
     fileRoot: path.join(tmp, 'file'),
     backupDir,
+    backup,
     testResetEnabled: opts.testResetEnabled,
   });
   // Requests without their own Cookie header carry the test user's session.
@@ -133,10 +142,12 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     fileVersionsRepo,
     store,
     backupDir,
+    backup,
     app,
     cleanup() {
       db.close();
       fs.rmSync(tmp, { recursive: true, force: true });
+      fs.rmSync(nightlyDir, { recursive: true, force: true });
     },
     fixtures: { PNG_1x1, PDF_MIN, WAV_MIN, MP3_MIN, M4A_MIN, MP4_MIN },
   };

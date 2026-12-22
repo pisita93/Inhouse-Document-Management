@@ -347,6 +347,19 @@ describe('maintenanceApi', () => {
     expect(url).toBe('/api/maintenance/file-names/repair');
     expect(init.method).toBe('POST');
   });
+
+  it('backupStatus reads and startBackup posts to the same address', async () => {
+    mockResponses({ status: 202, jsonBody: { running: true } });
+    expect(await maintenanceApi.backupStatus()).toEqual({ running: true });
+    let [url, init] = lastFetchCall();
+    expect(url).toBe('/api/maintenance/backup');
+    expect(init?.method ?? 'GET').toBe('GET');
+
+    await maintenanceApi.startBackup();
+    [url, init] = lastFetchCall();
+    expect(url).toBe('/api/maintenance/backup');
+    expect(init.method).toBe('POST');
+  });
 });
 
 describe('usersApi', () => {

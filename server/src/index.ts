@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { logger } from './logger.js';
 import { openDatabase } from './db/connection.js';
 import { runMigrations } from './db/migrations.js';
+import { backupBeforeMigrations } from './backup/preMigration.js';
 import { createCategoriesRepo } from './db/categoriesRepo.js';
 import { createDocumentsRepo } from './db/documentsRepo.js';
 import { createDocumentTypesRepo } from './db/documentTypesRepo.js';
@@ -10,6 +11,8 @@ import { createTagsRepo } from './db/tagsRepo.js';
 import { createFileVersionsRepo } from './db/fileVersionsRepo.js';
 import { createUsersRepo } from './db/usersRepo.js';
 import { createSessionsRepo } from './db/sessionsRepo.js';
+import { startBackupSchedule } from './backup/schedule.js';
+import { createBackupService } from './backup/service.js';
 import { createFileStore } from './storage/fileStore.js';
 import { buildApp } from './app.js';
 import { ensureAccounts } from './auth/bootstrap.js';
@@ -30,6 +33,9 @@ async function main(): Promise<void> {
   assertWritable(path.dirname(cfg.dbPath));
 
   const db = openDatabase(cfg.dbPath);
+  const dbBackupsDir = path.join(path.dirname(cfg.dbPath), 'backups');
+  const copy = await backupBeforeMigrations(db, dbBackupsDir, new Date());
+  if (copy) logger.info({ copy }, 'copied the database before migrating it');
   runMigrations(db);
   const repo = createDocumentsRepo(db);
   const documentTypesRepo = createDocumentTypesRepo(db);
@@ -44,6 +50,10 @@ async function main(): Promise<void> {
   sessionsRepo.deleteExpired(now);
   await ensureAccounts({ usersRepo, sessionsRepo }, cfg.auth, now);
 
+  const backup = cfg.backupDir
+    ? createBackupService({ db, live: store, fileVersionsRepo, backupDir: cfg.backupDir })
+    : undefined;
+
   const staticDir = path.resolve(process.cwd(), 'client/dist');
   const app = buildApp({
     repo,
@@ -56,7 +66,8 @@ async function main(): Promise<void> {
     store,
     db,
     fileRoot: cfg.fileRoot,
-    backupDir: path.join(path.dirname(cfg.dbPath), 'backups'),
+    backupDir: dbBackupsDir,
+    backup,
     staticDir: fs.existsSync(staticDir) ? staticDir : undefined,
     testResetEnabled: process.env.E2E_RESET_ENABLED === '1',
   });
@@ -65,9 +76,12 @@ async function main(): Promise<void> {
     logger.info({ port: cfg.port }, 'listening');
   });
 
+  const stopBackups = backup ? startBackupSchedule(backup) : undefined;
+
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {
     process.on(sig, () => {
       logger.info({ sig }, 'shutting down');
+      stopBackups?.();
       server.close(() => {
         db.close();
         process.exit(0);

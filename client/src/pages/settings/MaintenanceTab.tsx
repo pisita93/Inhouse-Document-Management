@@ -4,6 +4,7 @@ import { maintenanceApi } from '../../api.js';
 import { Button } from '../../components/ui/Button.js';
 import { errorMessage } from '../../lib/errors.js';
 import { formatBytes } from '../../lib/format.js';
+import { BackupSection } from './BackupSection.js';
 import { SettingsSection } from './common.js';
 import { FileNameRepair } from './FileNameRepair.js';
 
@@ -36,6 +37,7 @@ export function MaintenanceTab() {
       description="Housekeeping tasks for stored files and file names."
       error={error}
     >
+      <BackupSection />
       <div className="dms-card__section settings-task">
         <div>
           <h3>Orphan-file cleanup</h3>

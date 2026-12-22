@@ -5,6 +5,7 @@ import type { NameRepairReportDTO } from '../../../shared/schemas.js';
 import type { NameRepairScan } from '../db/fileNameRepair.js';
 import { sweepOrphans } from '../storage/orphanSweep.js';
 import { applyNameRepairs, findGarbledNames } from '../db/fileNameRepair.js';
+import { localStamp } from '../backup/names.js';
 import type { DB } from '../db/connection.js';
 import type { FileVersionsRepo } from '../db/fileVersionsRepo.js';
 
@@ -24,21 +25,12 @@ const REPAIR_LIST_LIMIT = 100;
 /** Same-second backups get `-2`, `-3`, … ; give up long before this. */
 const MAX_BACKUP_SUFFIX = 1000;
 
-const pad = (n: number): string => String(n).padStart(2, '0');
-
-/** `receipts-YYYYMMDD-HHmmss`, in local time. */
-function backupStem(now: Date): string {
-  const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `receipts-${date}-${time}`;
-}
-
 /**
  * Creates an empty file under a name nobody else holds (`wx` fails if it exists), so two
  * repairs in the same second never write over each other's backup.
  */
 function reserveBackupFile(dir: string, now: Date): string {
-  const stem = backupStem(now);
+  const stem = `receipts-${localStamp(now)}`;
   for (let n = 1; n <= MAX_BACKUP_SUFFIX; n++) {
     const name = n === 1 ? `${stem}.db` : `${stem}-${n}.db`;
     try {

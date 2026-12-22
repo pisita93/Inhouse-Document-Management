@@ -5,6 +5,14 @@
   align-items: start;
 }
 
+.browse-notice {
+  grid-column: 1 / -1;
+}
+.browse-notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .browse-sidebar {
   min-width: 0;
   position: sticky;

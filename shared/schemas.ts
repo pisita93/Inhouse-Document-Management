@@ -251,3 +251,25 @@ export const UserPatchSchema = z
   .object({ disabled: z.boolean().optional(), password: PasswordSchema.optional() })
   .refine((p) => p.disabled !== undefined || p.password !== undefined, 'nothing to change');
 export type UserPatch = z.infer<typeof UserPatchSchema>;
+
+export const BackupErrorCodeSchema = z.enum([
+  'NO_SPACE',
+  'DATABASE_DAMAGED',
+  'FOLDER_UNAVAILABLE',
+  'FAILED',
+]);
+export type BackupErrorCode = z.infer<typeof BackupErrorCodeSchema>;
+
+export const BackupStatusDTOSchema = z.object({
+  configured: z.boolean(),
+  running: z.boolean(),
+  overdue: z.boolean(),
+  lastSuccessAt: z.string().nullable(),
+  fileCount: z.number(), // files in the last good backup
+  totalBytes: z.number(),
+  missingFiles: z.number(), // files the DMS lists but no longer has
+  lastError: z
+    .object({ code: BackupErrorCodeSchema, neededBytes: z.number().optional() })
+    .nullable(),
+});
+export type BackupStatusDTO = z.infer<typeof BackupStatusDTOSchema>;

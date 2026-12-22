@@ -60,4 +60,28 @@ describe('loadConfig', () => {
       recoverPassword: undefined,
     });
   });
+
+  it('reads BACKUP_DIR, and treats empty as unset', () => {
+    expect(loadConfig({ DATA_DIR: '/data', BACKUP_DIR: '/backup' }).backupDir).toBe('/backup');
+    expect(loadConfig({ DATA_DIR: '/data', BACKUP_DIR: '' }).backupDir).toBeUndefined();
+    expect(loadConfig({ DATA_DIR: '/data' }).backupDir).toBeUndefined();
+  });
+
+  it.each(['/data', '/data/', '/data/backup', '/'])(
+    'refuses BACKUP_DIR=%s, which overlaps the live folder',
+    (dir) => {
+      expect(() => loadConfig({ DATA_DIR: '/data', BACKUP_DIR: dir })).toThrow(
+        /DATA_DIR.*BACKUP_DIR/,
+      );
+    },
+  );
+
+  it('accepts folders whose names only start alike', () => {
+    expect(loadConfig({ DATA_DIR: '/data', BACKUP_DIR: '/data-backup' }).backupDir).toBe(
+      '/data-backup',
+    );
+    expect(loadConfig({ DATA_DIR: '/x/data', BACKUP_DIR: '/x/..backup' }).backupDir).toBe(
+      '/x/..backup',
+    );
+  });
 });

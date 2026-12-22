@@ -38,17 +38,21 @@ function ensureLedger(db: DB): Set<string> {
   return new Set(rows.map((r) => r.filename));
 }
 
-export function runMigrations(db: DB, migrationsDir = MIGRATIONS_DIR): void {
+/** Migration files not applied to this database yet, in the order they will run. */
+export function pendingMigrations(db: DB, migrationsDir = MIGRATIONS_DIR): string[] {
   const applied = ensureLedger(db);
-  const files = fs
+  return fs
     .readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
+    .filter((f) => f.endsWith('.sql') && !applied.has(f))
     .sort();
+}
+
+export function runMigrations(db: DB, migrationsDir = MIGRATIONS_DIR): void {
+  const files = pendingMigrations(db, migrationsDir);
   const recordStmt = db.prepare(`INSERT INTO _migrations (filename, applied_at) VALUES (?, ?)`);
   const txn = db.transaction(() => {
     const now = new Date().toISOString();
     for (const file of files) {
-      if (applied.has(file)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       db.exec(sql);
       recordStmt.run(file, now);

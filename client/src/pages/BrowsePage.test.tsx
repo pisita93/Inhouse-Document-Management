@@ -1,21 +1,34 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import type { CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
+import type { BackupStatusDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BrowsePage } from './BrowsePage.js';
-import { api, categoriesApi, documentTypesApi, tagsApi } from '../api.js';
+import { api, categoriesApi, documentTypesApi, maintenanceApi, tagsApi } from '../api.js';
 
 vi.mock('../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
   categoriesApi: { list: vi.fn() },
   tagsApi: { list: vi.fn() },
   documentTypesApi: { list: vi.fn() },
+  maintenanceApi: { backupStatus: vi.fn() },
 }));
 
 const mockApi = vi.mocked(api);
 const mockCategories = vi.mocked(categoriesApi);
 const mockTags = vi.mocked(tagsApi);
 const mockTypes = vi.mocked(documentTypesApi);
+const mockBackupStatus = vi.mocked(maintenanceApi.backupStatus);
+
+const BACKUP_OK: BackupStatusDTO = {
+  configured: true,
+  running: false,
+  overdue: false,
+  lastSuccessAt: '2026-01-01T00:00:00.000Z',
+  fileCount: 1,
+  totalBytes: 1,
+  missingFiles: 0,
+  lastError: null,
+};
 
 const CAT_ID = '11111111-1111-4111-8111-111111111111';
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
@@ -82,6 +95,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   currentSearch = '';
   mockApi.list.mockResolvedValue(emptyList);
+  mockBackupStatus.mockResolvedValue(BACKUP_OK);
   mockCategories.list.mockResolvedValue({ items: [FINANCE_CATEGORY] });
   mockTags.list.mockResolvedValue({ items: [Q2_TAG] });
   mockTypes.list.mockResolvedValue({
@@ -146,6 +160,12 @@ describe('BrowsePage filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     await waitFor(() => expect(currentSearch).toBe(''));
   });
+});
+
+it('warns on the Documents page when the last backup failed', async () => {
+  mockBackupStatus.mockResolvedValue({ ...BACKUP_OK, lastError: { code: 'FAILED' } });
+  renderPage();
+  expect(await screen.findByRole('link', { name: "The last backup didn't work." })).toBeTruthy();
 });
 
 describe('BrowsePage empty states', () => {
