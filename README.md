@@ -13,7 +13,8 @@ it: the page shows the document that has it. After the update that brought this,
 the server reads the older files once, so they count too. PDF, Word, Excel, PowerPoint, image, text, audio
 and video files are accepted; Office files with macros are not. Browse supports filtering, and search that
 finds every word you type anywhere in a name, note, tag, category or file name,
-Thai included. Image and PDF attachments preview inline on the document detail
+Thai included. Up to 100 documents can be selected at
+once to set their category, add tags, download them as a ZIP or delete them. Image and PDF attachments preview inline on the document detail
 page.
 
 ## Quick start (development)

@@ -193,9 +193,9 @@ export function applyBulkChange(
 ): BulkResultDTO; // one transaction
 ```
 
-- [ ] **Step 1: Failing tests** for `POST /api/bulk`: category set and cleared, tags added to the ones already there, delete to the recycle bin; one history row per changed document with the user's name, and none for a document that already had the value; a deleted or unknown id is skipped as `GONE` and the rest are done; a document that would pass 20 tags is skipped, unchanged; the same id twice counts once; 101 ids, no ids and a disabled category: 400; an error on the third document leaves the first two unchanged; 401 without a session.
-- [ ] **Step 2–4:** FAIL, implement with `repo.update` and `repo.softDelete`, PASS.
-- [ ] **Step 5:** Commit `feat(server): change several documents at once`.
+- [x] **Step 1: Failing tests** for `POST /api/bulk`: category set and cleared, tags added to the ones already there, delete to the recycle bin; one history row per changed document with the user's name, and none for a document that already had the value; a deleted or unknown id is skipped as `GONE` and the rest are done; a document that would pass 20 tags is skipped, unchanged; the same id twice counts once; 101 ids, no ids and a disabled category: 400; an error on the third document leaves the first two unchanged; 401 without a session.
+- [x] **Step 2–4:** FAIL, implement with `repo.update` and `repo.softDelete`, PASS.
+- [x] **Step 5:** Commit `feat(server): change several documents at once`.
 
 ### Task 6: Download as ZIP
 
@@ -203,12 +203,12 @@ export function applyBulkChange(
 
 **Interfaces:** `export function zipNames(docs: Array<{ documentName: string; ext: string }>): string[]`. `GET /api/bulk/zip?ids=<id>,<id>…` streams `documents-YYYYMMDD-HHmmss.zip`. Files are stored without compression: PDFs and photos don't get smaller, and the NAS stays free.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `zipNames`: Thai names stay; `< > : " / \ | ? *` and control characters become `_`; no dot or space at the end; at most 150 characters before the extension; `CON` becomes `_CON`; a second `Lease.pdf` or `lease.pdf` becomes `Lease (2).pdf`; `../x` can't leave the folder.
   - The ZIP holds each file's exact bytes, read back in the test. A file missing on disk is left out and named in `Missing files.txt`. Deleted and unknown ids are left out; if none is left, 404. More than 100 or invalid ids: 400.
   - Closing the connection halfway closes the open file, and the server goes on.
-- [ ] **Step 2–4:** FAIL, implement, PASS.
-- [ ] **Step 5:** Commit `feat(server): download several documents as a ZIP`.
+- [x] **Step 2–4:** FAIL, implement, PASS.
+- [x] **Step 5:** Commit `feat(server): download several documents as a ZIP`.
 
 ### Task 7: Select on the Documents page
 
@@ -228,9 +228,9 @@ export interface Selection {
 export function useSelection(resetKey: string): Selection; // resetKey: the filters without the page number
 ```
 
-- [ ] **Step 1: Failing tests:** "Select Lease 2026" and "Select all on this page" (partly checked when some are); a click on the checkbox doesn't open the document; the selection stays on the next page and goes when a filter or the search changes; at 100, the other checkboxes are off and "You can select up to 100 documents." shows; the bar says "3 selected" and has **Set category**, **Add tags**, **Download ZIP**, **Delete** and **Clear**; Delete asks "Move 3 documents to the recycle bin?"; after a change the list reloads, a status says "2 documents changed, 1 skipped: Lease 2026 was deleted by someone else.", and the skipped ones stay selected if they still exist; an error keeps the selection.
-- [ ] **Step 2–4:** FAIL, implement, PASS. On a phone the bar stays at the bottom of the screen without covering the last row, and checkboxes are 44 px. e2e: select on two pages, set a category, download the ZIP, delete, restore one.
-- [ ] **Step 5:** Finish the part. Commit `feat(client): work with several documents at once`.
+- [x] **Step 1: Failing tests:** "Select Lease 2026" and "Select all on this page" (partly checked when some are); a click on the checkbox doesn't open the document; the selection stays on the next page and goes when a filter or the search changes; at 100, the other checkboxes are off and "You can select up to 100 documents." shows; the bar says "3 selected" and has **Set category**, **Add tags**, **Download ZIP**, **Delete** and **Clear**; Delete asks "Move 3 documents to the recycle bin?"; after a change the list reloads, a status says "2 documents changed, 1 skipped: Lease 2026 was deleted by someone else.", and the skipped ones stay selected if they still exist; an error keeps the selection.
+- [x] **Step 2–4:** FAIL, implement, PASS. On a phone the bar stays at the bottom of the screen without covering the last row, and checkboxes are 44 px. e2e: select on two pages, set a category, download the ZIP, delete, restore one.
+- [x] **Step 5:** Finish the part. Commit `feat(client): work with several documents at once`.
 
 ---
 

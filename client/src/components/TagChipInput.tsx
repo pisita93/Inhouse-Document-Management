@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+} from 'react';
 import { X } from 'lucide-react';
 import { tidyText } from '@shared/text.js';
 import { tagsApi } from '../api.js';
@@ -12,7 +19,15 @@ interface Props {
   /** When false, only existing tags can be chosen (used by filters). */
   allowCreate?: boolean;
   placeholder?: string;
+  /** Takes what was typed when the field is left, for forms with a button right after it. */
+  addOnBlur?: boolean;
 }
+
+/** Set by Field around it. */
+type FieldAttributes = Pick<
+  InputHTMLAttributes<HTMLInputElement>,
+  'aria-describedby' | 'aria-invalid'
+>;
 
 const DEBOUNCE_MS = 200;
 
@@ -22,7 +37,9 @@ export function TagChipInput({
   id,
   allowCreate = true,
   placeholder = 'Add tag…',
-}: Props) {
+  addOnBlur = false,
+  ...field
+}: Props & FieldAttributes) {
   const [input, setInput] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [active, setActive] = useState(0);
@@ -72,6 +89,7 @@ export function TagChipInput({
       setActive((i) => (i - 1 + suggestions.length) % suggestions.length);
     } else if (e.key === 'Escape' && suggestions.length > 0) {
       e.preventDefault();
+      e.stopPropagation(); // a dialog around it stays open
       setSuggestions([]);
     } else if (e.key === 'Enter' && input.length > 0) {
       e.preventDefault();
@@ -101,11 +119,13 @@ export function TagChipInput({
           </span>
         ))}
         <input
+          {...field}
           id={id}
           className="tag-chip-input__input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={onKeyDown}
+          onBlur={addOnBlur ? () => addChip(input) : undefined}
           placeholder={placeholder}
           role="combobox"
           aria-autocomplete="list"

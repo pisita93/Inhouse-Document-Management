@@ -164,6 +164,18 @@ describe('TagChipInput keyboard and filter mode', () => {
     expect(screen.queryByRole('option')).toBeNull();
   });
 
+  it('takes what was typed when the field is left, only if asked to', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<TagChipInput value={[]} onChange={onChange} id="t" />);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'Paid' } });
+    fireEvent.blur(input);
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<TagChipInput value={[]} onChange={onChange} id="t" addOnBlur />);
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledWith(['paid']);
+  });
+
   it('clicking a suggestion adds it', async () => {
     mockApi.list.mockResolvedValue({ items: [tag('finance')] });
     const onChangeSpy = vi.fn();

@@ -274,7 +274,9 @@ test.describe('accessibility and layout', () => {
         const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [role=tab]';
         return [...document.querySelectorAll<HTMLElement>(selector)]
           .filter((el) => {
-            const r = el.getBoundingClientRect();
+            // A click on its label counts as well.
+            const target = el.matches('[type=checkbox]') ? (el.closest('label') ?? el) : el;
+            const r = target.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) return false; // not rendered
             if (el.closest('.dms-visually-hidden, .dms-skip-link')) return false;
             // Links inside running text are exempt (WCAG 2.5.8 inline exception).

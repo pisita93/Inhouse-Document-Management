@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Thumbnail } from '../../components/Thumbnail.js';
 import { TypeChip } from '../../components/TypeChip.js';
 import { formatDate, formatMoney } from '../../lib/format.js';
+import type { Selection } from '../../hooks/useSelection.js';
 import type { DocumentDTO } from '../../types.js';
 
 const MAX_TAGS = 3;
@@ -10,15 +11,40 @@ interface DocumentTableProps {
   items: DocumentDTO[];
   labelFor: (typeId: string) => string;
   busy: boolean;
+  selection: Selection;
 }
 
-export function DocumentTable({ items, labelFor, busy }: DocumentTableProps) {
+function SelectPage({ items, selection }: Pick<DocumentTableProps, 'items' | 'selection'>) {
+  const { chosen, isFull, setPage } = selection;
+  const count = items.filter((d) => chosen.has(d.id)).length;
+  const isAll = count === items.length;
+  const isSome = count > 0 && !isAll;
+  return (
+    <label className="browse-select">
+      <input
+        type="checkbox"
+        ref={(el) => {
+          if (el) el.indeterminate = isSome;
+        }}
+        checked={isAll}
+        disabled={isFull && count === 0}
+        onChange={() => setPage(items, !isAll && !isFull)}
+      />
+      <span className="browse-select__text">Select all on this page</span>
+    </label>
+  );
+}
+
+export function DocumentTable({ items, labelFor, busy, selection }: DocumentTableProps) {
   const navigate = useNavigate();
 
   return (
     <table className="dms-table browse-table" aria-busy={busy || undefined}>
       <thead>
         <tr>
+          <th scope="col" className="browse-table__select">
+            <SelectPage items={items} selection={selection} />
+          </th>
           <th scope="col">Name</th>
           <th scope="col">Type</th>
           <th scope="col">Short note</th>
@@ -33,13 +59,24 @@ export function DocumentTable({ items, labelFor, busy }: DocumentTableProps) {
         {items.map((d) => (
           <tr
             key={d.id}
-            className="browse-table__row"
+            className={`browse-table__row${selection.chosen.has(d.id) ? ' is-selected' : ''}`}
             onClick={(e) => {
               // The name link handles its own clicks (and middle/ctrl-click).
-              if ((e.target as HTMLElement).closest('a')) return;
+              if ((e.target as HTMLElement).closest('a, .browse-table__select')) return;
               navigate(`/documents/${d.id}`);
             }}
           >
+            <td className="browse-table__select">
+              <label className="browse-select">
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${d.documentName}`}
+                  checked={selection.chosen.has(d.id)}
+                  disabled={selection.isFull && !selection.chosen.has(d.id)}
+                  onChange={() => selection.toggle(d)}
+                />
+              </label>
+            </td>
             <td className="browse-table__name">
               <Thumbnail id={d.id} mimeType={d.mimeType} originalName={d.originalName} />
               <div className="browse-table__name-text">

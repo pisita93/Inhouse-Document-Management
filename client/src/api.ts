@@ -1,4 +1,6 @@
 import type {
+  BulkChange,
+  BulkResultDTO,
   CategoryDTO,
   DocumentCreate,
   DeletedDocumentDTO,
@@ -259,6 +261,20 @@ export const documentTypesApi = {
       headers: JSON_HEADERS,
       body: JSON.stringify(patch),
     });
+  },
+};
+
+/** One change to several documents. */
+export const bulkApi = {
+  change(ids: string[], change: BulkChange['change']): Promise<BulkResultDTO> {
+    return request('/api/bulk', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ ids, change }),
+    });
+  },
+  zipUrl(ids: string[]): string {
+    return `/api/bulk/zip?ids=${ids.join(',')}`;
   },
 };
 
