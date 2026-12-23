@@ -126,6 +126,7 @@ describe('GET /api/documents/:id and :id/file', () => {
           originalName: 'stem.pdf',
           mimeType: 'application/pdf',
           sizeBytes: env.fixtures.PDF_MIN.length,
+          fileHash: 'not-read',
           createdAt,
         },
         categoryId: null,

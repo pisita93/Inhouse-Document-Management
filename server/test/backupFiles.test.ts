@@ -55,7 +55,13 @@ describe('copyFiles', () => {
     await env.store.write(uuid(2), 'png', CREATED_AT, Buffer.from('second!'));
     env.fileVersionsRepo.replaceFile(
       uuid(1),
-      { filename: `${uuid(2)}.png`, originalName: 'b.png', mimeType: 'image/png', sizeBytes: 7 },
+      {
+        filename: `${uuid(2)}.png`,
+        originalName: 'b.png',
+        mimeType: 'image/png',
+        sizeBytes: 7,
+        fileHash: 'not-read',
+      },
       '2026-02-01T00:00:00.000Z',
       null,
     );

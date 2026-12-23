@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openDatabase, type DB } from '../src/db/connection.js';
 import { runMigrations } from '../src/db/migrations.js';
 import { createDocumentsRepo, type DocumentRowInput } from '../src/db/documentsRepo.js';
-import { createFileVersionsRepo, type StoredFile } from '../src/db/fileVersionsRepo.js';
+import { createFileVersionsRepo, type NewFile } from '../src/db/fileVersionsRepo.js';
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111';
 const T0 = '2026-01-20T10:00:00.000Z';
@@ -26,14 +26,16 @@ const baseDoc: DocumentRowInput = {
   originalName: 'a.jpg',
   mimeType: 'image/jpeg',
   sizeBytes: 100,
+  fileHash: 'hash-of-a',
   createdAt: T0,
 };
 
-const pdf = (stem: string, originalName = 'a.pdf'): StoredFile => ({
+const pdf = (stem: string, originalName = 'a.pdf'): NewFile => ({
   filename: `${stem}.pdf`,
   originalName,
   mimeType: 'application/pdf',
   sizeBytes: 9,
+  fileHash: `hash-of-${stem}`,
 });
 
 describe('fileVersionsRepo', () => {

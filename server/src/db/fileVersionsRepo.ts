@@ -11,6 +11,12 @@ export interface StoredFile {
   sizeBytes: number;
 }
 
+/** A file that is about to become a document's current one. */
+export interface NewFile extends StoredFile {
+  /** SHA-256 (hex) of the file. */
+  fileHash: string;
+}
+
 export interface ArchivedVersion extends StoredFile {
   versionNo: number;
   replacedAt: string;
@@ -66,7 +72,8 @@ export function createFileVersionsRepo(db: DB) {
   `);
   const updateFileStmt = db.prepare(`
     UPDATE documents
-       SET filename = @filename, original_name = @originalName, mime_type = @mimeType, size_bytes = @sizeBytes
+       SET filename = @filename, original_name = @originalName, mime_type = @mimeType,
+           size_bytes = @sizeBytes, file_hash = @fileHash
      WHERE id = @id
   `);
   const insertRevisionStmt = db.prepare(`
@@ -85,7 +92,7 @@ export function createFileVersionsRepo(db: DB) {
   const replaceTxn = db.transaction(
     (
       documentId: string,
-      next: StoredFile,
+      next: NewFile,
       replacedAt: string,
       replacedBy: string | null,
     ): { versionNo: number } | null => {
@@ -120,7 +127,7 @@ export function createFileVersionsRepo(db: DB) {
     /** Archives the current file and makes `next` current. Null if the document doesn't exist or was deleted. */
     replaceFile(
       documentId: string,
-      next: StoredFile,
+      next: NewFile,
       replacedAt: string,
       replacedBy: string | null,
     ): { versionNo: number } | null {

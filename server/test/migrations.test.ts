@@ -305,6 +305,7 @@ describe('migrations', () => {
         ...(before as object),
         deleted_at: null,
         deleted_by: null,
+        file_hash: null,
       });
       const versions = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
         c: number;
@@ -362,7 +363,8 @@ describe('migrations', () => {
       const before = readDocument();
       runMigrations(db);
       const after = readDocument();
-      expect(after).toEqual({ ...before, document_date: after.document_date });
+      // file_hash comes with migration 010.
+      expect(after).toEqual({ ...before, document_date: after.document_date, file_hash: null });
       return after.document_date;
     }
 

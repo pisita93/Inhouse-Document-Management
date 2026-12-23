@@ -108,6 +108,7 @@ describe('deleting', () => {
       originalName: 'b.pdf',
       mimeType: 'application/pdf',
       sizeBytes: 1,
+      fileHash: 'not-read',
     };
     expect(env.fileVersionsRepo.replaceFile(uuid(1), next, daysAgo(0), null)).toBeNull();
     expect(env.fileVersionsRepo.listVersions(uuid(1))).toEqual([]);

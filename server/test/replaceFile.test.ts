@@ -86,6 +86,7 @@ describe('POST /api/documents/:id/file', () => {
         originalName: 'old.png',
         mimeType: 'image/png',
         sizeBytes: env.fixtures.PNG_1x1.length,
+        fileHash: 'not-read',
         createdAt,
       },
       categoryId: null,

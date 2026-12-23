@@ -40,6 +40,7 @@ describe('search', () => {
         originalName: doc.originalName ?? 'scan.pdf',
         mimeType: 'application/pdf',
         sizeBytes: 1,
+        fileHash: 'not-read',
         createdAt: `${doc.date ?? '2026-01-01'}T00:00:00.000Z`,
       },
       categoryId: doc.categoryId ?? null,

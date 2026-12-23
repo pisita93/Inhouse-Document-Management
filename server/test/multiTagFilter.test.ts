@@ -16,6 +16,7 @@ function dto(id: string, name: string) {
     originalName: 'x.pdf',
     mimeType: 'application/pdf',
     sizeBytes: 10,
+    fileHash: 'not-read',
     createdAt: '2026-01-01T00:00:00.000Z',
   };
 }
