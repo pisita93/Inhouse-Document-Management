@@ -54,6 +54,14 @@ export interface StoredCopy {
   documentName: string;
 }
 
+/** A document whose file hasn't been read for the duplicate check yet. */
+export interface UnhashedDocument {
+  rowid: number;
+  id: string;
+  filename: string;
+  createdAt: string;
+}
+
 interface Joins {
   category: { id: string; name: string } | null;
   tags: Array<{ id: string; name: string }>;
@@ -134,6 +142,13 @@ export function createDocumentsRepo(db: DB) {
   );
   const hasFileStmt = db.prepare(
     `SELECT 1 FROM documents WHERE id = ? AND file_hash = ? AND deleted_at IS NULL`,
+  );
+  const nextUnhashedStmt = db.prepare(
+    `SELECT rowid, id, filename, created_at AS createdAt FROM documents
+      WHERE file_hash IS NULL AND rowid > ? ORDER BY rowid LIMIT 1`,
+  );
+  const setHashStmt = db.prepare(
+    `UPDATE documents SET file_hash = ? WHERE id = ? AND filename = ?`,
   );
   const softDeleteStmt = db.prepare(
     `UPDATE documents SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`,
@@ -371,6 +386,16 @@ export function createDocumentsRepo(db: DB) {
     /** Whether this is the document's current file. */
     hasFile(id: string, hash: string): boolean {
       return hasFileStmt.get(id, hash) !== undefined;
+    },
+
+    /** The next document without a hash, those in the recycle bin included: they can come back. */
+    nextUnhashed(afterRowid: number): UnhashedDocument | null {
+      return (nextUnhashedStmt.get(afterRowid) as UnhashedDocument | undefined) ?? null;
+    },
+
+    /** Saves the hash of `filename`. False if that isn't the document's current file any more. */
+    setHash(id: string, filename: string, hash: string): boolean {
+      return setHashStmt.run(hash, id, filename).changes > 0;
     },
 
     list(q: ListQuery): ListResult {
