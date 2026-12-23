@@ -11,6 +11,7 @@ import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import { decodeOriginalName } from '../lib/fileNames.js';
 import { hashBuffer } from '../storage/fileHash.js';
+import { assertValidCategory } from './checks.js';
 import { sendStoredFile } from './fileResponse.js';
 import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.js';
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
@@ -47,18 +48,6 @@ function loadValidType(typeId: string, deps: Deps) {
   return type;
 }
 
-function assertValidCategory(categoryId: string | null, deps: Deps): void {
-  if (!categoryId) return;
-  const cat = deps.categoriesRepo.getById(categoryId);
-  if (!cat || cat.disabledAt) {
-    throw new ApiError(
-      400,
-      'UNKNOWN_OR_DISABLED_CATEGORY',
-      `category '${categoryId}' is not available`,
-    );
-  }
-}
-
 function assertNotStoredYet(fileHash: string, deps: Deps): void {
   const copy = deps.repo.findByHash(fileHash);
   if (!copy) return;
@@ -91,7 +80,7 @@ export function documentsRouter(deps: Deps): Router {
         const meta = DocumentCreateSchema.parse(rawMeta);
 
         const type = loadValidType(meta.type, deps);
-        assertValidCategory(meta.categoryId ?? null, deps);
+        assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo);
 
         if (type.requiresFinancial) {
           if (
@@ -311,7 +300,7 @@ export function documentsRouter(deps: Deps): Router {
 
       const effCategoryId =
         'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
-      assertValidCategory(effCategoryId, deps);
+      assertValidCategory(effCategoryId, deps.categoriesRepo);
 
       const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
       const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;

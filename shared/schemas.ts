@@ -37,11 +37,14 @@ export const TagNameSchema = z
       .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]*$/u, 'letters, digits, space, _, - only'),
   );
 
+/** How many tags a document can have. */
+export const MAX_TAGS = 20;
+
 export const DocumentCreateSchema = z.object({
   documentName: z.string().min(1).max(200),
   type: DocumentTypeIdSchema,
   categoryId: z.string().uuid().nullish(),
-  tagNames: z.array(TagNameSchema).max(20).optional(),
+  tagNames: z.array(TagNameSchema).max(MAX_TAGS).optional(),
   invoiceDate: isoDate.optional(),
   amount: z.number().int().nonnegative().optional(),
   currency: z.enum(CURRENCIES).optional(),
@@ -56,7 +59,7 @@ export const DocumentUpdateSchema = z.object({
   documentName: z.string().min(1).max(200).optional(),
   type: DocumentTypeIdSchema.optional(),
   categoryId: z.string().uuid().nullish(),
-  tagNames: z.array(TagNameSchema).max(20).optional(),
+  tagNames: z.array(TagNameSchema).max(MAX_TAGS).optional(),
   documentDate: isoDate.optional(),
   invoiceDate: isoDate.nullish(),
   amount: z.number().int().nonnegative().nullish(),
@@ -123,6 +126,26 @@ export const ListQuerySchema = z.object({
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });
 export type ListQuery = z.infer<typeof ListQuerySchema>;
+
+/** How many documents can be changed or downloaded together. */
+export const BULK_MAX = 100;
+export const BulkIdsSchema = z.array(z.string().uuid()).min(1).max(BULK_MAX);
+
+export const BulkChangeSchema = z.object({
+  ids: BulkIdsSchema,
+  change: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('category'), categoryId: z.string().uuid().nullable() }),
+    z.object({ kind: z.literal('addTags'), tagNames: z.array(TagNameSchema).min(1).max(MAX_TAGS) }),
+    z.object({ kind: z.literal('delete') }),
+  ]),
+});
+export type BulkChange = z.infer<typeof BulkChangeSchema>;
+
+export const BulkResultDTOSchema = z.object({
+  done: z.number().int().nonnegative(),
+  skipped: z.array(z.object({ id: z.string(), reason: z.enum(['GONE', 'TOO_MANY_TAGS']) })),
+});
+export type BulkResultDTO = z.infer<typeof BulkResultDTOSchema>;
 
 export const ErrorEnvelopeSchema = z.object({
   error: z.object({
