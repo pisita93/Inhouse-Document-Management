@@ -11,6 +11,7 @@ vi.mock('../api.js', () => ({
   tagsApi: { list: vi.fn() },
   documentTypesApi: { list: vi.fn() },
   maintenanceApi: { backupStatus: vi.fn() },
+  bulkApi: { change: vi.fn(), zipUrl: () => '' },
 }));
 
 const mockApi = vi.mocked(api);

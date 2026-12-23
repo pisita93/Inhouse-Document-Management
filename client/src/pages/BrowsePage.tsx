@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -16,6 +16,7 @@ import { DebouncedInput } from '../components/DebouncedInput.js';
 import { FilterSheet } from '../components/FilterSheet.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+import { useSelection } from '../hooks/useSelection.js';
 import {
   EMPTY_FILTERS,
   PAGE_SIZE,
@@ -27,12 +28,15 @@ import {
   toListQuery,
   type BrowseFilters,
 } from '../lib/browseQuery.js';
+import { bulkMessage, type BulkKind } from '../lib/bulkMessages.js';
 import { errorMessage } from '../lib/errors.js';
-import type { CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
+import type { BulkResultDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BackupNotice } from './browse/BackupNotice.js';
+import { BulkDialog } from './browse/BulkDialogs.js';
 import { FilterPanel } from './browse/FilterPanel.js';
 import { DocumentTable } from './browse/DocumentTable.js';
 import { ActiveFilters } from './browse/ActiveFilters.js';
+import { SelectionBar } from './browse/SelectionBar.js';
 import './browse/browse.css';
 
 interface ListState {
@@ -41,11 +45,19 @@ interface ListState {
   loaded: boolean;
 }
 
+/** What the last change to several documents did. Shown until the search or a filter changes. */
+interface Notice {
+  text: string;
+  isOk: boolean;
+  filterKey: string;
+}
+
 export function BrowsePage() {
   useDocumentTitle('Documents');
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const queryKey = serializeFilters(filters).toString();
+  const filterKey = serializeFilters({ ...filters, page: 1 }).toString();
 
   const { all: types, labelFor } = useDocumentTypes();
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
@@ -54,6 +66,14 @@ export function BrowsePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** Goes up to load the same page again. */
+  const [reloads, setReloads] = useState(0);
+  const selection = useSelection(filterKey);
+  const [asking, setAsking] = useState<BulkKind | null>(null);
+  const [lastNotice, setNotice] = useState<Notice | null>(null);
+  const notice = lastNotice?.filterKey === filterKey ? lastNotice : null;
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     categoriesApi
@@ -66,6 +86,11 @@ export function BrowsePage() {
       .catch(() => setTags([]));
   }, []);
 
+  // The button that asked for the change may be gone, and the message can be out of view.
+  useEffect(() => {
+    if (lastNotice) noticeRef.current?.focus();
+  }, [lastNotice]);
+
   const tagIdByName = useMemo(() => new Map((tags ?? []).map((t) => [t.name, t.id])), [tags]);
   const waitingForTags = filters.tags.length > 0 && tags === null;
 
@@ -76,7 +101,16 @@ export function BrowsePage() {
     setError(null);
     api
       .list(toListQuery(filters, tagIdByName))
-      .then((res) => !cancelled && setList({ items: res.items, total: res.total, loaded: true }))
+      .then((res) => {
+        if (cancelled) return;
+        if (res.items.length === 0 && res.total > 0) {
+          // Everything on the last page was deleted.
+          const page = Math.ceil(res.total / PAGE_SIZE);
+          setSearchParams(serializeFilters({ ...filters, page }), { replace: true });
+          return;
+        }
+        setList({ items: res.items, total: res.total, loaded: true });
+      })
       .catch((e) => !cancelled && setError(errorMessage(e)))
       .finally(() => !cancelled && setLoading(false));
     return () => {
@@ -84,7 +118,7 @@ export function BrowsePage() {
     };
     // queryKey captures every filter value; filters itself is a new object per render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey, tagIdByName, waitingForTags]);
+  }, [queryKey, tagIdByName, waitingForTags, reloads]);
 
   const update = useCallback(
     (patch: Partial<BrowseFilters>) => {
@@ -94,6 +128,24 @@ export function BrowsePage() {
     [filters, setSearchParams],
   );
   const clearAll = () => setSearchParams(serializeFilters({ ...EMPTY_FILTERS, q: filters.q }));
+
+  function onChanged(kind: BulkKind, result: BulkResultDTO) {
+    setAsking(null);
+    setNotice({
+      text: bulkMessage(kind, result, selection.chosen),
+      isOk: result.done > 0,
+      filterKey,
+    });
+    selection.keepOnly(result.skipped.filter((s) => s.reason !== 'GONE').map((s) => s.id));
+    setReloads((n) => n + 1);
+    if (kind === 'addTags') {
+      // New tags can be used as a filter at once.
+      tagsApi
+        .list()
+        .then((r) => setTags(r.items))
+        .catch(() => undefined);
+    }
+  }
 
   const activeCount = countActiveFilters(filters);
   const lastPage = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
@@ -147,7 +199,7 @@ export function BrowsePage() {
         </FilterSheet>
 
         <section className="browse-results" aria-labelledby="results-heading">
-          <h2 id="results-heading" className="dms-visually-hidden">
+          <h2 id="results-heading" ref={headingRef} tabIndex={-1} className="dms-visually-hidden">
             Results
           </h2>
           <ActiveFilters
@@ -157,6 +209,17 @@ export function BrowsePage() {
             onChange={update}
             onClearAll={clearAll}
           />
+
+          {notice && (
+            <p
+              ref={noticeRef}
+              role="status"
+              tabIndex={-1}
+              className={`dms-alert dms-alert--${notice.isOk ? 'ok' : 'danger'}`}
+            >
+              {notice.text}
+            </p>
+          )}
 
           {error && (
             <p role="alert" className="dms-alert dms-alert--danger">
@@ -198,7 +261,12 @@ export function BrowsePage() {
               </EmptyState>
             )}
             {list.items.length > 0 && (
-              <DocumentTable items={list.items} labelFor={labelFor} busy={loading} />
+              <DocumentTable
+                items={list.items}
+                labelFor={labelFor}
+                busy={loading}
+                selection={selection}
+              />
             )}
           </div>
 
@@ -223,8 +291,32 @@ export function BrowsePage() {
               />
             </nav>
           )}
+
+          {selection.chosen.size > 0 && (
+            <SelectionBar
+              selection={selection}
+              onAction={(kind) => {
+                setNotice(null);
+                setAsking(kind);
+              }}
+              onClear={() => {
+                selection.clear();
+                headingRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          )}
         </section>
       </div>
+
+      {asking && (
+        <BulkDialog
+          kind={asking}
+          ids={[...selection.chosen.keys()]}
+          categories={categories}
+          onDone={(result) => onChanged(asking, result)}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </>
   );
 }
