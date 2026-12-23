@@ -1,5 +1,10 @@
-export const ACCEPTED_EXTENSIONS = [
+import { OFFICE_MIME } from '@shared/fileTypes.js';
+
+const OFFICE_EXTENSIONS = Object.keys(OFFICE_MIME).map((ext) => `.${ext}`);
+
+export const ACCEPTED_EXTENSIONS: readonly string[] = [
   '.pdf',
+  ...OFFICE_EXTENSIONS,
   '.jpg',
   '.jpeg',
   '.png',
@@ -32,7 +37,7 @@ export const ACCEPTED_EXTENSIONS = [
   '.3g2',
   '.ts',
   '.wmv',
-] as const;
+];
 
 // List every extension explicitly (plus wildcards for desktop). iOS greys out
 // audio/video files when accept relies on bare audio/*/video/* wildcards, so the
@@ -43,6 +48,7 @@ export const ACCEPT_ATTRIBUTE = [
   'audio/*',
   'video/*',
   'application/pdf',
+  ...Object.values(OFFICE_MIME),
 ].join(',');
 
 export function isAcceptedFileName(name: string): boolean {
@@ -53,7 +59,7 @@ export function isAcceptedFileName(name: string): boolean {
 export const MAX_FILES = 50;
 
 const NAMES_SHOWN = 5;
-const USE_THESE = 'Use PDF, JPG, PNG, TXT, or an audio or video file.';
+const USE_THESE = 'Use PDF, Word, Excel, PowerPoint, JPG, PNG, TXT, or an audio or video file.';
 
 function listNames(names: string[]): string {
   const more = names.length - NAMES_SHOWN;

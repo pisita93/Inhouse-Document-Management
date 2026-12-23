@@ -6,6 +6,7 @@ describe('Dropzone', () => {
   it('renders prompt text', () => {
     render(<Dropzone onFiles={() => {}} />);
     expect(screen.getByText(/Drag & drop/i)).toBeTruthy();
+    expect(screen.getByText(/^PDF, Word, Excel, PowerPoint, images/)).toBeTruthy();
   });
 
   it('lists audio/video extensions explicitly in accept so iOS does not grey them out', () => {
@@ -112,7 +113,7 @@ describe('Dropzone', () => {
     it('names the files it leaves out', () => {
       const files = named('a.exe', 'ok.pdf', 'b.zip');
       const text =
-        '2 files were left out: a.exe, b.zip. Use PDF, JPG, PNG, TXT, or an audio or video file.';
+        '2 files were left out: a.exe, b.zip. Use PDF, Word, Excel, PowerPoint, JPG, PNG, TXT, or an audio or video file.';
       expect(drop(files)).toHaveBeenCalledWith([files[1]], text);
       expect(screen.getByRole('alert').textContent).toBe(text);
     });

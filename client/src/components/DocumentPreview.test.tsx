@@ -47,6 +47,7 @@ describe('DocumentPreview', () => {
       />,
     );
     expect(screen.getByText('No preview for this file type')).toBeTruthy();
+    expect(screen.getByText(/^Word document · open it in another app/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /Download memo.docx/ }).getAttribute('href')).toBe(
       '/api/documents/doc-1/file',
     );

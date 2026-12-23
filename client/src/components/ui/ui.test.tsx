@@ -9,6 +9,7 @@ import { PageHeader } from './PageHeader.js';
 import { EmptyState } from './EmptyState.js';
 import { FileTypeIcon, fileKind, fileKindLabel } from './FileTypeIcon.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { OFFICE_MIME } from '@shared/fileTypes.js';
 import { Tabs } from './Tabs.js';
 
 describe('Button', () => {
@@ -120,6 +121,15 @@ describe('FileTypeIcon', () => {
     expect(fileKind('text/plain')).toBe('text');
     expect(fileKind('application/zip')).toBe('other');
     expect(fileKindLabel('audio/mpeg')).toBe('Audio file');
+  });
+
+  it('names the Office programs, old and new formats alike', () => {
+    expect(fileKindLabel(OFFICE_MIME.doc)).toBe('Word document');
+    expect(fileKindLabel(OFFICE_MIME.docx)).toBe('Word document');
+    expect(fileKindLabel(OFFICE_MIME.xls)).toBe('Excel workbook');
+    expect(fileKindLabel(OFFICE_MIME.xlsx)).toBe('Excel workbook');
+    expect(fileKindLabel(OFFICE_MIME.ppt)).toBe('PowerPoint presentation');
+    expect(fileKindLabel(OFFICE_MIME.pptx)).toBe('PowerPoint presentation');
   });
 
   it('is decorative by default and labelled when asked', () => {

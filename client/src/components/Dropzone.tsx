@@ -67,7 +67,7 @@ export function Dropzone({
           {multiple ? 'Drag & drop files here, or browse' : 'Drag & drop a file here, or browse'}
         </span>
         <span id={`${inputId}-hint`} className="dropzone__hint">
-          PDF, images, text, audio or video · up to 4 GB
+          PDF, Word, Excel, PowerPoint, images, text, audio or video · up to 4 GB
         </span>
       </button>
       <input
