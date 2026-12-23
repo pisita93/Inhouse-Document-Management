@@ -114,6 +114,16 @@ test.describe('leaving during an upload', () => {
     await expect(heading(page, 'Settings')).toBeVisible();
   });
 
+  test('Back pressed again instead of an answer keeps the upload going', async ({ page }) => {
+    for (let i = 0; i < 3; i += 1) {
+      await page.evaluate(() => window.history.back());
+      await expect(question(page)).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Stay' }).click();
+    await expect(question(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Cancel upload' })).toBeVisible();
+  });
+
   test('after cancelling, Back leaves at once', async ({ page }) => {
     await page.getByRole('button', { name: 'Cancel upload' }).click();
     await expect(page.getByText('0 of 2 uploaded')).toBeVisible();

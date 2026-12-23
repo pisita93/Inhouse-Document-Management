@@ -34,13 +34,27 @@ function Where() {
 
 const click = (name: string) => fireEvent.click(screen.getByText(name));
 const isAsking = () => screen.queryByText('Leave?') !== null;
-/** Presses Back and waits until the browser has moved. */
-const back = () =>
-  act(async () => {
-    window.history.back();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+/** Waits until the browser has stopped moving through the history. */
+const settle = () =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        let timer: ReturnType<typeof setTimeout>;
+        const wait = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            window.removeEventListener('popstate', wait);
+            resolve();
+          }, 40);
+        };
+        window.addEventListener('popstate', wait);
+        wait();
+      }),
+  );
+const back = () => {
+  window.history.back();
+  return settle();
+};
 const closesWithoutAsking = () =>
   window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
@@ -142,13 +156,45 @@ describe('useLeaveGuard', () => {
     expect(screen.getByText('at /')).toBeTruthy();
   });
 
+  it('keeps asking when Back is pressed again instead of an answer', async () => {
+    open();
+    click('Begin');
+    const addEntry = vi.spyOn(window.history, 'pushState');
+    for (let i = 0; i < 3; i += 1) {
+      await back();
+      expect(screen.getByText('at /page')).toBeTruthy();
+      expect(isAsking()).toBe(true);
+    }
+    // Chrome's Back button skips entries added without a tap, so asking must not add any.
+    expect(addEntry).not.toHaveBeenCalled();
+    addEntry.mockRestore();
+    click('Leave');
+    await settle();
+    expect(screen.getByText('at /')).toBeTruthy();
+    expect(isAsking()).toBe(false);
+  });
+
+  it('needs only one Back when it finishes while asking', async () => {
+    open();
+    click('Begin');
+    await back();
+    click('Finish');
+    await settle();
+    expect(isAsking()).toBe(false);
+    expect(screen.getByText('at /page')).toBeTruthy();
+    await back();
+    expect(screen.getByText('at /')).toBeTruthy();
+  });
+
   it('goes to Documents when there is no earlier page to go back to', async () => {
+    window.history.pushState(null, '', '/another-site');
     open('/page');
     click('Begin');
     await back();
     click('Leave');
-    await settle();
-    expect(screen.getByText('at /')).toBeTruthy();
+    expect(await screen.findByText('at /')).toBeTruthy();
+    await back();
+    expect(screen.getByText('at /another-site')).toBeTruthy();
   });
 
   it('needs only one Back once it is finished', async () => {

@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 /*
  * The router can't hold back the browser's Back button. So while the guard is active, a copy of
  * the page's own history entry sits on top: Back only moves from the copy to the page itself,
- * which is the moment to ask.
+ * which is the moment to ask. The guard then returns to the copy at once, so that another Back,
+ * pressed instead of an answer, doesn't leave the page either. It goes forward to the copy and
+ * doesn't add a new one: Chrome's Back skips entries that a page adds without a tap or a click.
  */
 interface EntryState {
   isGuardCopy?: boolean;
@@ -21,10 +23,14 @@ function addCopy(): void {
   window.history.pushState({ ...entry(), isGuardCopy: true }, '');
 }
 
-function dropCopy(): void {
-  if (!entry().isGuardCopy) return;
+function dropCopy(then?: () => void): void {
+  if (!entry().isGuardCopy) return then?.();
   isDropping = true;
-  const done = () => setTimeout(() => (isDropping = false)); // after every other listener
+  const done = () =>
+    setTimeout(() => {
+      isDropping = false; // after every other listener
+      then?.();
+    });
   window.addEventListener('popstate', done, { once: true });
   window.history.back();
 }
@@ -60,6 +66,7 @@ interface LeaveGuard {
  */
 export function useLeaveGuard(active: boolean): LeaveGuard {
   const [exit, setExit] = useState<Exit | null>(null);
+  /** True once the user has agreed to leave. */
   const isAllowedRef = useRef(false);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -67,6 +74,7 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
 
   useEffect(() => {
     if (!active) return;
+    isAllowedRef.current = false;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true; // for browsers that ignore preventDefault here
@@ -79,8 +87,10 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
       setExit(held);
     };
     const onPopState = () => {
-      if (isDropping) addCopy();
-      else if (!entry().isGuardCopy) setExit({ kind: 'back' });
+      if (isAllowedRef.current || entry().isGuardCopy) return;
+      if (window.location.pathname + window.location.search !== current) return; // already left
+      if (!isDropping) setExit({ kind: 'back' });
+      window.history.forward();
     };
     addCopy();
     window.addEventListener('beforeunload', onBeforeUnload);
@@ -91,7 +101,7 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
       window.removeEventListener('popstate', onPopState);
       document.removeEventListener('click', onClick, true);
       setExit(null);
-      dropCopy();
+      if (!isAllowedRef.current) dropCopy();
     };
   }, [active, current]);
 
@@ -101,7 +111,6 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
   );
 
   function stay() {
-    if (exit?.kind === 'back') addCopy();
     setExit(null);
   }
 
@@ -109,8 +118,10 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
     setExit(null);
     if (exit?.kind === 'link') exitTo(exit.to);
     if (exit?.kind === 'back') {
-      if ((entry().idx ?? 0) > 0) navigate(-1);
-      else navigate('/', { replace: true });
+      isAllowedRef.current = true;
+      if ((entry().idx ?? 0) > 0)
+        navigate(-2); // past the copy and the page
+      else dropCopy(() => navigate('/', { replace: true }));
     }
     if (exit?.kind === 'button') {
       isAllowedRef.current = true;

@@ -397,6 +397,19 @@ describe('migrations', () => {
       expect(migrateAndReadDate()).toBe('2026-12-22');
     });
 
+    it('009 corrects the date of a document with archived versions, and keeps those', () => {
+      insertDocument(EARLY_MORNING, '2026-12-21');
+      db.prepare(
+        `INSERT INTO document_file_versions (id, document_id, version_no, filename, original_name,
+           mime_type, size_bytes, replaced_at)
+         VALUES ('v-1', ?, 1, 'x.pdf', 'x.pdf', 'application/pdf', 1, '2026-12-22T04:00:00.000Z')`,
+      ).run(DOC_ID);
+      const readVersions = () => db.prepare('SELECT * FROM document_file_versions').all();
+      const before = readVersions();
+      expect(migrateAndReadDate()).toBe('2026-12-22');
+      expect(readVersions()).toEqual(before);
+    });
+
     it('009 corrects the date of a document in the recycle bin', () => {
       insertDocument(EARLY_MORNING, '2026-12-21', '2026-12-22T04:00:00.000Z');
       expect(migrateAndReadDate()).toBe('2026-12-22');
