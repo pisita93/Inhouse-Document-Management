@@ -8,7 +8,9 @@ Deployed via Portainer on a Synology NAS.
 Documents are organised by **type**, **category**, and **tags**. Types and
 categories are managed in `/settings` (admin); tags are created on the fly from
 the upload form's chip input. Up to 50 files can be uploaded at once, each as its
-own document. Browse supports filtering, and search that
+own document. A file that is stored already is not stored again unless you ask for
+it: the page shows the document that has it. After the update that brought this,
+the server reads the older files once, so they count too. Browse supports filtering, and search that
 finds every word you type anywhere in a name, note, tag, category or file name,
 Thai included. Image and PDF attachments preview inline on the document detail
 page.

@@ -56,16 +56,16 @@ findByHash(hash: string): { id: string; documentName: string } | null; // oldest
 - `POST /api/documents`: 409 `DUPLICATE_FILE` with `fields: { documentId, documentName }`, unless `allowDuplicate`.
 - `POST /api/documents/:id/file`: 409 `SAME_FILE` when the document already has this file. Another document's file is accepted.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - The second upload of the same bytes under another name: 409 with the first document's id and name, one row, one file on disk. With `allowDuplicate: true`: 201.
   - Two identical uploads sent together (`Promise.all`): one 201, one 409, one file on disk.
   - Not a duplicate: the first document is in the recycle bin; the bytes match only an older version; one byte differs.
   - After a replacement the new bytes are a duplicate and the old ones aren't. Replacing with the same bytes: 409, no new version, no history row, no new file. Two identical replacements sent together make one new version.
   - `hashBuffer(bytes, 3)` equals `crypto`'s hash of the whole for 0, 1, 3 and 10 bytes; a `setImmediate` callback runs before a hash of several chunks ends. `hashStream` gives the same.
-- [ ] **Step 2:** Run `npx vitest run server/test/duplicates.test.ts server/test/fileHash.test.ts --maxWorkers=4 --minWorkers=1`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Hash before writing, and look for a duplicate then. Look again after `store.write`, directly before the insert with no `await` between, and unlink the new file if there is one now.
-- [ ] **Step 4:** Expected: PASS. Then run all of `server`. Tests that store the same fixture twice on purpose send `allowDuplicate: true`; no assertion is weakened.
-- [ ] **Step 5:** Commit `feat(server): refuse a file that is stored already`.
+- [x] **Step 2:** Run `npx vitest run server/test/duplicates.test.ts server/test/fileHash.test.ts --maxWorkers=4 --minWorkers=1`. Expected: FAIL.
+- [x] **Step 3: Implement.** Hash before writing, and look for a duplicate then. Look again after `store.write`, directly before the insert with no `await` between, and unlink the new file if there is one now.
+- [x] **Step 4:** Expected: PASS. Then run all of `server`. Tests that store the same fixture twice on purpose send `allowDuplicate: true`; no assertion is weakened.
+- [x] **Step 5:** Commit `feat(server): refuse a file that is stored already`.
 
 ### Task 2: Read the files stored earlier
 
@@ -84,9 +84,9 @@ export function startHashBackfill(deps: { repo: DocumentsRepo; store: FileStore 
 };
 ```
 
-- [ ] **Step 1: Failing tests:** every document without a hash gets one, one file at a time; a missing file is logged, skipped and doesn't end the run; a file replaced while it is read keeps the new file's hash; after `stop()` nothing is written; `startServer` starts it, and `stop()` ends it before the database closes.
-- [ ] **Step 2–4:** FAIL, implement, PASS.
-- [ ] **Step 5:** Commit `feat(server): read earlier files for the duplicate check`.
+- [x] **Step 1: Failing tests:** every document without a hash gets one, one file at a time; a missing file is logged, skipped and doesn't end the run; a file replaced while it is read keeps the new file's hash; after `stop()` nothing is written; `startServer` starts it, and `stop()` ends it before the database closes.
+- [x] **Step 2–4:** FAIL, implement, PASS.
+- [x] **Step 5:** Commit `feat(server): read earlier files for the duplicate check`.
 
 ### Task 3: Say so on the upload page
 
@@ -102,16 +102,16 @@ export interface StoredCopy {
 export function storedCopyFrom(err: unknown): StoredCopy | null; // from a DUPLICATE_FILE error
 export function isAnswerLost(err: unknown, isSent: boolean): boolean; // moves here from useUploadQueue
 // QueueState gains { kind: 'duplicate'; copy: StoredCopy }; QueueItem gains allowDuplicate?: boolean
-// UploadQueue gains uploadAnyway(key: string): void — back to waiting, with allowDuplicate
+// UploadQueue gains uploadAnyway(key: string, toMeta: ToMeta): Promise<void> — sends that file, and only that one
 ```
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - One file: "This file is already stored as “Lease 2026”." with a link to it (new tab) and **Upload anyway**, which sends `allowDuplicate: true` and opens the new document.
   - One file, answer lost: "The file may have arrived. Press Upload again to check: a file that is stored already isn't stored twice." The next press shows the notice above.
   - A list: the row shows the notice, the next files go on, "Try again" doesn't send it, **Upload anyway** sends only that row. "3 of 4 uploaded, 1 already stored" is announced, and the link to Documents appears.
   - `SAME_FILE` on the document's page shows "This is the file the document already has."
-- [ ] **Step 2–4:** FAIL, implement, PASS. e2e: upload, upload again, follow the link, upload anyway.
-- [ ] **Step 5:** Finish the part, with one upload of a 2.5 GB file while another page is used. Commit `feat(client): show where a file is stored already`.
+- [x] **Step 2–4:** FAIL, implement, PASS. e2e: upload, upload again, follow the link, upload anyway.
+- [x] **Step 5:** Finish the part, with one upload of a 2.5 GB file while another page is used. Commit `feat(client): show where a file is stored already`.
 
 ---
 
