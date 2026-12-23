@@ -1,6 +1,34 @@
-import { File, FileAudio, FileImage, FileText, FileVideo, type LucideIcon } from 'lucide-react';
+import {
+  File,
+  FileAudio,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileVideo,
+  Presentation,
+  type LucideIcon,
+} from 'lucide-react';
+import { OFFICE_MIME } from '@shared/fileTypes.js';
 
-export type FileKind = 'pdf' | 'image' | 'audio' | 'video' | 'text' | 'other';
+export type FileKind =
+  | 'pdf'
+  | 'word'
+  | 'excel'
+  | 'powerpoint'
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'text'
+  | 'other';
+
+const OFFICE_KINDS = new Map<string, FileKind>([
+  [OFFICE_MIME.doc, 'word'],
+  [OFFICE_MIME.docx, 'word'],
+  [OFFICE_MIME.xls, 'excel'],
+  [OFFICE_MIME.xlsx, 'excel'],
+  [OFFICE_MIME.ppt, 'powerpoint'],
+  [OFFICE_MIME.pptx, 'powerpoint'],
+]);
 
 export function fileKind(mime: string): FileKind {
   if (mime === 'application/pdf') return 'pdf';
@@ -8,11 +36,14 @@ export function fileKind(mime: string): FileKind {
   if (mime.startsWith('audio/')) return 'audio';
   if (mime.startsWith('video/')) return 'video';
   if (mime.startsWith('text/')) return 'text';
-  return 'other';
+  return OFFICE_KINDS.get(mime) ?? 'other';
 }
 
 const ICONS: Record<FileKind, LucideIcon> = {
   pdf: FileText,
+  word: FileText,
+  excel: FileSpreadsheet,
+  powerpoint: Presentation,
   text: FileText,
   image: FileImage,
   audio: FileAudio,
@@ -22,6 +53,9 @@ const ICONS: Record<FileKind, LucideIcon> = {
 
 const LABELS: Record<FileKind, string> = {
   pdf: 'PDF document',
+  word: 'Word document',
+  excel: 'Excel workbook',
+  powerpoint: 'PowerPoint presentation',
   text: 'Text file',
   image: 'Image',
   audio: 'Audio file',

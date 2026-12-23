@@ -124,6 +124,35 @@ test.describe('leaving during an upload', () => {
     await expect(page.getByRole('button', { name: 'Cancel upload' })).toBeVisible();
   });
 
+  test('Skip to content does not ask', async ({ page }) => {
+    await page.getByRole('link', { name: 'Skip to content' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(question(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/upload$/);
+  });
+
+  test('the Upload link keeps the upload going and costs no extra Back', async ({ page }) => {
+    await page.getByRole('link', { name: 'Upload', exact: true }).click();
+    await expect(question(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+    await expect(page.getByText('0 of 2 uploaded')).toBeVisible();
+    await page.evaluate(() => window.history.back());
+    await expect(page).toHaveURL(/\/settings\/tags$/);
+  });
+
+  test('a reload costs no extra Back', async ({ page }) => {
+    page.once('dialog', (dialog) => void dialog.accept());
+    // Not page.reload(): in Firefox that adds a step to the history, which a real reload doesn't.
+    const loaded = page.waitForEvent('load');
+    await page.evaluate(() => void setTimeout(() => window.location.reload()));
+    await loaded;
+    await expect(page.getByTestId('dropzone')).toBeVisible();
+    await page.waitForFunction(() => !window.history.state?.isGuardCopy);
+    await page.evaluate(() => window.history.back());
+    await expect(page).toHaveURL(/\/settings\/tags$/);
+  });
+
   test('after cancelling, Back leaves at once', async ({ page }) => {
     await page.getByRole('button', { name: 'Cancel upload' }).click();
     await expect(page.getByText('0 of 2 uploaded')).toBeVisible();

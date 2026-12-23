@@ -1,6 +1,7 @@
 import multer from 'multer';
 import { fileTypeFromBuffer } from 'file-type';
 import { ApiError } from './errorHandler.js';
+import { officeType, webPageAdvice } from '../lib/officeFiles.js';
 
 export const MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4 GB
 
@@ -60,19 +61,23 @@ export const uploadMiddleware = multer({
 
 export async function sniffOrThrow(
   buf: Buffer,
-  originalName?: string,
+  originalName = '',
 ): Promise<{ mime: string; ext: string }> {
   const detected = await fileTypeFromBuffer(buf);
   if (detected && ALLOWED_MIME.has(detected.mime)) {
     return { mime: detected.mime, ext: detected.ext };
   }
-  if (!detected && originalName?.toLowerCase().endsWith('.txt') && looksLikeUtf8Text(buf)) {
+  const office = officeType(detected?.mime, originalName);
+  if (office) return office;
+  if (!detected && originalName.toLowerCase().endsWith('.txt') && looksLikeUtf8Text(buf)) {
     return { mime: TEXT_MIME, ext: TEXT_EXT };
   }
+  const advice = webPageAdvice(buf, originalName);
+  if (advice) throw new ApiError(415, 'OFFICE_WEB_PAGE', advice);
   throw new ApiError(
     415,
     'UNSUPPORTED_MEDIA_TYPE',
-    'File must be a document (PDF/JPG/PNG/TXT), audio, or video file',
+    'File must be a document (PDF/Word/Excel/PowerPoint/JPG/PNG/TXT), audio, or video file',
   );
 }
 

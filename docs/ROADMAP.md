@@ -82,7 +82,7 @@ files from the owner. Until then, five more, each released on its own
 [plan](./superpowers/plans/2026-12-23-five-features.md)):
 
 1. ✅ **Warn about a file that is already stored.** With a link to the document that has it.
-2. **Word, Excel and PowerPoint files.** Stored and downloaded, without a preview.
+2. ✅ **Word, Excel and PowerPoint files.** Stored and downloaded, without a preview.
 3. **Several documents at once.** Set a category, add tags, download as a ZIP, delete.
 4. **Scan papers with the phone.** Several photos become one PDF.
 5. **Permissions.** Admins and members, and categories only chosen people can see.

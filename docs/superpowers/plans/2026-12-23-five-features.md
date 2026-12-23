@@ -149,10 +149,10 @@ Checked on 2026-12-23 with `file-type` 19.6: it names `.docx`, `.xlsx` and `.ppt
 | x-cfb            | `.docx`, `.xlsx`, `.pptx`                                   | that format (it is password-protected) |
 | any of these     | anything else, `.xlsm` included                             | 415                                    |
 
-- [ ] **Step 1: Failing tests:** each row of the table; a plain ZIP and a program renamed to `.xlsx`: 415; a web page named `.xls`: 415 with code `OFFICE_WEB_PAGE` and the message "This .xls file is really a web page. Open it in Excel and save it as .xlsx."; a Thai name comes back exactly in the download, with the right type; a PDF can be replaced by a `.docx`; `Report.DOCX` is accepted; the client's list and message name Word, Excel and PowerPoint and refuse `.xlsm`; the icon and label are "Word document", "Excel workbook" and "PowerPoint presentation"; the document's page offers the download.
-- [ ] **Step 2:** Run `npx vitest run server/test/sniff.test.ts client/src/lib/acceptedFiles.test.ts client/src/components/DocumentPreview.test.tsx --maxWorkers=4 --minWorkers=1`. Expected: FAIL.
-- [ ] **Step 3–4:** Implement. Expected: PASS. e2e: upload a `.docx`, find it, download it, compare the bytes.
-- [ ] **Step 5:** Finish the part. Ask the owner to open one real Word and one real Excel file after downloading. Commit `feat: accept Word, Excel and PowerPoint files`.
+- [x] **Step 1: Failing tests:** each row of the table; a plain ZIP and a program renamed to `.xlsx`: 415; a web page named `.xls`: 415 with code `OFFICE_WEB_PAGE` and the message "This .xls file is really a web page. Open it in Excel and save it as .xlsx."; a Thai name comes back exactly in the download, with the right type; a PDF can be replaced by a `.docx`; `Report.DOCX` is accepted; the client's list and message name Word, Excel and PowerPoint and refuse `.xlsm`; the icon and label are "Word document", "Excel workbook" and "PowerPoint presentation"; the document's page offers the download.
+- [x] **Step 2:** Run `npx vitest run server/test/sniff.test.ts client/src/lib/acceptedFiles.test.ts client/src/components/DocumentPreview.test.tsx --maxWorkers=4 --minWorkers=1`. Expected: FAIL.
+- [x] **Step 3–4:** Implement. Expected: PASS. e2e: upload a `.docx`, find it, download it, compare the bytes.
+- [x] **Step 5:** Finish the part. Ask the owner to open one real Word and one real Excel file after downloading. Commit `feat: accept Word, Excel and PowerPoint files`.
 
 ---
 

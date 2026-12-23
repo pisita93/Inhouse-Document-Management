@@ -36,6 +36,11 @@ describe('errorMessage', () => {
     );
   });
 
+  it('passes on the advice about an .xls that is a web page', () => {
+    const advice = 'This .xls file is really a web page. Open it in Excel and save it as .xlsx.';
+    expect(errorMessage({ code: 'OFFICE_WEB_PAGE', message: advice })).toBe(advice);
+  });
+
   it('uses a context-specific override when given', () => {
     expect(
       errorMessage(

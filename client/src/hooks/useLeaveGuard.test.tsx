@@ -219,6 +219,43 @@ describe('useLeaveGuard', () => {
     expect(screen.getByText('at /page')).toBeTruthy();
   });
 
+  it('needs only one Back after a link to the page itself was used meanwhile', async () => {
+    open();
+    click('Begin');
+    click('Here');
+    click('Skip');
+    expect(isAsking()).toBe(false);
+    click('Finish');
+    await settle();
+    expect(window.location.hash).toBe('');
+    await back();
+    expect(screen.getByText('at /')).toBeTruthy();
+  });
+
+  it('needs only one Back after the page was reloaded while active', async () => {
+    const first = open();
+    click('Begin');
+    const reloadedAt: unknown = window.history.state;
+    first.unmount();
+    await settle();
+    // A reload keeps the history as it is, with the copy on top.
+    window.history.pushState(reloadedAt, '');
+    render(
+      <BrowserRouter>
+        <Where />
+        <Routes>
+          <Route path="/page" element={<Page />} />
+          <Route path="*" element={<p>elsewhere</p>} />
+        </Routes>
+      </BrowserRouter>,
+    );
+    await settle();
+    expect(screen.getByText('at /page')).toBeTruthy();
+    expect(isAsking()).toBe(false);
+    await back();
+    expect(screen.getByText('at /')).toBeTruthy();
+  });
+
   it('opens a result without an extra step in the history', async () => {
     open();
     click('Begin');
