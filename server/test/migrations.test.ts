@@ -18,6 +18,17 @@ describe('migrations', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
+  /** Brings the database to the state it had before migration `prefix` existed. */
+  function runMigrationsBefore(prefix: string): void {
+    const partialDir = path.join(tmp, `migrations-before-${prefix}`);
+    fs.mkdirSync(partialDir);
+    const allDir = path.resolve(process.cwd(), 'migrations');
+    for (const f of fs.readdirSync(allDir).filter((name) => name < prefix)) {
+      fs.copyFileSync(path.join(allDir, f), path.join(partialDir, f));
+    }
+    runMigrations(db, partialDir);
+  }
+
   it('fresh DB has documents table with FK on type + both date indexes', () => {
     runMigrations(db);
 
@@ -284,13 +295,7 @@ describe('migrations', () => {
     });
 
     it('006 applies to a database that already has documents and leaves them untouched', () => {
-      const partialDir = path.join(tmp, 'migrations-005');
-      fs.mkdirSync(partialDir);
-      const allDir = path.resolve(process.cwd(), 'migrations');
-      for (const f of fs.readdirSync(allDir).filter((name) => name < '006')) {
-        fs.copyFileSync(path.join(allDir, f), path.join(partialDir, f));
-      }
-      runMigrations(db, partialDir);
+      runMigrationsBefore('006');
       insertDocument();
       const before = db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID);
 
@@ -316,6 +321,98 @@ describe('migrations', () => {
         c: number;
       };
       expect(left.c).toBe(0);
+    });
+  });
+
+  describe('migration 009', () => {
+    const DOC_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const EARLY_MORNING = '2026-12-21T23:30:00.000Z'; // 06:30 on the 22nd in Thailand
+
+    interface DocumentRow {
+      document_date: string;
+      [column: string]: unknown;
+    }
+
+    function readDocument(): DocumentRow {
+      return db.prepare('SELECT * FROM documents WHERE id = ?').get(DOC_ID) as DocumentRow;
+    }
+
+    function insertDocument(
+      createdAt: string,
+      documentDate: string,
+      deletedAt: string | null = null,
+    ): void {
+      db.prepare(
+        `INSERT INTO documents (id, document_name, type, document_date, invoice_date, note, filename,
+           original_name, mime_type, size_bytes, created_at, deleted_at)
+         VALUES (?, 'Doc', 'contract', ?, '2026-12-21', 'a note', ?, 'a.pdf', 'application/pdf', 10,
+           ?, ?)`,
+      ).run(DOC_ID, documentDate, `${DOC_ID}.pdf`, createdAt, deletedAt);
+    }
+
+    function insertRevision(field: string): void {
+      db.prepare(
+        `INSERT INTO document_revisions (id, document_id, field, old_value, new_value, changed_at)
+         VALUES ('r-1', ?, ?, 'old', 'new', '2026-12-22T03:00:00.000Z')`,
+      ).run(DOC_ID, field);
+    }
+
+    /** Runs the rest of the migrations, and checks that at most the document date changed. */
+    function migrateAndReadDate(): string {
+      const before = readDocument();
+      runMigrations(db);
+      const after = readDocument();
+      expect(after).toEqual({ ...before, document_date: after.document_date });
+      return after.document_date;
+    }
+
+    beforeEach(() => runMigrationsBefore('009'));
+
+    it.each([
+      ['uploaded before 07:00', EARLY_MORNING, '2026-12-21', '2026-12-22'],
+      ['uploaded at midnight on New Year', '2026-12-31T17:00:00.000Z', '2026-12-31', '2027-01-01'],
+    ])('009 corrects the date of a document %s', (_name, createdAt, before, after) => {
+      insertDocument(createdAt, before);
+      expect(migrateAndReadDate()).toBe(after);
+    });
+
+    it.each([
+      ['uploaded just before midnight', '2026-12-21T16:59:59.999Z', '2026-12-21'],
+      ['that is already right', EARLY_MORNING, '2026-12-22'],
+      ['typed by a user', EARLY_MORNING, '2026-05-01'],
+    ])('009 leaves a date alone %s', (_name, createdAt, date) => {
+      insertDocument(createdAt, date);
+      expect(migrateAndReadDate()).toBe(date);
+    });
+
+    it('009 leaves a date alone that a user changed', () => {
+      insertDocument(EARLY_MORNING, '2026-12-21');
+      insertRevision('documentDate');
+      expect(migrateAndReadDate()).toBe('2026-12-21');
+    });
+
+    it('009 corrects the date when only another field was changed', () => {
+      insertDocument(EARLY_MORNING, '2026-12-21');
+      insertRevision('documentName');
+      expect(migrateAndReadDate()).toBe('2026-12-22');
+    });
+
+    it('009 corrects the date of a document with archived versions, and keeps those', () => {
+      insertDocument(EARLY_MORNING, '2026-12-21');
+      db.prepare(
+        `INSERT INTO document_file_versions (id, document_id, version_no, filename, original_name,
+           mime_type, size_bytes, replaced_at)
+         VALUES ('v-1', ?, 1, 'x.pdf', 'x.pdf', 'application/pdf', 1, '2026-12-22T04:00:00.000Z')`,
+      ).run(DOC_ID);
+      const readVersions = () => db.prepare('SELECT * FROM document_file_versions').all();
+      const before = readVersions();
+      expect(migrateAndReadDate()).toBe('2026-12-22');
+      expect(readVersions()).toEqual(before);
+    });
+
+    it('009 corrects the date of a document in the recycle bin', () => {
+      insertDocument(EARLY_MORNING, '2026-12-21', '2026-12-22T04:00:00.000Z');
+      expect(migrateAndReadDate()).toBe('2026-12-22');
     });
   });
 });

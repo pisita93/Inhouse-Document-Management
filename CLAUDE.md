@@ -37,7 +37,7 @@ Full `npm test` occasionally prints a spurious tinypool "Worker exited unexpecte
 
 Single npm package with three TypeScript roots sharing one `node_modules`:
 
-- **`server/src/`** — Express API. `index.ts` wires config + real deps; `app.ts` exports `buildApp(deps: AppDeps)` taking repos and the file store as injected dependencies — integration tests build the app with an in-memory/temp setup instead of mocking HTTP.
+- **`server/src/`** — Express API. `index.ts` reads the environment and handles signals; `start.ts` wires the real deps, starts the clean-up and backup timers, and returns `stop()`; `app.ts` exports `buildApp(deps: AppDeps)` taking repos and the file store as injected dependencies — integration tests build the app with an in-memory/temp setup instead of mocking HTTP.
 - **`client/src/`** — React 18 + react-router. `api.ts` is the single fetch wrapper for all server calls (uploads go through `lib/xhrUpload.ts` for progress and cancel); pages under `pages/` (page-specific pieces in `pages/<page>/`), shared pieces under `components/`, building blocks under `components/ui/`, pure helpers under `lib/`. Routes: `/` Browse, `/upload`, `/documents/:id`, `/settings/:tab?`; `/browse` redirects to `/`. Browse filter state lives in the URL (`lib/browseQuery.ts`).
 - **`shared/`** — Zod schemas (`shared/schemas.ts`) used by both server routes (request validation) and client (types). Imported via the `@shared` alias (configured in vite/vitest configs and tsconfigs).
 
