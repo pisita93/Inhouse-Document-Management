@@ -146,6 +146,18 @@ describe('ReplaceFile', () => {
     expect(click).toHaveBeenCalled();
   });
 
+  it('says so when the document already has the file', async () => {
+    mockApi.replaceFile.mockRejectedValue({ code: 'SAME_FILE', message: 'x' });
+    const { input } = setup();
+    pick(input, pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'This is the file the document already has.',
+      ),
+    );
+  });
+
   it('focus returns to Replace file when the dialog closes', () => {
     const { button, input } = setup();
     button.focus();

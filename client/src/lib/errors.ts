@@ -6,6 +6,8 @@ const MESSAGES: Record<string, string> = {
   FILE_GONE: 'The stored file is missing from disk. Ask an administrator to check the server.',
   FILE_TOO_LARGE: 'This file is larger than the 4 GB limit.',
   UNSUPPORTED_MEDIA_TYPE: "This file type isn't supported.",
+  DUPLICATE_FILE: 'This file is already stored.',
+  SAME_FILE: 'This is the file the document already has.',
   DB_BUSY: 'The server is busy. Wait a moment and try again.',
   NETWORK: 'Could not reach the server. Check your connection and try again.',
   ABORTED: 'Upload cancelled.',

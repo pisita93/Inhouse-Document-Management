@@ -1,4 +1,4 @@
-import { test, expect } from './test-helpers';
+import { test, expect, samplePdf } from './test-helpers';
 import path from 'node:path';
 
 // The /api/test/reset endpoint only clears the documents table — categories, tags,
@@ -126,7 +126,7 @@ test.describe('Phase 2 — tags, categories, document types', () => {
     await expect(page.getByRole('heading', { level: 1, name: docWithTag })).toBeVisible();
 
     await page.goto('/upload');
-    await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+    await page.setInputFiles('input[type=file]', samplePdf(docWithoutTag));
     await page.getByLabel('Document Name').fill(docWithoutTag);
     await page.getByLabel('Invoice Date').fill('2026-04-15');
     await page.getByLabel('Amount').fill('1.00');

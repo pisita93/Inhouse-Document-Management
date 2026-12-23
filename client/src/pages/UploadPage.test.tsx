@@ -31,6 +31,12 @@ const FINANCE_CATEGORY: CategoryDTO = {
   createdAt: '2026-01-01',
 };
 
+const DUPLICATE = {
+  code: 'DUPLICATE_FILE',
+  status: 409,
+  fields: { documentId: 'd1', documentName: 'Lease 2026' },
+};
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/upload']}>
@@ -193,6 +199,77 @@ describe('UploadPage', () => {
     attachFile(container);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/isn't supported/);
+  });
+
+  async function sendContract() {
+    const { container } = renderPage();
+    await screen.findByRole('option', { name: 'Contract' });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
+    attachFile(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  }
+
+  it('says where a file is stored already, and stores it again only when asked', async () => {
+    mockApi.upload.mockRejectedValueOnce(DUPLICATE);
+    mockApi.upload.mockResolvedValue({ id: 'doc-2' } as never);
+    await sendContract();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('This file is already stored as “Lease 2026”.');
+    const link = within(alert).getByRole('link', { name: 'Lease 2026' });
+    expect(link.getAttribute('href')).toBe('/documents/d1');
+    expect(link.getAttribute('target')).toBe('_blank');
+    // The error carries the other document's name: it isn't a problem with this one's.
+    expect(screen.getByLabelText('Document name').getAttribute('aria-invalid')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Upload anyway' }));
+    expect(await screen.findByText('detail page')).toBeTruthy();
+    expect(mockApi.upload.mock.calls.map(([, meta]) => meta.allowDuplicate)).toEqual([
+      undefined,
+      true,
+    ]);
+  });
+
+  it('forgets about the stored copy when another file is chosen', async () => {
+    mockApi.upload.mockRejectedValue(DUPLICATE);
+    await sendContract();
+    await screen.findByText(/already stored/);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
+    expect(screen.queryByText(/already stored/)).toBeNull();
+  });
+
+  it.each([
+    ['the connection dropped after the last byte', { code: 'NETWORK' }],
+    ['the proxy gave up', { code: 'INTERNAL', status: 504 }],
+  ])('when %s, says how to find out whether the file arrived', async (_name, error) => {
+    mockApi.upload.mockImplementationOnce((_f, _m, opts) => {
+      opts?.onProgress?.({ loaded: 1, total: 1, percent: 100 });
+      return Promise.reject(error);
+    });
+    mockApi.upload.mockRejectedValueOnce(DUPLICATE);
+    await sendContract();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "The file may have arrived. Press Upload again to check: a file that is stored already isn't stored twice.",
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByText(/This file is already stored/)).toBeTruthy();
+    expect(screen.queryByText(/may have arrived/)).toBeNull();
+  });
+
+  it('treats an unreadable answer as lost too', async () => {
+    mockApi.upload.mockResolvedValue(null as never);
+    await sendContract();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/may have arrived/);
+  });
+
+  it('checks the details again before uploading anyway', async () => {
+    mockApi.upload.mockRejectedValue(DUPLICATE);
+    await sendContract();
+    await screen.findByText(/already stored/);
+    fireEvent.change(screen.getByLabelText('Document name'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload anyway' }));
+    expect(mockApi.upload).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/already stored/)).toBeTruthy();
   });
 });
 
@@ -382,6 +459,52 @@ describe('UploadPage with several files', () => {
     fireEvent.click(row('a.pdf').getByRole('button', { name: 'Send a.pdf again' }));
     submit('Upload 1 file');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
+  });
+
+  describe('one of which is stored already', () => {
+    beforeEach(() => {
+      mockApi.upload.mockImplementation((f, meta) =>
+        f.name === 'b.pdf' && !meta.allowDuplicate
+          ? Promise.reject(DUPLICATE)
+          : Promise.resolve({ id: `id-${f.name}` } as never),
+      );
+    });
+    const status = () => screen.getByRole('status').textContent;
+
+    it('uploads the others and says where that one is', async () => {
+      await choose('a.pdf', 'b.pdf', 'c.pdf', 'd.pdf');
+      submit('Upload 4 files');
+      await waitFor(() => expect(status()).toBe('3 of 4 uploaded, 1 already stored'));
+      const link = row('b.pdf').getByRole('link', { name: 'Lease 2026' });
+      expect(link.getAttribute('href')).toBe('/documents/d1');
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Go to Documents' })).toBeTruthy();
+    });
+
+    it('uploads it anyway, under the name in its row', async () => {
+      await choose('a.pdf', 'b.pdf');
+      submit('Upload 2 files');
+      await waitFor(() => expect(status()).toBe('1 of 2 uploaded, 1 already stored'));
+      fireEvent.change(row('b.pdf').getByLabelText(/^Document name/), { target: { value: 'Bee' } });
+      submit('Upload anyway: b.pdf');
+      await waitFor(() => expect(status()).toBe('2 of 2 uploaded'));
+      expect(mockApi.upload).toHaveBeenCalledTimes(3);
+      expect(mockApi.upload.mock.calls[2]![1]).toMatchObject({
+        documentName: 'Bee',
+        allowDuplicate: true,
+      });
+    });
+
+    it('checks its details before uploading it anyway', async () => {
+      await choose('a.pdf', 'b.pdf');
+      submit('Upload 2 files');
+      await waitFor(() => expect(status()).toBe('1 of 2 uploaded, 1 already stored'));
+      fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+      submit('Upload anyway: b.pdf');
+      expect(row('b.pdf').getByText('Enter an amount like 1,250.00')).toBeTruthy();
+      expect(document.activeElement).toBe(row('b.pdf').getByLabelText(/^Amount/));
+      expect(mockApi.upload).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('keeps an error until that field is changed, or its row is removed', async () => {

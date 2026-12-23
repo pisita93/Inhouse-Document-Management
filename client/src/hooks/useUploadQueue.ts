@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { stripExtension } from '../lib/acceptedFiles.js';
 import { errorMessage } from '../lib/errors.js';
 import { todayISO } from '../lib/format.js';
+import { isAnswerLost, storedCopyFrom, type StoredCopy } from '../lib/uploadErrors.js';
 import type { DocumentCreate } from '../types.js';
 
 const NAME_MAX = 200;
@@ -13,7 +14,9 @@ export type QueueState =
   | { kind: 'done'; documentId: string }
   | { kind: 'failed'; message: string }
   /** Fully sent, but the answer was lost: the document may be stored already. */
-  | { kind: 'unsure' };
+  | { kind: 'unsure' }
+  /** Refused, because another document has this file. */
+  | { kind: 'duplicate'; copy: StoredCopy };
 
 export interface QueueItem {
   key: string;
@@ -22,11 +25,13 @@ export interface QueueItem {
   invoiceDate: string;
   amountMajor: string;
   state: QueueState;
+  /** The user wants it stored although another document has it. */
+  allowDuplicate?: boolean;
 }
 
 export type QueuePatch = Partial<Pick<QueueItem, 'documentName' | 'invoiceDate' | 'amountMajor'>>;
 
-type ToMeta = (item: QueueItem) => DocumentCreate;
+export type ToMeta = (item: QueueItem) => DocumentCreate;
 
 export interface UploadQueue {
   items: QueueItem[];
@@ -38,27 +43,18 @@ export interface UploadQueue {
   update: (key: string, patch: QueuePatch) => void;
   remove: (key: string) => void;
   clear: () => void;
-  /** Sends the waiting and failed files, one after another. Never the unsure ones. */
+  /** Sends the waiting and failed files, one after another. Never the unsure or duplicate ones. */
   start: (toMeta: ToMeta) => Promise<void>;
   /** Puts an unsure file back in line. */
   sendAgain: (key: string) => void;
+  /** Sends one duplicate file, to be stored although another document has it. */
+  uploadAnyway: (key: string, toMeta: ToMeta) => Promise<void>;
   /** Stops after the current file, which is cut short unless it is already fully sent. */
   cancel: () => void;
 }
 
 export const isPending = (item: QueueItem): boolean =>
   item.state.kind === 'waiting' || item.state.kind === 'failed';
-
-/**
- * True when the server may have stored the file but its answer never came: the connection
- * dropped after the last byte, or the proxy in front of the server gave up. (The server's own
- * errors are never INTERNAL with a status above 500.)
- */
-function isAnswerLost(err: unknown, isSent: boolean): boolean {
-  const { code, status } = err as { code?: string; status?: number };
-  if (code === 'NETWORK') return isSent;
-  return code === 'INTERNAL' && status !== undefined && status > 500;
-}
 
 const WAITING: QueueState = { kind: 'waiting' };
 
@@ -104,27 +100,33 @@ export function useUploadQueue(): UploadQueue {
   async function send(run: Run, item: QueueItem, toMeta: ToMeta): Promise<QueueState> {
     run.isSent = false;
     try {
-      const dto = await api.upload(item.file, toMeta(item), {
-        signal: run.controller.signal,
-        onProgress: ({ percent }) => {
-          run.isSent = percent === 100;
-          patch(item.key, { state: { kind: 'uploading', percent } });
+      const meta = toMeta(item);
+      const dto = await api.upload(
+        item.file,
+        item.allowDuplicate ? { ...meta, allowDuplicate: true } : meta,
+        {
+          signal: run.controller.signal,
+          onProgress: ({ percent }) => {
+            run.isSent = percent === 100;
+            patch(item.key, { state: { kind: 'uploading', percent } });
+          },
         },
-      });
+      );
       return dto?.id ? { kind: 'done', documentId: dto.id } : { kind: 'unsure' };
     } catch (err) {
       if ((err as { code?: string }).code === 'ABORTED') return WAITING;
+      const copy = storedCopyFrom(err);
+      if (copy) return { kind: 'duplicate', copy };
       if (isAnswerLost(err, run.isSent)) return { kind: 'unsure' };
       return { kind: 'failed', message: errorMessage(err) };
     }
   }
 
-  async function start(toMeta: ToMeta) {
+  async function sendAll(pending: QueueItem[], toMeta: ToMeta) {
     if (runRef.current) return;
     const run: Run = { controller: new AbortController(), isStopped: false, isSent: false };
     runRef.current = run;
     setIsRunning(true);
-    const pending = items.filter(isPending);
     try {
       for (const item of pending) patch(item.key, { state: WAITING });
       for (const item of pending) {
@@ -137,6 +139,13 @@ export function useUploadQueue(): UploadQueue {
       setIsRunning(false);
       setIsCancelling(false);
     }
+  }
+
+  async function uploadAnyway(key: string, toMeta: ToMeta) {
+    const item = items.find((i) => i.key === key && i.state.kind === 'duplicate');
+    if (!item || runRef.current) return;
+    patch(key, { allowDuplicate: true });
+    await sendAll([{ ...item, allowDuplicate: true }], toMeta);
   }
 
   function cancel() {
@@ -156,8 +165,10 @@ export function useUploadQueue(): UploadQueue {
     update: patch,
     remove: (key) => setItems((list) => list.filter((i) => i.key !== key)),
     clear: () => setItems([]),
-    start,
-    sendAgain: (key) => patch(key, { state: WAITING }),
+    start: (toMeta) => sendAll(items.filter(isPending), toMeta),
+    // Without allowDuplicate: if the file did arrive, the server says so.
+    sendAgain: (key) => patch(key, { state: WAITING, allowDuplicate: false }),
+    uploadAnyway,
     cancel,
   };
 }

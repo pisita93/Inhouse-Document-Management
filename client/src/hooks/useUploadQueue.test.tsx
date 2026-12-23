@@ -9,6 +9,7 @@ const upload = vi.mocked(api.upload);
 
 interface Call {
   name: string;
+  meta: DocumentCreate;
   opts: UploadOptions;
   finish: () => void;
   fail: (e: unknown) => void;
@@ -41,10 +42,11 @@ describe('useUploadQueue', () => {
     calls = [];
     upload.mockReset();
     upload.mockImplementation(
-      (file, _meta, opts = {}) =>
+      (file, meta, opts = {}) =>
         new Promise<DocumentDTO>((resolve, reject) => {
           calls.push({
             name: file.name,
+            meta,
             opts,
             finish: () => resolve({ id: `id-${file.name}` } as DocumentDTO),
             fail: reject,
@@ -168,6 +170,75 @@ describe('useUploadQueue', () => {
       act(sendAll);
       await settle(() => calls[0]!.fail({ code: 'DB_BUSY', status: 503 }));
       expect(kinds()).toEqual(['failed']);
+    });
+  });
+
+  describe('when a file is stored already', () => {
+    const copy = { documentId: 'd1', documentName: 'Lease 2026' };
+    const refusal = { code: 'DUPLICATE_FILE', status: 409, fields: copy };
+
+    async function setupWithDuplicate() {
+      const queue = setup('a.pdf', 'b.pdf', 'c.pdf');
+      queue.start();
+      await queue.settle(() => calls[0]!.fail(refusal));
+      await queue.settle(() => calls[1]!.fail({ code: 'DB_BUSY', status: 503 }));
+      await queue.settle(calls[2]!.finish);
+      const keyOf = (index: number) => queue.hook.result.current.items[index]!.key;
+      const uploadAnyway = (index = 0) =>
+        queue.settle(() => void queue.hook.result.current.uploadAnyway(keyOf(index), toMeta));
+      return { ...queue, uploadAnyway };
+    }
+
+    it('says which document has it and goes on with the next files', async () => {
+      const { hook, kinds } = await setupWithDuplicate();
+      expect(kinds()).toEqual(['duplicate', 'failed', 'done']);
+      expect(hook.result.current.items[0]!.state).toEqual({ kind: 'duplicate', copy });
+      expect(calls[0]!.meta).not.toHaveProperty('allowDuplicate');
+    });
+
+    it('a second start leaves it alone', async () => {
+      const { start, settle } = await setupWithDuplicate();
+      start();
+      await settle(calls[3]!.finish);
+      expect(sentNames()).toEqual(['a.pdf', 'b.pdf', 'c.pdf', 'b.pdf']);
+    });
+
+    it('uploadAnyway sends that file, and only that one', async () => {
+      const { hook, kinds, settle, uploadAnyway } = await setupWithDuplicate();
+      await uploadAnyway();
+      expect(hook.result.current.isRunning).toBe(true);
+      expect(calls[3]!.meta).toMatchObject({ documentName: 'a', allowDuplicate: true });
+      await settle(calls[3]!.finish);
+      expect(kinds()).toEqual(['done', 'failed', 'done']);
+      expect(sentNames()).toEqual(['a.pdf', 'b.pdf', 'c.pdf', 'a.pdf']);
+    });
+
+    it('uploadAnyway does nothing for a file that was not refused, or during an upload', async () => {
+      const { start, uploadAnyway } = await setupWithDuplicate();
+      await uploadAnyway(1);
+      expect(calls).toHaveLength(3);
+      start();
+      await uploadAnyway();
+      expect(sentNames()).toEqual(['a.pdf', 'b.pdf', 'c.pdf', 'b.pdf']);
+    });
+
+    it('does not ask again when sending it anyway fails', async () => {
+      const { start, settle, uploadAnyway } = await setupWithDuplicate();
+      await uploadAnyway();
+      await settle(() => calls[3]!.fail({ code: 'DB_BUSY', status: 503 }));
+      start();
+      expect(calls[4]!.meta).toMatchObject({ documentName: 'a', allowDuplicate: true });
+    });
+
+    it('asks again when the answer to that was lost, so it is not stored twice by mistake', async () => {
+      const { hook, kinds, start, settle, uploadAnyway } = await setupWithDuplicate();
+      await uploadAnyway();
+      await settle(() => calls[3]!.fail({ code: 'INTERNAL', status: 504 }));
+      expect(kinds()[0]).toBe('unsure');
+      act(() => hook.result.current.sendAgain(hook.result.current.items[0]!.key));
+      start();
+      expect(calls[4]!.name).toBe('a.pdf');
+      expect(calls[4]!.meta.allowDuplicate).toBeFalsy();
     });
   });
 

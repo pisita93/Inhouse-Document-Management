@@ -1,5 +1,4 @@
-import { test, expect } from './test-helpers';
-import path from 'node:path';
+import { test, expect, samplePdf } from './test-helpers';
 
 async function uploadOne(
   page: import('@playwright/test').Page,
@@ -8,7 +7,7 @@ async function uploadOne(
   date: string,
 ) {
   await page.goto('/upload');
-  await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+  await page.setInputFiles('input[type=file]', samplePdf(name));
   await page.getByLabel('Document Name').fill(name);
   await page.getByLabel('Type').selectOption(type);
   await page.getByLabel('Invoice Date').fill(date);
@@ -35,7 +34,7 @@ test('filter by type and invoice-date range', async ({ page }) => {
 test('filter by multiple tags with AND match', async ({ page }) => {
   async function uploadTagged(name: string, tags: string[]) {
     await page.goto('/upload');
-    await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+    await page.setInputFiles('input[type=file]', samplePdf(name));
     await page.getByLabel('Document Name').fill(name);
     await page.getByLabel('Type').selectOption('other');
     for (const t of tags) {
