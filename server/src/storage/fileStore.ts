@@ -36,6 +36,12 @@ export function createFileStore(root: string) {
     return fs.existsSync(derivePath(stem, ext, createdAt));
   }
 
+  /** The file's size in bytes, or null if there is no such file. */
+  function size(stem: string, ext: string, createdAt: string): number | null {
+    const stats = fs.statSync(derivePath(stem, ext, createdAt), { throwIfNoEntry: false });
+    return stats?.isFile() ? stats.size : null;
+  }
+
   async function unlink(stem: string, ext: string, createdAt: string): Promise<void> {
     try {
       await fsp.unlink(derivePath(stem, ext, createdAt));
@@ -50,7 +56,7 @@ export function createFileStore(root: string) {
     await fsp.mkdir(root, { recursive: true });
   }
 
-  return { derivePath, write, openStream, exists, unlink, reset };
+  return { derivePath, write, openStream, exists, size, unlink, reset };
 }
 
 export type FileStore = ReturnType<typeof createFileStore>;

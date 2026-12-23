@@ -273,6 +273,9 @@ export const bulkApi = {
       body: JSON.stringify({ ids, change }),
     });
   },
+  zipUrl(ids: string[]): string {
+    return `/api/bulk/zip?ids=${ids.join(',')}`;
+  },
 };
 
 /** Deleted documents, which can be restored for 30 days. */

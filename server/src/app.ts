@@ -11,6 +11,7 @@ import { documentTypesRouter } from './routes/documentTypes.js';
 import { healthRouter } from './routes/health.js';
 import { maintenanceRouter } from './routes/maintenance.js';
 import { tagsRouter } from './routes/tags.js';
+import { zipRouter } from './routes/zip.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
 import { originCheck } from './auth/originCheck.js';
@@ -71,6 +72,7 @@ export function buildApp(deps: AppDeps): Express {
   );
   app.use('/api/documents', documentsRouter(deps));
   app.use('/api/bin', binRouter(deps));
+  app.use('/api/bulk/zip', zipRouter(deps));
   app.use('/api/bulk', bulkRouter(deps));
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));

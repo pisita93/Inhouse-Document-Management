@@ -47,6 +47,13 @@ describe('fileStore', () => {
     expect(Buffer.concat(chunks).toString()).toBe('hello');
   });
 
+  it('tells the size, or null for a missing file', async () => {
+    const t = '2026-01-01T00:00:00.000Z';
+    await store.write('stem', 'pdf', t, Buffer.from('12345'));
+    expect(store.size('stem', 'pdf', t)).toBe(5);
+    expect(store.size('other', 'pdf', t)).toBeNull();
+  });
+
   it('exists returns false for missing files', () => {
     expect(
       store.exists('99999999-9999-4999-8999-999999999999', 'pdf', '2026-01-01T00:00:00.000Z'),
