@@ -1,6 +1,6 @@
 import type { makeTestEnv } from './helpers.js';
 
-type Env = ReturnType<typeof makeTestEnv>;
+type Env = Pick<ReturnType<typeof makeTestEnv>, 'repo' | 'store'>;
 
 export const CREATED_AT = '2026-01-15T00:00:00.000Z';
 
