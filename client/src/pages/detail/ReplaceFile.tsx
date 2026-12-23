@@ -69,6 +69,16 @@ export function ReplaceFile({ doc, currentVersionNo, onReplaced }: ReplaceFilePr
     setNotice(null);
   }
 
+  /**
+   * "The document has this file already" also comes after an earlier try whose answer was lost.
+   * The page still shows the old file then, so this returns the document as it is now.
+   */
+  async function findArrived(err: unknown): Promise<DocumentDTO | null> {
+    if ((err as { code?: string }).code !== 'SAME_FILE') return null;
+    const latest = await api.getById(doc.id).catch(() => null);
+    return latest && latest.filename !== doc.filename ? latest : null;
+  }
+
   async function onConfirm() {
     if (!file || !isAcceptedFileName(file.name)) return;
     const controller = new AbortController();
@@ -88,6 +98,12 @@ export function ReplaceFile({ doc, currentVersionNo, onReplaced }: ReplaceFilePr
       if ((e as { code?: string }).code === 'ABORTED') {
         setNotice('Upload cancelled. Nothing was changed.');
       } else {
+        const arrived = await findArrived(e);
+        if (arrived) {
+          close();
+          onReplaced(arrived);
+          return;
+        }
         setError(errorMessage(e));
       }
       setPhase('confirming');

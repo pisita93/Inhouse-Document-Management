@@ -5,7 +5,7 @@ import type { UploadOptions } from '../../api.js';
 import type { DocumentDTO } from '../../types.js';
 import { ReplaceFile } from './ReplaceFile.js';
 
-vi.mock('../../api.js', () => ({ api: { replaceFile: vi.fn() } }));
+vi.mock('../../api.js', () => ({ api: { replaceFile: vi.fn(), getById: vi.fn() } }));
 const mockApi = vi.mocked(api);
 
 const DOC: DocumentDTO = {
@@ -146,9 +146,28 @@ describe('ReplaceFile', () => {
     expect(click).toHaveBeenCalled();
   });
 
-  it('says so when the document already has the file', async () => {
+  it('shows the new file when an earlier try did arrive, but its answer was lost', async () => {
+    const updated = { ...DOC, filename: 'g.pdf', originalName: 'invoice.pdf' };
+    mockApi.replaceFile
+      .mockRejectedValueOnce({ code: 'NETWORK' })
+      .mockRejectedValueOnce({ code: 'SAME_FILE', message: 'x' });
+    mockApi.getById.mockResolvedValue(updated);
+    const { input, onReplaced } = setup();
+    pick(input, pdf());
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(onReplaced).toHaveBeenCalledWith(updated));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each([
+    ['is the one shown', () => Promise.resolve(DOC)],
+    ["can't be looked up", () => Promise.reject({ code: 'NETWORK' })],
+  ])('says so when the document already has the file, and it %s', async (_name, lookUp) => {
     mockApi.replaceFile.mockRejectedValue({ code: 'SAME_FILE', message: 'x' });
-    const { input } = setup();
+    mockApi.getById.mockImplementation(lookUp);
+    const { input, onReplaced } = setup();
     pick(input, pdf());
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
     await waitFor(() =>
@@ -156,6 +175,7 @@ describe('ReplaceFile', () => {
         'This is the file the document already has.',
       ),
     );
+    expect(onReplaced).not.toHaveBeenCalled();
   });
 
   it('focus returns to Replace file when the dialog closes', () => {
