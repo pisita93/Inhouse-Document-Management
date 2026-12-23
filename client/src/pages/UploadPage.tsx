@@ -108,7 +108,13 @@ export function UploadPage() {
   const showFinancials = types.find((t) => t.id === form.type)?.requiresFinancial ?? false;
 
   const isAllDone = isBatch && queue.items.every((i) => i.state.kind === 'done');
-  const needsDetails = queue.items.some((i) => Object.keys(rowErrors[i.key] ?? {}).length > 0);
+  /** Without errors in fields that this type doesn't have. */
+  const shownErrors: Record<string, FileErrors> = showFinancials
+    ? rowErrors
+    : Object.fromEntries(
+        Object.entries(rowErrors).map(([key, e]) => [key, omit(e, ['invoiceDate', 'amountMajor'])]),
+      );
+  const needsDetails = queue.items.some((i) => Object.keys(shownErrors[i.key] ?? {}).length > 0);
   const canAddFiles = !isBusy && !isAllDone && queue.items.length < MAX_FILES;
 
   function update<K extends keyof UploadForm>(k: K, v: UploadForm[K]) {
@@ -279,7 +285,7 @@ export function UploadPage() {
           {isBatch && (
             <FileList
               items={queue.items}
-              errors={rowErrors}
+              errors={shownErrors}
               needsFinancial={showFinancials}
               disabled={queue.isRunning}
               onUpdate={updateRow}

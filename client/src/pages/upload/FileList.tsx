@@ -122,7 +122,7 @@ function UnsureRow({ item, disabled, onSendAgain, onRemove }: UnsureRowProps) {
         <Button
           size="sm"
           disabled={disabled}
-          aria-label={`Send ${item.file.name} again`}
+          aria-label={`Send again: ${item.file.name}`}
           onClick={onSendAgain}
         >
           Send again

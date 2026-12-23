@@ -35,10 +35,11 @@ function dropCopy(then?: () => void): void {
   window.history.back();
 }
 
+type Click = { kind: 'samePage' } | Exit;
 type Exit = { kind: 'link'; to: string } | { kind: 'back' } | { kind: 'button'; el: HTMLElement };
 
-/** What a click would leave the page with, or null if the page stays open. */
-function exitOf(e: MouseEvent, current: string): Exit | null {
+/** What a click does to the page, or null if that is no concern of the guard. */
+function readClick(e: MouseEvent, current: string): Click | null {
   if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return null;
   const target = e.target as Element | null;
   const el = target?.closest?.<HTMLElement>('[data-leaves-page]');
@@ -47,7 +48,7 @@ function exitOf(e: MouseEvent, current: string): Exit | null {
   if (!link || link.target === '_blank' || link.hasAttribute('download')) return null;
   const url = new URL(link.href, window.location.href);
   if (url.origin !== window.location.origin) return null; // the browser asks for these
-  if (url.pathname + url.search === current) return null; // stays on this page
+  if (url.pathname + url.search === current) return { kind: 'samePage' };
   return { kind: 'link', to: url.pathname + url.search + url.hash };
 }
 
@@ -72,6 +73,11 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
   const { pathname, search } = useLocation();
   const current = pathname + search;
 
+  // A reload while the guard was active leaves its copy on top.
+  useEffect(() => {
+    if (!isDropping) dropCopy();
+  }, []);
+
   useEffect(() => {
     if (!active) return;
     isAllowedRef.current = false;
@@ -80,9 +86,11 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
       e.returnValue = true; // for browsers that ignore preventDefault here
     };
     const onClick = (e: MouseEvent) => {
-      const held = isAllowedRef.current ? null : exitOf(e, current);
+      const held = isAllowedRef.current ? null : readClick(e, current);
       if (!held) return;
       e.preventDefault();
+      // The router would replace the copy, and nobody would know it as one any more.
+      if (held.kind === 'samePage') return;
       e.stopPropagation(); // before the router or the button sees it
       setExit(held);
     };

@@ -456,7 +456,7 @@ describe('UploadPage with several files', () => {
     const check = row('a.pdf').getByRole('link', { name: 'Check Documents' });
     expect(check.getAttribute('target')).toBe('_blank');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    fireEvent.click(row('a.pdf').getByRole('button', { name: 'Send a.pdf again' }));
+    fireEvent.click(row('a.pdf').getByRole('button', { name: 'Send again: a.pdf' }));
     submit('Upload 1 file');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 of 2 uploaded'));
   });
@@ -518,6 +518,25 @@ describe('UploadPage with several files', () => {
     expect(screen.getByText('Some files need more details.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
     expect(screen.queryByText('Some files need more details.')).toBeNull();
+  });
+
+  it('forgets missing amounts when the type no longer needs them', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    submit('Upload 2 files');
+    expect(screen.getByText('Some files need more details.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
+    expect(screen.queryByText('Some files need more details.')).toBeNull();
+  });
+
+  it('still asks for a missing name after the type was changed', async () => {
+    await choose('a.pdf', 'b.pdf');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
+    fireEvent.change(row('a.pdf').getByLabelText(/^Document name/), { target: { value: '' } });
+    submit('Upload 2 files');
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
+    expect(row('a.pdf').getByText('Enter a name')).toBeTruthy();
+    expect(screen.getByText('Some files need more details.')).toBeTruthy();
   });
 
   it('moves focus to the next file after removing one', async () => {
