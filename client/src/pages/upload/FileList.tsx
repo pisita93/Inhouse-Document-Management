@@ -6,6 +6,7 @@ import { FileTypeIcon } from '../../components/ui/FileTypeIcon.js';
 import type { QueueItem, QueuePatch } from '../../hooks/useUploadQueue.js';
 import { formatBytes } from '../../lib/format.js';
 import type { FileDetails, FileErrors } from './details.js';
+import { DuplicateNotice } from './DuplicateNotice.js';
 import { formatAmountInput } from './FinancialFields.js';
 
 /** The id of a row's input, so the page can move focus to the first one with an error. */
@@ -21,6 +22,7 @@ interface FileListProps {
   onUpdate: (key: string, patch: QueuePatch) => void;
   onRemove: (key: string) => void;
   onSendAgain: (key: string) => void;
+  onUploadAnyway: (key: string) => void;
 }
 
 /** The files to upload, each with its own name (and date and amount) and its progress. */
@@ -32,6 +34,7 @@ export function FileList({
   onUpdate,
   onRemove,
   onSendAgain,
+  onUploadAnyway,
 }: FileListProps) {
   function row(item: QueueItem) {
     const remove = () => onRemove(item.key);
@@ -56,6 +59,7 @@ export function FileList({
         disabled={disabled}
         onUpdate={(patch) => onUpdate(item.key, patch)}
         onRemove={remove}
+        onUploadAnyway={() => onUploadAnyway(item.key)}
       />
     );
   }
@@ -108,8 +112,8 @@ function UnsureRow({ item, disabled, onSendAgain, onRemove }: UnsureRowProps) {
     <>
       <RowHead item={item} onRemove={disabled ? undefined : onRemove} />
       <p className="dms-field__error">
-        The connection was lost at the end, so “{item.documentName}” may have arrived. Look for it
-        before you send it again.
+        The connection was lost at the end, so “{item.documentName}” may have arrived. Send it again
+        to check: a file that is stored already isn&apos;t stored twice.
       </p>
       <div className="upload-row__actions">
         <Link to="/" target="_blank" rel="noopener" className={buttonClass('secondary', 'sm')}>
@@ -145,6 +149,7 @@ interface PendingRowProps {
   disabled: boolean;
   onUpdate: (patch: QueuePatch) => void;
   onRemove: () => void;
+  onUploadAnyway: () => void;
 }
 
 function PendingRow({
@@ -154,6 +159,7 @@ function PendingRow({
   disabled,
   onUpdate,
   onRemove,
+  onUploadAnyway,
 }: PendingRowProps) {
   const { file, key } = item;
   const label = (text: string) => (
@@ -211,7 +217,16 @@ function PendingRow({
           </>
         )}
       </fieldset>
-      <RowState item={item} />
+      {item.state.kind === 'duplicate' ? (
+        <DuplicateNotice
+          copy={item.state.copy}
+          fileName={file.name}
+          disabled={disabled}
+          onUploadAnyway={onUploadAnyway}
+        />
+      ) : (
+        <RowState item={item} />
+      )}
     </>
   );
 }

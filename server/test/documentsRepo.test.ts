@@ -20,6 +20,7 @@ const baseInvoice: DocumentRowInput = {
   originalName: 'aws-jan.pdf',
   mimeType: 'application/pdf',
   sizeBytes: 1024,
+  fileHash: 'not-read',
   createdAt: '2026-01-20T10:00:00.000Z',
 };
 

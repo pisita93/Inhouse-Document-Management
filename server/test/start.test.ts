@@ -8,6 +8,7 @@ import { loadConfig, type AppConfig } from '../src/config.js';
 import { openDatabase } from '../src/db/connection.js';
 import { createDocumentsRepo } from '../src/db/documentsRepo.js';
 import { runMigrations } from '../src/db/migrations.js';
+import { logger } from '../src/logger.js';
 import { startServer, type RunningServer } from '../src/start.js';
 import { createFileStore } from '../src/storage/fileStore.js';
 import { addDocument, CREATED_AT, uuid } from './backupHelpers.js';
@@ -32,6 +33,7 @@ afterEach(async () => {
   await running?.stop();
   running = undefined;
   vi.useRealTimers();
+  vi.restoreAllMocks();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -63,6 +65,26 @@ async function addDeletedDocument(cfg: AppConfig, days: number): Promise<string>
   repo.softDelete(uuid(1), 'a-user', new Date(START.getTime() - days * DAY).toISOString());
   db.close();
   return store.derivePath(uuid(1), 'pdf', CREATED_AT);
+}
+
+/** Adds documents from before the duplicate check: their files haven't been read yet. */
+async function addUnreadDocuments(cfg: AppConfig, count: number): Promise<void> {
+  const db = openDatabase(cfg.dbPath);
+  runMigrations(db);
+  const env = { repo: createDocumentsRepo(db), store: createFileStore(cfg.fileRoot) };
+  for (let n = 1; n <= count; n += 1) await addDocument(env, { id: uuid(n) });
+  db.prepare('UPDATE documents SET file_hash = NULL').run();
+  db.close();
+}
+
+function countUnread(cfg: AppConfig): number {
+  const db = openDatabase(cfg.dbPath);
+  try {
+    const sql = 'SELECT COUNT(*) AS c FROM documents WHERE file_hash IS NULL';
+    return (db.prepare(sql).get() as { c: number }).c;
+  } finally {
+    db.close();
+  }
 }
 
 function countDocuments(cfg: AppConfig): number {
@@ -136,6 +158,26 @@ describe('startServer', () => {
     vi.advanceTimersByTime(2 * HOUR);
     await settle();
     expect(fs.readdirSync(tmp)).toEqual(['data']);
+  });
+
+  it('reads the files of earlier documents for the duplicate check', async () => {
+    const cfg = config();
+    await addUnreadDocuments(cfg, 2);
+    running = await startServer(cfg);
+    await settle(() => countUnread(cfg) === 0, 4000);
+    expect(countUnread(cfg)).toBe(0);
+  });
+
+  it('stop() ends that reading before the database closes', async () => {
+    const cfg = config();
+    await addUnreadDocuments(cfg, 200);
+    const logged = [vi.spyOn(logger, 'error'), vi.spyOn(logger, 'warn')];
+    const { stop } = await startServer(cfg);
+    await stop();
+    await settle();
+
+    expect(countUnread(cfg)).toBeGreaterThan(0);
+    for (const log of logged) expect(log).not.toHaveBeenCalled();
   });
 
   it('stop() ends the timers and closes the database, also when called twice', async () => {

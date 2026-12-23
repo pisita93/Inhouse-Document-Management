@@ -13,10 +13,17 @@ import { FileTypeIcon } from '../components/ui/FileTypeIcon.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useLeaveGuard } from '../hooks/useLeaveGuard.js';
-import { useUploadQueue, isPending, type QueuePatch } from '../hooks/useUploadQueue.js';
+import {
+  useUploadQueue,
+  isPending,
+  type QueueItem,
+  type QueuePatch,
+  type ToMeta,
+} from '../hooks/useUploadQueue.js';
 import { MAX_FILES, stripExtension } from '../lib/acceptedFiles.js';
 import { errorMessage } from '../lib/errors.js';
 import { formatBytes, todayISO } from '../lib/format.js';
+import { isAnswerLost, storedCopyFrom, type StoredCopy } from '../lib/uploadErrors.js';
 import type { UploadProgress as Progress } from '../lib/xhrUpload.js';
 import { CURRENCIES, type CategoryDTO, type Currency } from '../types.js';
 import {
@@ -26,6 +33,7 @@ import {
   type FileDetails,
   type FileErrors,
 } from './upload/details.js';
+import { DuplicateNotice } from './upload/DuplicateNotice.js';
 import { FileList, fieldId, removeId } from './upload/FileList.js';
 import { FinancialFields } from './upload/FinancialFields.js';
 import { QueueActions } from './upload/QueueActions.js';
@@ -33,6 +41,8 @@ import './upload/upload.css';
 
 const SHORT_NOTE_MAX = 30;
 const DROPZONE_ID = 'upload-dropzone';
+const ANSWER_LOST =
+  "The file may have arrived. Press Upload again to check: a file that is stored already isn't stored twice.";
 
 const omit = (errors: FileErrors, fields: Array<keyof FileDetails>): FileErrors =>
   Object.fromEntries(
@@ -70,8 +80,10 @@ export function UploadPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<StoredCopy | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   // One file keeps the short form; the list is for two or more.
   const queue = useUploadQueue();
@@ -150,12 +162,12 @@ export function UploadPage() {
     queue.remove(key);
   }
 
-  async function uploadAll() {
+  /** Checks the details of these rows and the shared ones, and sends them if all is well. */
+  async function sendRows(rows: QueueItem[], send: (rowToMeta: ToMeta) => Promise<void>) {
     const shared = { ...form, tagNames };
-    const pending = queue.items.filter(isPending);
-    const errors = Object.fromEntries(pending.map((i) => [i.key, checkFile(i, showFinancials)]));
+    const errors = Object.fromEntries(rows.map((i) => [i.key, checkFile(i, showFinancials)]));
     setRowErrors(errors);
-    for (const { key } of pending) {
+    for (const { key } of rows) {
       const [field] = Object.keys(errors[key]!) as Array<keyof FileDetails>;
       if (!field) continue;
       document.getElementById(fieldId(key, field))?.focus();
@@ -166,7 +178,13 @@ export function UploadPage() {
       setServerError(problem);
       return;
     }
-    await queue.start((item) => toMeta(shared, item, showFinancials));
+    await send((item) => toMeta(shared, item, showFinancials));
+  }
+
+  async function uploadRowAnyway(key: string) {
+    setServerError(null);
+    const rows = queue.items.filter((i) => i.key === key);
+    await sendRows(rows, (rowToMeta) => queue.uploadAnyway(key, rowToMeta));
   }
 
   /** Enter in a text box would send the whole list, before its other names are filled in. */
@@ -176,13 +194,20 @@ export function UploadPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (isBatch) {
+      setServerError(null);
+      setNotice(null);
+      await sendRows(queue.items.filter(isPending), queue.start);
+      return;
+    }
+    await uploadOne(false);
+  }
+
+  async function uploadOne(allowDuplicate: boolean) {
     setServerError(null);
     setNotice(null);
     setFieldErrors({});
-    if (isBatch) {
-      await uploadAll();
-      return;
-    }
+    setDuplicate(null);
     if (!file) {
       setServerError('Choose a file to upload.');
       return;
@@ -192,22 +217,33 @@ export function UploadPage() {
       setFieldErrors({ amountMajor });
       return;
     }
-    const meta = toMeta({ ...form, tagNames }, form, showFinancials);
+    const details = toMeta({ ...form, tagNames }, form, showFinancials);
+    const meta = allowDuplicate ? { ...details, allowDuplicate } : details;
 
     const controller = new AbortController();
     abortRef.current = controller;
     setSubmitting(true);
     setProgress(null);
+    let isSent = false;
     try {
       const dto = await api.upload(file, meta, {
-        onProgress: setProgress,
+        onProgress: (p) => {
+          isSent = p.percent === 100;
+          setProgress(p);
+        },
         signal: controller.signal,
       });
-      exitTo(`/documents/${dto.id}`);
+      if (dto?.id) exitTo(`/documents/${dto.id}`);
+      else setServerError(ANSWER_LOST);
     } catch (err) {
       const apiErr = err as { code?: string; fields?: Record<string, string> };
+      const copy = storedCopyFrom(err);
       if (apiErr.code === 'ABORTED') {
         setNotice('Upload cancelled. Your details are kept, so you can try again.');
+      } else if (copy) {
+        setDuplicate(copy);
+      } else if (isAnswerLost(err, isSent)) {
+        setServerError(ANSWER_LOST);
       } else {
         if (apiErr.fields) setFieldErrors(apiErr.fields);
         setServerError(errorMessage(err));
@@ -219,10 +255,22 @@ export function UploadPage() {
     }
   }
 
+  function uploadOneAnyway() {
+    // The details may have been changed since; the browser only checks them on Upload.
+    if (formRef.current?.reportValidity()) void uploadOne(true);
+  }
+
+  function dropFile() {
+    setFile(null);
+    setDuplicate(null);
+    setServerError(null);
+  }
+
   return (
     <>
       <PageHeader title="Upload document" breadcrumb={[{ label: 'Documents', to: '/' }]} />
       <form
+        ref={formRef}
         className={`dms-page upload-layout${isBatch ? ' upload-layout--list' : ''}`}
         onSubmit={onSubmit}
         onKeyDown={onKeyDown}
@@ -237,6 +285,7 @@ export function UploadPage() {
               onUpdate={updateRow}
               onRemove={removeRow}
               onSendAgain={queue.sendAgain}
+              onUploadAnyway={(key) => void uploadRowAnyway(key)}
             />
           )}
           {file ? (
@@ -249,7 +298,7 @@ export function UploadPage() {
               <Button
                 size="sm"
                 icon={<RefreshCw size={14} aria-hidden />}
-                onClick={() => setFile(null)}
+                onClick={dropFile}
                 disabled={submitting}
               >
                 Choose another file
@@ -396,6 +445,15 @@ export function UploadPage() {
             <p role="alert" className="dms-alert dms-alert--danger">
               {serverError}
             </p>
+          )}
+          {duplicate && (
+            <div role="alert">
+              <DuplicateNotice
+                copy={duplicate}
+                disabled={submitting}
+                onUploadAnyway={uploadOneAnyway}
+              />
+            </div>
           )}
           {notice && (
             <p role="status" className="dms-muted">

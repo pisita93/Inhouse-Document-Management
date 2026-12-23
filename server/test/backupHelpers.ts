@@ -31,6 +31,7 @@ export async function addDocument(env: Env, opts: AddDocumentOptions): Promise<v
       originalName: 'original.pdf',
       mimeType: 'application/pdf',
       sizeBytes: opts.sizeBytes ?? bytes?.length ?? 5,
+      fileHash: 'not-read',
       createdAt: CREATED_AT,
     },
     categoryId: null,

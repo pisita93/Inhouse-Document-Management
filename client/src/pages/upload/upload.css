@@ -123,6 +123,21 @@
   flex-wrap: wrap;
   gap: var(--dms-space-2);
 }
+.duplicate-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dms-space-2) var(--dms-space-3);
+}
+.duplicate-notice p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.duplicate-notice a {
+  text-decoration: underline;
+}
 .upload-row__name {
   grid-column: 1 / -1;
 }

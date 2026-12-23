@@ -28,6 +28,7 @@ const doc = (id: string, originalName: string): DocumentRowInput => ({
   originalName,
   mimeType: 'application/pdf',
   sizeBytes: 100,
+  fileHash: 'not-read',
   createdAt: T0,
 });
 

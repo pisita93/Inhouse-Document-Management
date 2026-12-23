@@ -8,6 +8,7 @@ const meta = (overrides: Record<string, unknown> = {}) => ({
   invoiceDate: '2026-01-15',
   amount: 100,
   currency: 'THB',
+  allowDuplicate: true, // the tests store one file many times
   ...overrides,
 });
 
@@ -65,7 +66,10 @@ describe('GET /api/documents', () => {
     // Contract — no financial fields
     await request(env.app)
       .post('/api/documents')
-      .field('metadata', JSON.stringify({ documentName: 'NDA', type: 'contract' }))
+      .field(
+        'metadata',
+        JSON.stringify({ documentName: 'NDA', type: 'contract', allowDuplicate: true }),
+      )
       .attach('file', env.fixtures.PDF_MIN, 'nda.pdf');
 
     const upRes = await request(env.app).get(

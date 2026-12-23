@@ -47,6 +47,8 @@ export const DocumentCreateSchema = z.object({
   currency: z.enum(CURRENCIES).optional(),
   shortNote: z.string().max(30).optional(),
   note: z.string().max(2000).optional(),
+  /** Store the file even if another document has it already. Not saved. */
+  allowDuplicate: z.boolean().optional(),
 });
 export type DocumentCreate = z.infer<typeof DocumentCreateSchema>;
 

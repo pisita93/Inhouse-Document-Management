@@ -35,6 +35,7 @@ describe('POST /api/maintenance/orphans/sweep', () => {
           originalName: 'k.pdf',
           mimeType: 'application/pdf',
           sizeBytes: 5,
+          fileHash: 'not-read',
           createdAt: '2026-01-01T00:00:00.000Z',
         },
         categoryId: null,
@@ -82,7 +83,7 @@ describe('POST /api/maintenance/orphans/sweep', () => {
       for (const name of ['v2.pdf', 'v3.pdf']) {
         await request(env.app)
           .post(`/api/documents/${up.body.id}/file`)
-          .attach('file', env.fixtures.PDF_MIN, name);
+          .attach('file', Buffer.concat([env.fixtures.PDF_MIN, Buffer.from(name)]), name);
       }
       // v1's stem is the document id; v2 and v3 have fresh stems the old id-based
       // sweep didn't know about. Backdate them all past the minimum age.
@@ -121,6 +122,7 @@ describe('POST /api/maintenance/file-names/repair', () => {
         originalName: garble(THAI),
         mimeType: 'application/pdf',
         sizeBytes: 5,
+        fileHash: 'not-read',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
       categoryId: null,
@@ -265,6 +267,7 @@ describe('POST /api/maintenance/file-names/repair', () => {
               originalName: garble(THAI),
               mimeType: 'application/pdf',
               sizeBytes: 5,
+              fileHash: 'not-read',
               createdAt: '2026-01-01T00:00:00.000Z',
             },
             categoryId: null,

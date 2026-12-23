@@ -200,7 +200,7 @@ export function useUploadQueue(): {
 
 ### Task 9: Background reading and search
 
-**Files:** Create `migrations/010_document_text.sql`, `server/src/db/textRepo.ts`, `server/src/text/worker.ts`; modify `documentsRepo.ts`, `routes/documents.ts`, `index.ts`, `shared/schemas.ts`. Test: `server/test/textWorker.test.ts`, `server/test/search.test.ts`.
+**Files:** Create `migrations/<next free number>_document_text.sql`, `server/src/db/textRepo.ts`, `server/src/text/worker.ts`; modify `documentsRepo.ts`, `routes/documents.ts`, `index.ts`, `shared/schemas.ts`. Test: `server/test/textWorker.test.ts`, `server/test/search.test.ts`.
 
 ```sql
 CREATE TABLE document_text (

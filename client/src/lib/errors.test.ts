@@ -27,6 +27,15 @@ describe('errorMessage', () => {
     );
   });
 
+  it('words the refusal of a file that is stored already', () => {
+    expect(errorMessage({ code: 'SAME_FILE', message: 'x' })).toBe(
+      'This is the file the document already has.',
+    );
+    expect(errorMessage({ code: 'DUPLICATE_FILE', message: 'x' })).toBe(
+      'This file is already stored.',
+    );
+  });
+
   it('uses a context-specific override when given', () => {
     expect(
       errorMessage(

@@ -10,6 +10,7 @@ import { requireUser } from '../auth/types.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import { decodeOriginalName } from '../lib/fileNames.js';
+import { hashBuffer } from '../storage/fileHash.js';
 import { sendStoredFile } from './fileResponse.js';
 import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.js';
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
@@ -58,6 +59,20 @@ function assertValidCategory(categoryId: string | null, deps: Deps): void {
   }
 }
 
+function assertNotStoredYet(fileHash: string, deps: Deps): void {
+  const copy = deps.repo.findByHash(fileHash);
+  if (!copy) return;
+  throw new ApiError(409, 'DUPLICATE_FILE', 'this file is already stored', {
+    documentId: copy.id,
+    documentName: copy.documentName,
+  });
+}
+
+function assertOtherFile(id: string, fileHash: string, deps: Deps): void {
+  if (!deps.repo.hasFile(id, fileHash)) return;
+  throw new ApiError(409, 'SAME_FILE', 'the document already has this file');
+}
+
 export function documentsRouter(deps: Deps): Router {
   const { repo, store } = deps;
   const r = Router();
@@ -94,6 +109,9 @@ export function documentsRouter(deps: Deps): Router {
 
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
 
+        const fileHash = await hashBuffer(file.buffer);
+        if (!meta.allowDuplicate) assertNotStoredYet(fileHash, deps);
+
         const id = uuidv4();
         const uploadedAt = new Date();
         const now = uploadedAt.toISOString();
@@ -115,11 +133,14 @@ export function documentsRouter(deps: Deps): Router {
           originalName: decodeOriginalName(file.originalname),
           mimeType: mime,
           sizeBytes: file.size,
+          fileHash,
           createdAt: now,
         };
 
         let dto;
         try {
+          // Again, in case the same file arrived meanwhile. Nothing may be awaited before the insert.
+          if (!meta.allowDuplicate) assertNotStoredYet(fileHash, deps);
           dto = repo.insertWithRelations({
             dto: rowInput,
             categoryId: meta.categoryId ?? null,
@@ -155,6 +176,8 @@ export function documentsRouter(deps: Deps): Router {
         const file = (req as Request & { file?: Express.Multer.File }).file;
         if (!file) throw new ApiError(400, 'VALIDATION', 'file is required');
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
+        const fileHash = await hashBuffer(file.buffer);
+        assertOtherFile(id, fileHash, deps);
 
         // New files go in the document's created_at folder, next to its other versions.
         const stem = uuidv4();
@@ -162,6 +185,8 @@ export function documentsRouter(deps: Deps): Router {
 
         let replaced;
         try {
+          // Again, in case the same file arrived meanwhile. Nothing may be awaited before the change.
+          assertOtherFile(id, fileHash, deps);
           replaced = deps.fileVersionsRepo.replaceFile(
             id,
             {
@@ -169,6 +194,7 @@ export function documentsRouter(deps: Deps): Router {
               originalName: decodeOriginalName(file.originalname),
               mimeType: mime,
               sizeBytes: file.size,
+              fileHash,
             },
             new Date().toISOString(),
             requireUser(req).id,

@@ -19,6 +19,7 @@ import { startPurgeSchedule } from './bin/purge.js';
 import { startBackupSchedule } from './backup/schedule.js';
 import { createBackupService } from './backup/service.js';
 import { createFileStore } from './storage/fileStore.js';
+import { startHashBackfill, type HashBackfill } from './storage/hashBackfill.js';
 import { buildApp } from './app.js';
 import { ensureAccounts } from './auth/bootstrap.js';
 
@@ -29,7 +30,7 @@ export interface StartOptions {
 export interface RunningServer {
   /** The real port, also when the configured one is 0. */
   port: number;
-  /** Stops the timers, then the server, then closes the database. Safe to call twice. */
+  /** Stops the timers and the background reading, then the server, then closes the database. Safe to call twice. */
   stop(): Promise<void>;
 }
 
@@ -107,15 +108,25 @@ async function startWithDatabase(
     startPurgeSchedule({ repo, fileVersionsRepo, store }),
     ...(backup ? [startBackupSchedule(backup)] : []),
   ];
+  const backfill = startHashBackfill({ repo, store });
   let stopping: Promise<void> | undefined;
   return {
     port,
-    stop: () => (stopping ??= stopAll(stopTimers, server, db)),
+    stop: () => (stopping ??= stopAll({ stopTimers, backfill, server, db })),
   };
 }
 
-async function stopAll(stopTimers: Array<() => void>, server: Server, db: DB): Promise<void> {
+interface Running {
+  stopTimers: Array<() => void>;
+  backfill: HashBackfill;
+  server: Server;
+  db: DB;
+}
+
+async function stopAll({ stopTimers, backfill, server, db }: Running): Promise<void> {
   for (const stopTimer of stopTimers) stopTimer();
+  backfill.stop();
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  await backfill.done;
   db.close();
 }

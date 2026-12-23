@@ -1,9 +1,8 @@
-import { test, expect } from './test-helpers';
-import path from 'node:path';
+import { test, expect, samplePdf } from './test-helpers';
 
 async function uploadOne(page: import('@playwright/test').Page, name: string) {
   await page.goto('/upload');
-  await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+  await page.setInputFiles('input[type=file]', samplePdf(name));
   await page.getByLabel('Document Name').fill(name);
   await page.getByLabel('Invoice Date').fill('2026-04-15');
   await page.getByLabel('Amount').fill('1.00');

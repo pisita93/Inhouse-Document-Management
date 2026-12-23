@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
 
 /** Splits a stored filename ('<stem>.<ext>') into its stem and extension. */
 export function splitFilename(filename: string): { stem: string; ext: string } {
@@ -27,7 +28,7 @@ export function createFileStore(root: string) {
     await fsp.writeFile(full, bytes);
   }
 
-  function openStream(stem: string, ext: string, createdAt: string): NodeJS.ReadableStream {
+  function openStream(stem: string, ext: string, createdAt: string): Readable {
     return createReadStream(derivePath(stem, ext, createdAt));
   }
 

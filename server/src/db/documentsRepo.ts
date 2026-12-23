@@ -43,6 +43,22 @@ export interface DocumentRowInput {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
+  /** SHA-256 (hex) of the file. */
+  fileHash: string;
+  createdAt: string;
+}
+
+/** A document that has a certain file already. */
+export interface StoredCopy {
+  id: string;
+  documentName: string;
+}
+
+/** A document whose file hasn't been read for the duplicate check yet. */
+export interface UnhashedDocument {
+  rowid: number;
+  id: string;
+  filename: string;
   createdAt: string;
 }
 
@@ -111,15 +127,29 @@ export function createDocumentsRepo(db: DB) {
     INSERT INTO documents (
       id, document_name, type, category_id, document_date, invoice_date, amount, currency,
       short_note, note,
-      filename, original_name, mime_type, size_bytes, created_at
+      filename, original_name, mime_type, size_bytes, file_hash, created_at
     ) VALUES (
       @id, @documentName, @type, @categoryId, @documentDate, @invoiceDate, @amount, @currency,
       @shortNote, @note,
-      @filename, @originalName, @mimeType, @sizeBytes, @createdAt
+      @filename, @originalName, @mimeType, @sizeBytes, @fileHash, @createdAt
     )
   `);
 
   const getStmt = db.prepare(`SELECT * FROM documents WHERE id = ? AND deleted_at IS NULL`);
+  const findByHashStmt = db.prepare(
+    `SELECT id, document_name AS documentName FROM documents
+      WHERE file_hash = ? AND deleted_at IS NULL ORDER BY created_at, rowid LIMIT 1`,
+  );
+  const hasFileStmt = db.prepare(
+    `SELECT 1 FROM documents WHERE id = ? AND file_hash = ? AND deleted_at IS NULL`,
+  );
+  const nextUnhashedStmt = db.prepare(
+    `SELECT rowid, id, filename, created_at AS createdAt FROM documents
+      WHERE file_hash IS NULL AND rowid > ? ORDER BY rowid LIMIT 1`,
+  );
+  const setHashStmt = db.prepare(
+    `UPDATE documents SET file_hash = ? WHERE id = ? AND filename = ?`,
+  );
   const softDeleteStmt = db.prepare(
     `UPDATE documents SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`,
   );
@@ -313,6 +343,7 @@ export function createDocumentsRepo(db: DB) {
           originalName: input.dto.originalName,
           mimeType: input.dto.mimeType,
           sizeBytes: input.dto.sizeBytes,
+          fileHash: input.dto.fileHash,
           createdAt: input.dto.createdAt,
         });
 
@@ -345,6 +376,26 @@ export function createDocumentsRepo(db: DB) {
       const row = getStmt.get(id) as DocumentRow | undefined;
       if (!row) return null;
       return attachJoins([row])[0] ?? null;
+    },
+
+    /** The oldest document whose current file has this hash, those in the recycle bin left out. */
+    findByHash(hash: string): StoredCopy | null {
+      return (findByHashStmt.get(hash) as StoredCopy | undefined) ?? null;
+    },
+
+    /** Whether this is the document's current file. */
+    hasFile(id: string, hash: string): boolean {
+      return hasFileStmt.get(id, hash) !== undefined;
+    },
+
+    /** The next document without a hash, those in the recycle bin included: they can come back. */
+    nextUnhashed(afterRowid: number): UnhashedDocument | null {
+      return (nextUnhashedStmt.get(afterRowid) as UnhashedDocument | undefined) ?? null;
+    },
+
+    /** Saves the hash of `filename`. False if that isn't the document's current file any more. */
+    setHash(id: string, filename: string, hash: string): boolean {
+      return setHashStmt.run(hash, id, filename).changes > 0;
     },
 
     list(q: ListQuery): ListResult {

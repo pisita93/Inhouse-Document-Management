@@ -66,6 +66,7 @@ async function seed(api: APIRequestContext): Promise<string> {
       ...doc,
       categoryId: doc.amount ? category.id : null,
       ...(doc.amount ? { currency: 'THB' } : {}),
+      allowDuplicate: true, // every document has the same file
     };
     const res = await api.post('/api/documents', {
       multipart: {

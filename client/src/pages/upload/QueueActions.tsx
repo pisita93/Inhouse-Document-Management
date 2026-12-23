@@ -5,11 +5,12 @@ import { isPending, type QueueState, type UploadQueue } from '../../hooks/useUpl
 
 function summary({ items }: UploadQueue): string {
   const count = (kind: QueueState['kind']) => items.filter((i) => i.state.kind === kind).length;
-  const [failed, unsure] = [count('failed'), count('unsure')];
+  const [failed, unsure, duplicate] = [count('failed'), count('unsure'), count('duplicate')];
   return [
     `${count('done')} of ${items.length} uploaded`,
     failed > 0 ? `${failed} failed` : '',
     unsure > 0 ? `${unsure} to check` : '',
+    duplicate > 0 ? `${duplicate} already stored` : '',
   ]
     .filter(Boolean)
     .join(', ');
