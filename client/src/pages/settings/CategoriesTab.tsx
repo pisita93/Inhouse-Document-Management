@@ -61,20 +61,24 @@ export function CategoriesTab() {
           Create one to start grouping documents.
         </EmptyState>
       ) : (
-        <table className="dms-table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col" className="is-num">
+        <table role="table" className="dms-table settings-table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">
+                Name
+              </th>
+              <th role="columnheader" scope="col" className="is-num">
                 Sort order
               </th>
-              <th scope="col">Status</th>
-              <th scope="col" className="is-actions">
+              <th role="columnheader" scope="col">
+                Status
+              </th>
+              <th role="columnheader" scope="col" className="is-actions">
                 <span className="dms-visually-hidden">Actions</span>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {creating && (
               <NewCategoryRow
                 initialSortOrder={nextSortOrder(items)}
@@ -138,7 +142,7 @@ function CategoryFields({
 }) {
   return (
     <>
-      <td>
+      <td role="cell">
         <input
           className="dms-input"
           aria-label="Category name"
@@ -148,7 +152,7 @@ function CategoryFields({
           onChange={(e) => onChange({ ...value, name: e.target.value })}
         />
       </td>
-      <td className="is-num">
+      <td role="cell" className="is-num" data-label="Sort order">
         <input
           type="number"
           className="dms-input settings-sort-input"
@@ -176,10 +180,12 @@ function NewCategoryRow({
     if (value.name.trim()) onCreate({ ...value, name: value.name.trim() });
   };
   return (
-    <tr className="settings-row--editing">
+    <tr role="row" className="settings-row--editing">
       <CategoryFields value={value} onChange={setValue} autoFocus />
-      <td className="dms-muted">New</td>
-      <td className="is-actions">
+      <td role="cell" className="dms-muted">
+        New
+      </td>
+      <td role="cell" className="is-actions">
         <Button size="sm" variant="primary" onClick={() => submit()}>
           Create
         </Button>
@@ -204,15 +210,15 @@ function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
 
   if (editing) {
     return (
-      <tr className="settings-row--editing">
+      <tr role="row" className="settings-row--editing">
         <CategoryFields value={value} onChange={setValue} autoFocus />
-        <td>
+        <td role="cell">
           <StatusCell disabledAt={item.disabledAt} />
         </td>
-        <td className="is-actions">
+        <td role="cell" className="is-actions">
           <Button
             size="sm"
-            variant="primary"
+            variant="secondary"
             onClick={async () => {
               if (await onSave(value)) setEditing(false);
             }}
@@ -235,13 +241,15 @@ function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
   }
 
   return (
-    <tr className={item.disabledAt ? 'settings-row--disabled' : undefined}>
-      <td>{item.name}</td>
-      <td className="is-num dms-mono">{item.sortOrder}</td>
-      <td>
+    <tr role="row" className={item.disabledAt ? 'settings-row--disabled' : undefined}>
+      <td role="cell">{item.name}</td>
+      <td role="cell" className="is-num dms-mono" data-label="Sort order">
+        {item.sortOrder}
+      </td>
+      <td role="cell">
         <StatusCell disabledAt={item.disabledAt} />
       </td>
-      <td className="is-actions">
+      <td role="cell" className="is-actions">
         <IconAction
           icon={<Pencil size={15} aria-hidden />}
           label={`Edit ${item.name}`}

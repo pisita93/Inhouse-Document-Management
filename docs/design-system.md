@@ -11,6 +11,7 @@ The look comes from the owner's Personal Standard Design System. `client/src/sty
 - **Few frames:** white cards with a thin line on light grey, no shadow. Only what floats has a shadow: dialogs, the filter panel, suggestions, the bar for selected documents.
 - **Kinds of files are letters**, not colours: PDF, DOC, XLS, PPT, TXT, IMG, AUD, VID, FILE.
 - **Text** is at least 13 px, without negative letter spacing: it makes Thai vowels and tone marks collide. A document name has a line height of at least 1.4.
+- **Tables on a phone** become rows of a name with its values below. Their elements have explicit `role`s, because a changed `display` takes away the table's meaning for screen readers.
 - **Touch:** controls are 48 px high below 768 px and 44 px on wider touch screens.
 
 ## Buttons

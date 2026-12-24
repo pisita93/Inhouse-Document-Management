@@ -87,6 +87,11 @@ files from the owner. Until then, five more, each released on its own
 4. ✅ **Scan papers with the phone.** Several photos become one PDF.
 5. **Permissions.** Admins and members, and categories only chosen people can see.
 
+Before the fifth: ✅ **a new look** for computer and phone, in the owner's own
+design standard, with a side menu, a bottom bar on the phone and a clearer page
+for documents and uploads
+([plan](./superpowers/plans/2026-12-24-redesign.md), [rules](./design-system.md)).
+
 ## Backlog — Unscheduled
 
 - **Ask your documents.** Answers with links to their sources, from a model in LM

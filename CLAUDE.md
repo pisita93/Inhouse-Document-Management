@@ -38,7 +38,7 @@ Full `npm test` occasionally prints a spurious tinypool "Worker exited unexpecte
 Single npm package with three TypeScript roots sharing one `node_modules`:
 
 - **`server/src/`** — Express API. `index.ts` reads the environment and handles signals; `start.ts` wires the real deps, starts the clean-up and backup timers, and returns `stop()`; `app.ts` exports `buildApp(deps: AppDeps)` taking repos and the file store as injected dependencies — integration tests build the app with an in-memory/temp setup instead of mocking HTTP.
-- **`client/src/`** — React 18 + react-router. `api.ts` is the single fetch wrapper for all server calls (uploads go through `lib/xhrUpload.ts` for progress and cancel); pages under `pages/` (page-specific pieces in `pages/<page>/`), shared pieces under `components/`, building blocks under `components/ui/`, pure helpers under `lib/`. Routes: `/` Browse, `/upload`, `/documents/:id`, `/settings/:tab?`; `/browse` redirects to `/`. Browse filter state lives in the URL (`lib/browseQuery.ts`).
+- **`client/src/`** — React 18 + react-router. `api.ts` is the single fetch wrapper for all server calls (uploads go through `lib/xhrUpload.ts` for progress and cancel); pages under `pages/` (page-specific pieces in `pages/<page>/`), shared pieces under `components/`, building blocks under `components/ui/`, pure helpers under `lib/`. Routes: `/` Browse, `/upload`, `/documents/:id`, `/settings/:tab?`; `/browse` redirects to `/`. Browse filter state lives in the URL (`lib/browseQuery.ts`). `components/AppShell.tsx` is the frame of every page: a side menu with the categories from 1024 px, a bottom bar below that. Layouts change at 768, 1024 and 1280 px, with two small adjustments at 600 px.
 - **`shared/`** — Zod schemas (`shared/schemas.ts`) used by both server routes (request validation) and client (types). Imported via the `@shared` alias (configured in vite/vitest configs and tsconfigs).
 
 Server layering: route (`routes/*.ts`, Zod-validates input) → repo (`db/*Repo.ts`, factory functions over better-sqlite3, fully synchronous) → SQLite. File bytes live on disk under `DATA_DIR/file` via `storage/fileStore.ts`; metadata in `DATA_DIR/db/receipts.db`. Errors flow to `middleware/errorHandler.ts` as `{ error: { code, message } }`.
@@ -67,6 +67,7 @@ E2E (`e2e/`): Playwright boots the **compiled** server (`server/dist`) with a te
 
 ## UI conventions
 
+- The look follows the owner's own design standard; read `docs/design-system.md` before changing it. Colours are only in `client/src/styles/theme.css`, a copy of that standard.
 - Styles use the `--dms-*` tokens in `client/src/styles/tokens.css` and the `dms-*` classes in `components.css`. ESLint rejects inline `style` props in `client/src/**/*.tsx`.
 - Use the shared helpers in `lib/` instead of formatting by hand: `format.ts` for money, dates and bytes; `errors.ts` to turn API error codes into user-facing messages; `fieldLabels.ts` for field names.
 - Icons come from `lucide-react`; don't use emoji. Icon-only buttons need an `aria-label` that names the record ("Edit Finance"), not its id.

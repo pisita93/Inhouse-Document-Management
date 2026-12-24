@@ -72,21 +72,27 @@ export function DocumentTypesTab() {
           }}
         />
       )}
-      <table className="dms-table">
-        <thead>
-          <tr>
-            <th scope="col">Type</th>
-            <th scope="col">Financial fields</th>
-            <th scope="col" className="is-num">
+      <table role="table" className="dms-table settings-table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              Type
+            </th>
+            <th role="columnheader" scope="col">
+              Financial fields
+            </th>
+            <th role="columnheader" scope="col" className="is-num">
               Sort order
             </th>
-            <th scope="col">Status</th>
-            <th scope="col" className="is-actions">
+            <th role="columnheader" scope="col">
+              Status
+            </th>
+            <th role="columnheader" scope="col" className="is-actions">
               <span className="dms-visually-hidden">Actions</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {items.map((t) => (
             <TypeRow
               key={t.id}
@@ -117,9 +123,12 @@ function TypeRow({ item, onSave, onToggle }: TypeRowProps) {
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(item.label);
 
+  const viewClass = item.disabledAt ? 'settings-row--disabled' : undefined;
+  const rowClass = editing ? 'settings-row--editing' : viewClass;
+
   return (
-    <tr className={item.disabledAt ? 'settings-row--disabled' : undefined}>
-      <td>
+    <tr role="row" className={rowClass}>
+      <td role="cell">
         {editing ? (
           <input
             className="dms-input"
@@ -135,23 +144,25 @@ function TypeRow({ item, onSave, onToggle }: TypeRowProps) {
           </span>
         )}
       </td>
-      <td>
+      <td role="cell" data-label="Financial fields">
         <span className="settings-locked" title={LOCKED_HINT}>
           {item.requiresFinancial ? 'Yes' : 'No'}
           <Lock size={12} aria-hidden />
           <span className="dms-visually-hidden">({LOCKED_HINT})</span>
         </span>
       </td>
-      <td className="is-num dms-mono">{item.sortOrder}</td>
-      <td>
+      <td role="cell" className="is-num dms-mono" data-label="Sort order">
+        {item.sortOrder}
+      </td>
+      <td role="cell">
         <StatusCell disabledAt={item.disabledAt} />
       </td>
-      <td className="is-actions">
+      <td role="cell" className="is-actions">
         {editing ? (
           <>
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               onClick={async () => {
                 if (await onSave(label.trim())) setEditing(false);
               }}

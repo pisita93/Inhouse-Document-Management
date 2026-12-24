@@ -127,7 +127,7 @@ function TagRow({ item, onRename, onDelete }: TagRowProps) {
           <>
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               onClick={async () => {
                 if (await onRename(name.trim())) setEditing(false);
               }}

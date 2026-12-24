@@ -64,18 +64,24 @@ export function AccountsTab() {
       error={error}
     >
       <AddAccountForm onAdd={add} />
-      <table className="dms-table">
-        <thead>
-          <tr>
-            <th scope="col">Username</th>
-            <th scope="col">Status</th>
-            <th scope="col">Created</th>
-            <th scope="col" className="is-actions">
+      <table role="table" className="dms-table settings-table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              Username
+            </th>
+            <th role="columnheader" scope="col">
+              Status
+            </th>
+            <th role="columnheader" scope="col">
+              Created
+            </th>
+            <th role="columnheader" scope="col" className="is-actions">
               <span className="dms-visually-hidden">Actions</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {items.map((u) => (
             <AccountRow
               key={u.id}
@@ -129,15 +135,17 @@ function AccountRow({
 }: AccountRowProps) {
   const { username, disabled } = item;
   return (
-    <tr className={disabled ? 'settings-row--disabled' : undefined}>
-      <td>{isSelf ? `${username} (you)` : username}</td>
-      <td>
+    <tr role="row" className={disabled ? 'settings-row--disabled' : undefined}>
+      <td role="cell">{isSelf ? `${username} (you)` : username}</td>
+      <td role="cell">
         <span className={`dms-status dms-status--${disabled ? 'disabled' : 'active'}`}>
           {disabled ? 'Switched off' : 'Active'}
         </span>
       </td>
-      <td>{formatDate(item.createdAt)}</td>
-      <td className="is-actions">
+      <td role="cell" data-label="Created">
+        {formatDate(item.createdAt)}
+      </td>
+      <td role="cell" className="is-actions">
         {isSelf ? (
           <IconAction
             icon={<KeyRound size={15} aria-hidden />}

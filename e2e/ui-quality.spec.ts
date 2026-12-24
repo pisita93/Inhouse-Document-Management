@@ -260,14 +260,12 @@ test.describe('accessibility and layout', () => {
     }
   });
 
-  test('the selected settings tab is in view on a phone', async ({ page }) => {
+  test('all six settings tabs are in view on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
-    for (const tab of ['Recycle bin', 'Accounts', 'Document types']) {
-      const path = tab === 'Document types' ? '' : `/${tab.toLowerCase().replace(' ', '-')}`;
-      await page.goto(`/settings${path}`);
-      await expect(page.getByRole('tab', { name: tab, selected: true })).toBeInViewport({
-        ratio: 1,
-      });
+    await page.goto('/settings/accounts');
+    await expect(page.getByRole('tab')).toHaveCount(6);
+    for (const tab of await page.getByRole('tab').all()) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
     }
   });
 
@@ -279,6 +277,9 @@ test.describe('accessibility and layout', () => {
     const page = await context.newPage();
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    const appName = (await page.getByText('Inhouse DMS').boundingBox())!;
+    const card = (await page.locator('.sign-in__card').boundingBox())!;
+    expect(appName.y + appName.height).toBeLessThanOrEqual(card.y);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
