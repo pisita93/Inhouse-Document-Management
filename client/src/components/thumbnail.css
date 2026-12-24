@@ -5,9 +5,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--dms-radius);
+  border-radius: var(--dms-radius-sm);
   background: var(--dms-surface-sunk);
-  border: 1px solid var(--dms-line);
   overflow: hidden;
   color: var(--dms-ink-soft);
 }

@@ -160,7 +160,7 @@ function TypeRow({ item, onSave, onToggle }: TypeRowProps) {
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setLabel(item.label);
                 setEditing(false);
@@ -269,7 +269,7 @@ function NewTypeForm({
         </span>
       </label>
       <div className="settings-new-form__actions">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button variant="primary" type="submit">

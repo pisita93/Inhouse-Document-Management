@@ -183,7 +183,7 @@ function NewCategoryRow({
         <Button size="sm" variant="primary" onClick={() => submit()}>
           Create
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button size="sm" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
       </td>
@@ -221,7 +221,7 @@ function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
           </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => {
               setValue({ name: item.name, sortOrder: item.sortOrder });
               setEditing(false);

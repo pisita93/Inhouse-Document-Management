@@ -26,7 +26,7 @@
   color: var(--dms-ink-soft);
 }
 .settings-row--editing td {
-  background: var(--dms-accent-tint);
+  background: var(--dms-surface-hover);
 }
 .settings-sort-input {
   width: 88px;
@@ -57,7 +57,7 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--dms-space-4);
   padding: var(--dms-space-4) var(--dms-space-5);
-  background: var(--dms-accent-tint);
+  background: var(--dms-surface-hover);
   border-bottom: 1px solid var(--dms-line);
 }
 .settings-new-form__actions {
@@ -81,7 +81,7 @@
 }
 .settings-check input {
   margin-top: 3px;
-  accent-color: var(--dms-accent);
+  accent-color: var(--dms-primary);
 }
 .settings-check .dms-field__hint {
   display: block;

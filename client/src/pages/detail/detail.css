@@ -98,12 +98,14 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--dms-accent);
+  color: var(--dms-link);
   font-size: var(--dms-text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 .history__more:hover {
-  text-decoration: underline;
+  color: var(--dms-link-hover);
 }
 
 @media (max-width: 1023px) {

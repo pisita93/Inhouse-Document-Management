@@ -159,7 +159,7 @@ export function ReplaceFile({ doc, currentVersionNo, onReplaced }: ReplaceFilePr
                 </p>
               )}
               {notice && <p className="dms-alert">{notice}</p>}
-              <Button variant="ghost" size="sm" onClick={choose}>
+              <Button size="sm" onClick={choose}>
                 Choose another file
               </Button>
             </div>

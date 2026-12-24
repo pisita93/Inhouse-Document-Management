@@ -37,7 +37,7 @@ export function SelectionBar({ selection, onAction, onClear }: SelectionBarProps
           Download ZIP
         </a>
         <Button
-          variant="danger-ghost"
+          variant="danger-outline"
           icon={<Trash2 size={16} aria-hidden />}
           onClick={() => onAction('delete')}
         >

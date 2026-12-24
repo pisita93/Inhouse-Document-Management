@@ -136,7 +136,7 @@ function TagRow({ item, onRename, onDelete }: TagRowProps) {
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setName(item.name);
                 setEditing(false);

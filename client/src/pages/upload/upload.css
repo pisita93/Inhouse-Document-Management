@@ -33,7 +33,7 @@
   padding: var(--dms-space-3) var(--dms-space-4);
   background: var(--dms-surface);
   border: 1px solid var(--dms-line);
-  border-radius: var(--dms-radius);
+  border-radius: var(--dms-radius-card);
 }
 
 .upload-form {
@@ -107,7 +107,7 @@
   overflow-wrap: anywhere;
 }
 .upload-row__done > svg {
-  color: var(--dms-accent);
+  color: var(--dms-ok);
 }
 .upload-row__fields {
   display: grid;

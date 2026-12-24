@@ -172,7 +172,7 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
       )}
 
       <div className="detail-edit__actions">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
+        <Button variant="outline" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
         <Button variant="primary" type="submit" loading={saving}>

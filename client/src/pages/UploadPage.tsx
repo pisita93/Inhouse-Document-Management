@@ -524,7 +524,7 @@ export function UploadPage() {
             <QueueActions queue={queue} />
           ) : (
             <div className="upload-form__actions">
-              <Link to="/" className={buttonClass('ghost')}>
+              <Link to="/" className={buttonClass('outline')}>
                 Cancel
               </Link>
               <Button variant="primary" type="submit" disabled={!file} loading={submitting}>

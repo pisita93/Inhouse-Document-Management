@@ -19,7 +19,6 @@
   gap: var(--dms-space-2);
   color: #fff;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 .app-bar__brand:hover {
   text-decoration: none;
@@ -137,10 +136,10 @@
 .dms-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: var(--dms-z-modal);
   display: flex;
   align-items: flex-end;
-  background: rgb(28 29 31 / 0.4);
+  background: var(--dms-overlay);
 }
 .dms-sheet {
   width: 100%;
@@ -148,8 +147,8 @@
   display: flex;
   flex-direction: column;
   background: var(--dms-surface);
-  border-radius: 8px 8px 0 0;
-  box-shadow: var(--dms-shadow-overlay);
+  border-radius: var(--dms-radius-lg) var(--dms-radius-lg) 0 0;
+  box-shadow: var(--dms-shadow-dialog);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .dms-sheet__header {
@@ -173,8 +172,8 @@
     align-items: stretch;
   }
   .dms-sheet {
-    width: 340px;
+    width: 360px;
     max-height: none;
-    border-radius: 0;
+    border-radius: var(--dms-radius-lg) 0 0 var(--dms-radius-lg);
   }
 }

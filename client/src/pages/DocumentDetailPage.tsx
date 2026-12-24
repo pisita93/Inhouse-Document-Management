@@ -159,7 +159,7 @@ export function DocumentDetailPage() {
               </Button>
             )}
             <Button
-              variant="danger-ghost"
+              variant="danger-outline"
               icon={<Trash2 size={16} aria-hidden />}
               onClick={() => setConfirmingDelete(true)}
             >

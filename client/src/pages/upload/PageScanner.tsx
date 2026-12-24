@@ -149,7 +149,7 @@ export function PageScanner({ scan, onPdf, onCancel }: PageScannerProps) {
       )}
       <div className="upload-form__actions">
         <Button
-          variant="ghost"
+          variant="outline"
           disabled={isMaking}
           onClick={() => (pages.length + waiting > 0 ? setIsCancelling(true) : onCancel())}
         >

@@ -47,7 +47,7 @@ export function QueueActions({ queue }: { queue: UploadQueue }) {
             {queue.isCancelling ? 'Finishing this file' : 'Cancel upload'}
           </Button>
         ) : (
-          <Link to="/" className={buttonClass(isAllDone ? 'primary' : 'ghost')}>
+          <Link to="/" className={buttonClass(isAllDone ? 'primary' : 'outline')}>
             {hasStarted ? 'Go to Documents' : 'Cancel'}
           </Link>
         )}
