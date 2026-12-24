@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { BackupStatusDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
+import { NO_TAG_ID } from '../lib/browseQuery.js';
 import { BrowsePage } from './BrowsePage.js';
 import { api, categoriesApi, documentTypesApi, maintenanceApi, tagsApi } from '../api.js';
+import { SignedIn, TEST_ADMIN, TEST_MEMBER } from '../test/renderSignedIn.js';
 
 vi.mock('../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
@@ -40,6 +42,7 @@ const FINANCE_CATEGORY: CategoryDTO = {
   sortOrder: 0,
   disabledAt: null,
   createdAt: '2026-01-01',
+  isRestricted: false,
 };
 
 const Q2_TAG: TagDTO = { id: TAG_ID, name: 'q2-2026', createdAt: '2026-01-01' };
@@ -70,21 +73,25 @@ function LocationSpy() {
   return null;
 }
 
-function renderPage(url = '/') {
+function renderPage(url = '/', user = TEST_ADMIN) {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <>
-              <BrowsePage />
-              <LocationSpy />
-            </>
-          }
-        />
-        <Route path="/documents/:id" element={<p>detail page</p>} />
-      </Routes>
+      <SignedIn user={user}>
+        {' '}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+                <BrowsePage />
+                <LocationSpy />
+                <Link to="/?tag=q2-2026">Another filter</Link>
+              </>
+            }
+          />
+          <Route path="/documents/:id" element={<p>detail page</p>} />
+        </Routes>
+      </SignedIn>
     </MemoryRouter>,
   );
 }
@@ -163,6 +170,29 @@ describe('BrowsePage filters', () => {
   });
 });
 
+it('does not look at the backup for a member, who can do nothing about it', async () => {
+  renderPage('/', TEST_MEMBER);
+  await waitFor(() => expect(mockApi.list).toHaveBeenCalled());
+  expect(mockBackupStatus).not.toHaveBeenCalled();
+});
+
+it('marks a restricted category in the list and in the filter', async () => {
+  const payroll = { id: CAT_ID, name: 'Payroll', isRestricted: true };
+  mockCategories.list.mockResolvedValue({ items: [{ ...FINANCE_CATEGORY, ...payroll }] });
+  mockApi.list.mockResolvedValue({ ...emptyList, items: [doc({ category: payroll })], total: 1 });
+  renderPage();
+  const row = (await screen.findByRole('link', { name: 'Doc One' })).closest('tr')!;
+  expect(within(row).getAllByRole('img', { name: 'Restricted' }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('option', { name: 'Payroll (restricted)' }).length).toBeGreaterThan(0);
+});
+
+it('names a filter for a category the person can not see "Category"', async () => {
+  mockCategories.list.mockResolvedValue({ items: [] });
+  renderPage(`/?categoryId=${CAT_ID}`);
+  expect(await screen.findByText('No documents match')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remove filter Category' })).toBeTruthy();
+});
+
 it('warns on the Documents page when the last backup failed', async () => {
   mockBackupStatus.mockResolvedValue({ ...BACKUP_OK, lastError: { code: 'FAILED' } });
   renderPage();
@@ -199,7 +229,7 @@ describe('BrowsePage rows', () => {
       ...emptyList,
       items: [
         doc({
-          category: { id: CAT_ID, name: 'Finance' },
+          category: { id: CAT_ID, name: 'Finance', isRestricted: false },
           type: 'tax_form',
           amount: 123456,
           currency: 'THB',
@@ -225,6 +255,30 @@ describe('BrowsePage rows', () => {
     mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
     renderPage();
     expect(await screen.findByRole('img', { name: 'PDF document' })).toBeTruthy();
+  });
+
+  it('does not show everything when a tag in the address is not there', async () => {
+    renderPage('/?tag=secret');
+    expect(await screen.findByText('No documents match')).toBeTruthy();
+    expect(mockApi.list).toHaveBeenCalledTimes(1);
+    expect(lastListCall().tagIds).toEqual([NO_TAG_ID]);
+    expect(mockTags.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the tags again for a tag made since', async () => {
+    mockTags.list.mockResolvedValueOnce({ items: [] });
+    renderPage('/?tag=gone');
+    await waitFor(() => expect(mockApi.list).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: 'Another filter' }));
+    await waitFor(() => expect(mockApi.list).toHaveBeenCalledTimes(2));
+    expect(lastListCall().tagIds).toEqual([TAG_ID]);
+  });
+
+  it('says so when the tags of a filter can not be loaded', async () => {
+    mockTags.list.mockRejectedValue({ code: 'NETWORK', message: 'x' });
+    renderPage('/?tag=q2-2026');
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the server');
+    expect(mockApi.list).not.toHaveBeenCalled();
   });
 
   it('renders up to 2 tag chips with a +N more overflow', async () => {

@@ -18,6 +18,10 @@ const MESSAGES: Record<string, string> = {
   USE_CHANGE_PASSWORD: 'Change your own password in Settings → Accounts.',
   BACKUP_RUNNING: 'A backup is already running.',
   BACKUP_NOT_CONFIGURED: "Backup isn't set up on this server.",
+  FORBIDDEN: 'Only admins can do this.',
+  LAST_ADMIN: 'There must be at least one admin.',
+  UNKNOWN_OR_DISABLED_CATEGORY: "This category can't be used any more. Choose another one.",
+  CATEGORY_IN_USE: 'Move its documents to another category first, also those in the recycle bin.',
   FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 

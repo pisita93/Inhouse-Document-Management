@@ -41,8 +41,9 @@ export function sendStoredFile(
   }
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('Content-Disposition', contentDisposition(kind, file.originalName));
-  // Replacing a file keeps the URL, so caches must revalidate instead of reusing old bytes.
-  res.setHeader('Cache-Control', 'no-cache');
+  // Not everyone may see it, and replacing a file keeps the URL: only the person's own browser may
+  // keep a copy, and it has to ask before using it.
+  res.setHeader('Cache-Control', 'private, no-cache');
   const stream = store.openStream(stem, ext, file.createdAt);
   stream.on('error', (err: NodeJS.ErrnoException) => {
     if (res.headersSent) {

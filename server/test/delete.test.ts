@@ -32,24 +32,24 @@ describe('DELETE /api/documents/:id', () => {
 
   it('hides the document and keeps the file for the recycle bin', async () => {
     const id = await uploadAndGetId();
-    const dto = env.repo.getById(id)!;
+    const dto = env.repo.getById(id, env.admin)!;
     const yyyy = dto.createdAt.slice(0, 4);
     const mm = dto.createdAt.slice(5, 7);
     const res = await request(env.app).delete(`/api/documents/${id}`);
     expect(res.status).toBe(204);
-    expect(env.repo.getById(id)).toBeNull();
+    expect(env.repo.getById(id, env.admin)).toBeNull();
     expect(fs.existsSync(path.join(env.tmp, 'file', yyyy, mm, dto.filename))).toBe(true);
   });
 
   it('returns 204 even if the file is already gone (orphan tolerance)', async () => {
     const id = await uploadAndGetId();
-    const dto = env.repo.getById(id)!;
+    const dto = env.repo.getById(id, env.admin)!;
     const yyyy = dto.createdAt.slice(0, 4);
     const mm = dto.createdAt.slice(5, 7);
     fs.unlinkSync(path.join(env.tmp, 'file', yyyy, mm, dto.filename));
     const res = await request(env.app).delete(`/api/documents/${id}`);
     expect(res.status).toBe(204);
-    expect(env.repo.getById(id)).toBeNull();
+    expect(env.repo.getById(id, env.admin)).toBeNull();
   });
 
   it('returns 404 for unknown id', async () => {
@@ -68,7 +68,7 @@ describe('DELETE /api/documents/:id', () => {
 
   it('deleting it from the bin removes the current and every archived file', async () => {
     const id = await uploadAndGetId();
-    const first = env.repo.getById(id)!;
+    const first = env.repo.getById(id, env.admin)!;
     await request(env.app)
       .post(`/api/documents/${id}/file`)
       .attach('file', env.fixtures.PNG_1x1, 'v2.png');

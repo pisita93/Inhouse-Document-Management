@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { CategoryName } from '../../components/CategoryName.js';
 import { Thumbnail } from '../../components/Thumbnail.js';
 import { TypeChip } from '../../components/TypeChip.js';
 import { formatDate, formatMoney } from '../../lib/format.js';
@@ -50,7 +51,9 @@ function Summary({ doc, typeLabel }: { doc: DocumentDTO; typeLabel: string }) {
           <>
             {' · '}
             <Label>Category</Label>
-            <span>{doc.category.name}</span>
+            <span>
+              <CategoryName category={doc.category} />
+            </span>
           </>
         )}
         {doc.shortNote && ' · '}
@@ -167,7 +170,7 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                 <TypeChip type={d.type} label={labelFor(d.type)} />
                 {d.category && (
                   <span className="dms-chip dms-chip--subtle browse-category">
-                    {d.category.name}
+                    <CategoryName category={d.category} />
                   </span>
                 )}
               </div>

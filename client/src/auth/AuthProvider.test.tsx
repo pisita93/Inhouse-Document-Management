@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { App } from '../App.js';
-import { notifyUnauthenticated } from '../lib/authEvents.js';
-import { AuthProvider } from './AuthProvider.js';
+import { notifyForbidden, notifyUnauthenticated } from '../lib/authEvents.js';
+import { AuthProvider, useAuth } from './AuthProvider.js';
 
 const USER = {
   id: '00000000-0000-4000-8000-000000000001',
   username: 'pisit',
+  role: 'admin',
   disabled: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
@@ -109,6 +110,50 @@ describe('AuthProvider', () => {
 
     expect(await signInHeading()).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/nowhere');
+  });
+
+  describe('when the server says that something is for admins only', () => {
+    function Role() {
+      const { user, isAdmin } = useAuth();
+      return <output data-testid="role">{user ? (isAdmin ? 'admin' : 'member') : 'nobody'}</output>;
+    }
+    const renderRole = () =>
+      render(
+        <MemoryRouter>
+          <AuthProvider>
+            <Role />
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+    const role = () => screen.getByTestId('role').textContent;
+
+    it('asks again who is signed in, and goes on as a member', async () => {
+      const replies: Record<string, Reply> = {
+        '/api/auth/me': { status: 200, body: { user: USER } },
+      };
+      stubServer(replies);
+      renderRole();
+      await waitFor(() => expect(role()).toBe('admin'));
+
+      replies['/api/auth/me'] = { status: 200, body: { user: { ...USER, role: 'member' } } };
+      act(() => notifyForbidden());
+      await waitFor(() => expect(role()).toBe('member'));
+    });
+
+    it('stays signed in when the server gives no answer', async () => {
+      const replies: Record<string, Reply> = {
+        '/api/auth/me': { status: 200, body: { user: USER } },
+      };
+      const fetchMock = stubServer(replies);
+      renderRole();
+      await waitFor(() => expect(role()).toBe('admin'));
+
+      replies['/api/auth/me'] = { status: 503 };
+      act(() => notifyForbidden());
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+      expect(role()).toBe('admin');
+    });
   });
 
   it('sign out goes to / and shows the sign-in page', async () => {

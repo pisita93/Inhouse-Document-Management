@@ -85,12 +85,16 @@ files from the owner. Until then, five more, each released on its own
 2. ✅ **Word, Excel and PowerPoint files.** Stored and downloaded, without a preview.
 3. ✅ **Several documents at once.** Set a category, add tags, download as a ZIP, delete.
 4. ✅ **Scan papers with the phone.** Several photos become one PDF.
-5. **Permissions.** Admins and members, and categories only chosen people can see.
+5. ✅ **Permissions.** Admins and members, and categories only chosen people can see.
 
 Before the fifth: ✅ **a new look** for computer and phone, in the owner's own
 design standard, with a side menu, a bottom bar on the phone and a clearer page
 for documents and uploads
 ([plan](./superpowers/plans/2026-12-24-redesign.md), [rules](./design-system.md)).
+
+After the five: **fixes from an independent review** of all this, starting with the
+filter panel, which takes the focus away while you type
+([plan](./superpowers/plans/2026-12-24-review-fixes.md)).
 
 ## Backlog — Unscheduled
 

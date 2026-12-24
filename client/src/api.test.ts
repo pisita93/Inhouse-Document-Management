@@ -382,11 +382,15 @@ describe('usersApi', () => {
     await expect(usersApi.list()).resolves.toEqual([{ id: 'u1' }]);
     expect(lastFetchCall()[0]).toBe('/api/users');
 
-    await usersApi.create('ann', ' secret12 ');
+    await usersApi.create('ann', ' secret12 ', 'member');
     const [url, init] = lastFetchCall();
     expect(url).toBe('/api/users');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual({ username: 'ann', password: ' secret12 ' });
+    expect(JSON.parse(init.body as string)).toEqual({
+      username: 'ann',
+      password: ' secret12 ',
+      role: 'member',
+    });
   });
 });
 

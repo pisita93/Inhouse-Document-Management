@@ -13,6 +13,7 @@ import type {
   RevisionDTO,
   FileVersionDTO,
   TagDTO,
+  Role,
   UserDTO,
   UserPatch,
 } from './types.js';
@@ -155,11 +156,11 @@ export const usersApi = {
   list(): Promise<UserDTO[]> {
     return request('/api/users');
   },
-  create(username: string, password: string): Promise<UserDTO> {
+  create(username: string, password: string, role: Role): Promise<UserDTO> {
     return request('/api/users', {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, role }),
     });
   },
   update(id: string, patch: UserPatch): Promise<UserDTO> {
@@ -204,6 +205,8 @@ interface CategoryPatchInput {
   name?: string;
   sortOrder?: number;
   disabledAt?: string | null;
+  isRestricted?: boolean;
+  memberIds?: string[];
 }
 
 export const categoriesApi = {

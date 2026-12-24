@@ -38,7 +38,7 @@ describe('POST /api/test/reset', () => {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
 
-      expect(env.repo.list({ page: 1, pageSize: 20 }).total).toBe(0);
+      expect(env.repo.list({ page: 1, pageSize: 20 }, env.admin).total).toBe(0);
       expect(fs.existsSync(onDisk)).toBe(false);
     });
 
@@ -47,7 +47,7 @@ describe('POST /api/test/reset', () => {
       const { id } = env.categoriesRepo.create({ name: 'Old', sortOrder: 2 });
       env.categoriesRepo.patch(id, { disabledAt: '2026-01-01T00:00:00.000Z' });
       await request(env.app).post('/api/test/reset').expect(200);
-      expect(env.categoriesRepo.list({ includeDisabled: true })).toEqual([]);
+      expect(env.categoriesRepo.list({ includeDisabled: true }, env.admin)).toEqual([]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../api.js';
+import { CategoryOptions } from '../../components/CategoryName.js';
 import { Field } from '../../components/ui/Field.js';
 import { Button } from '../../components/ui/Button.js';
 import { TagChipInput } from '../../components/TagChipInput.js';
@@ -49,6 +50,11 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
   const typeOptions = types.filter((t) => t.disabledAt == null || t.id === dto.type);
   const requiresFinancial = types.find((t) => t.id === type)?.requiresFinancial ?? false;
 
+  const showsToEveryone =
+    dto.category?.isRestricted &&
+    categoryId !== dto.category.id &&
+    !categories.find((c) => c.id === categoryId)?.isRestricted;
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setServerError(null);
@@ -56,7 +62,8 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
     const patch: DocumentUpdate = {
       documentName: documentName.trim(),
       type,
-      categoryId: categoryId || null,
+      // Only when changed: someone may have moved it into a restricted category meanwhile.
+      ...(categoryId !== (dto.category?.id ?? '') && { categoryId: categoryId || null }),
       tagNames,
       shortNote: shortNote || null,
       note: note || null,
@@ -112,18 +119,22 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
             ))}
           </select>
         </Field>
-        <Field id="edit-category" label="Category" optional>
+        <Field
+          id="edit-category"
+          label="Category"
+          optional
+          hint={
+            showsToEveryone &&
+            'Everyone will be able to see this document, with its history and old versions.'
+          }
+        >
           <select
             className="dms-select"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
             <option value="">None</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            <CategoryOptions categories={categories} />
           </select>
         </Field>
       </div>

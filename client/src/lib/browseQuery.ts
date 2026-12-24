@@ -74,11 +74,17 @@ export function serializeFilters(f: BrowseFilters): URLSearchParams {
   return sp;
 }
 
+/** The id of no tag, so that a filter for a tag that isn't there finds nothing. */
+export const NO_TAG_ID = '00000000-0000-4000-8000-000000000000';
+
 export function toListQuery(
   f: BrowseFilters,
   tagIdByName: Map<string, string>,
 ): Partial<ListQuery> {
-  const tagIds = f.tags.map((n) => tagIdByName.get(n)).filter((id): id is string => !!id);
+  const known = f.tags.map((n) => tagIdByName.get(n)).filter((id): id is string => !!id);
+  // Leaving an unknown tag out would show documents the filter doesn't match.
+  const isImpossible = known.length < f.tags.length && (f.tagMatch === 'all' || !known.length);
+  const tagIds = isImpossible ? [...known, NO_TAG_ID] : known;
   return {
     q: f.q.trim() || undefined,
     type: f.type || undefined,

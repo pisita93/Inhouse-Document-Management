@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { CategoryName } from '../../components/CategoryName.js';
 import { categoryPath } from '../../lib/browseQuery.js';
 import type { CategoryDTO } from '../../types.js';
 
@@ -25,20 +26,19 @@ export function CategoryStrip({ categories, categoryId }: CategoryStripProps) {
 
   if (categories.length === 0) return null;
 
-  const items = [
-    { id: '', name: 'All', to: '/' },
-    ...categories.map((c) => ({ id: c.id, name: c.name, to: categoryPath(c.id) })),
-  ];
+  const items = [{ id: '', name: 'All', isRestricted: false }, ...categories];
   return (
     <nav ref={stripRef} className="browse-strip" aria-label="Categories">
       {items.map((item) => (
         <Link
           key={item.id}
-          to={item.to}
+          to={item.id ? categoryPath(item.id) : '/'}
           className="browse-strip__item"
           aria-current={item.id === categoryId ? 'true' : undefined}
         >
-          {item.name}
+          <span>
+            <CategoryName category={item} />
+          </span>
         </Link>
       ))}
     </nav>

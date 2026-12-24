@@ -1,6 +1,8 @@
 import express, { Router } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { CategoryCreateSchema, CategoryPatchSchema } from '../../../shared/schemas.js';
+import { requireAdmin } from '../auth/requireAdmin.js';
+import { requireUser } from '../auth/types.js';
 import type { createCategoriesRepo } from '../db/categoriesRepo.js';
 
 interface Deps {
@@ -14,13 +16,13 @@ export function categoriesRouter({ repo }: Deps): Router {
   r.get('/', (req, res, next) => {
     try {
       const includeDisabled = req.query.includeDisabled === 'true';
-      res.json({ items: repo.list({ includeDisabled }) });
+      res.json({ items: repo.list({ includeDisabled }, requireUser(req)) });
     } catch (e) {
       next(e);
     }
   });
 
-  r.post('/', (req, res, next) => {
+  r.post('/', requireAdmin(), (req, res, next) => {
     try {
       const parsed = CategoryCreateSchema.parse(req.body);
       try {
@@ -37,7 +39,7 @@ export function categoriesRouter({ repo }: Deps): Router {
     }
   });
 
-  r.patch('/:id', (req, res, next) => {
+  r.patch('/:id', requireAdmin(), (req, res, next) => {
     try {
       const parsed = CategoryPatchSchema.parse(req.body);
       const id = req.params.id ?? '';
@@ -56,10 +58,14 @@ export function categoriesRouter({ repo }: Deps): Router {
     }
   });
 
-  r.delete('/:id', (req, res, next) => {
+  r.delete('/:id', requireAdmin(), (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      if (!repo.delete(id)) throw new ApiError(404, 'NOT_FOUND', 'category not found');
+      const result = repo.delete(id);
+      if (result === 'missing') throw new ApiError(404, 'NOT_FOUND', 'category not found');
+      if (result === 'inUse') {
+        throw new ApiError(409, 'CATEGORY_IN_USE', 'a restricted category with documents stays');
+      }
       res.status(204).end();
     } catch (e) {
       next(e);

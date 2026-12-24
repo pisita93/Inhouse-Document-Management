@@ -19,10 +19,11 @@ export function bulkRouter(deps: Deps): Router {
   r.post('/', (req, res, next) => {
     try {
       const input = BulkChangeSchema.parse(req.body);
+      const viewer = requireUser(req);
       if (input.change.kind === 'category') {
-        assertValidCategory(input.change.categoryId, deps.categoriesRepo);
+        assertValidCategory(input.change.categoryId, deps.categoriesRepo, viewer);
       }
-      res.json(applyBulkChange(deps, input, requireUser(req).id, new Date().toISOString()));
+      res.json(applyBulkChange(deps, input, viewer, new Date().toISOString()));
     } catch (e) {
       next(e);
     }

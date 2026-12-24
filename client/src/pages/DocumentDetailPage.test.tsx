@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import type { DocumentDTO, FileVersionDTO } from '../types.js';
+import type { CategoryDTO, DocumentDTO, FileVersionDTO } from '../types.js';
 import { DocumentDetailPage } from './DocumentDetailPage.js';
 import { api, categoriesApi, documentTypesApi } from '../api.js';
 
@@ -116,6 +116,25 @@ describe('DocumentDetailPage edit', () => {
     );
   });
 
+  it('sends the category only when it was changed, so an old form never moves a document', async () => {
+    const office = { id: 'office', name: 'Office', isRestricted: false } as CategoryDTO;
+    mockCategories.list.mockResolvedValue({ items: [office] });
+    renderPage();
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await screen.findByRole('button', { name: 'Edit' });
+      return mockApi.update.mock.calls.at(-1)![1];
+    };
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'typo' } });
+    expect(await save()).not.toHaveProperty('categoryId');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await screen.findByRole('option', { name: 'Office' });
+    fireEvent.change(screen.getByLabelText(/^Category/), { target: { value: 'office' } });
+    expect(await save()).toHaveProperty('categoryId', 'office');
+  });
+
   it('moves focus into the form on Edit, and back to Edit on Cancel', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -167,7 +186,7 @@ describe('DocumentDetailPage edit', () => {
       invoiceDate: '2026-04-15',
       amount: 1999900,
       currency: 'THB',
-      category: { id: 'c1', name: 'Finance' },
+      category: { id: 'c1', name: 'Finance', isRestricted: false },
       tags: [{ id: 't1', name: 'q2' }],
     });
     renderPage();
@@ -192,6 +211,40 @@ describe('DocumentDetailPage edit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Enter an amount like 1,250.00')).toBeTruthy();
     expect(mockApi.update).not.toHaveBeenCalled();
+  });
+
+  it('says when a new category shows the document to everyone', async () => {
+    const WARNING =
+      'Everyone will be able to see this document, with its history and old versions.';
+    const payroll = { id: 'pay', name: 'Payroll', isRestricted: true };
+    vi.mocked(categoriesApi.list).mockResolvedValue({
+      items: [
+        payroll,
+        { id: 'legal', name: 'Legal', isRestricted: true },
+        { id: 'office', name: 'Office', isRestricted: false },
+      ] as CategoryDTO[],
+    });
+    mockApi.getById.mockResolvedValue({ ...DOC, category: payroll });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const field = screen.getByLabelText<HTMLSelectElement>(/^Category/);
+    await waitFor(() =>
+      expect([...field.options].map((o) => o.text)).toEqual([
+        'None',
+        'Payroll (restricted)',
+        'Legal (restricted)',
+        'Office',
+      ]),
+    );
+    for (const [value, isShown] of [
+      ['office', true],
+      ['pay', false],
+      ['', true],
+      ['legal', false],
+    ] as const) {
+      fireEvent.change(field, { target: { value } });
+      expect(screen.queryByText(WARNING) !== null, value).toBe(isShown);
+    }
   });
 
   it('confirms before deleting, then returns to the list', async () => {

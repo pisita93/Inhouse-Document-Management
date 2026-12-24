@@ -37,6 +37,7 @@ describe('ensureAccounts', () => {
       username,
       passwordHash: await hashPassword(password),
       createdAt: NOW.toISOString(),
+      role: 'member',
     });
   }
 
@@ -44,7 +45,7 @@ describe('ensureAccounts', () => {
     const result = await run({ initialUsername: ' Pisit ', initialPassword: 'first-password' });
     expect(result).toEqual({ created: 'pisit' });
     const user = usersRepo.getByUsername('pisit');
-    expect(user).not.toBeNull();
+    expect(user?.role).toBe('admin');
     const hash = usersRepo.passwordHashOf(user!.id)!;
     expect(await verifyPassword('first-password', hash)).toBe(true);
   });
@@ -74,15 +75,15 @@ describe('ensureAccounts', () => {
     expect(usersRepo.count()).toBe(1);
   });
 
-  it('recovery sets the password, switches the account on and ends its sessions', async () => {
+  it('recovery sets the password, makes the account an active admin and ends its sessions', async () => {
     const user = await seedUser();
-    usersRepo.setDisabled(user.id, NOW.toISOString());
+    usersRepo.update(user.id, { disabledAt: NOW.toISOString() });
     const token = sessionsRepo.create(user.id, NOW);
 
     const result = await run({ recoverUsername: 'PISIT', recoverPassword: 'recovered-pass' });
 
     expect(result).toEqual({ recovered: 'pisit' });
-    expect(usersRepo.getById(user.id)!.disabled).toBe(false);
+    expect(usersRepo.getById(user.id)).toMatchObject({ disabled: false, role: 'admin' });
     expect(await verifyPassword('recovered-pass', usersRepo.passwordHashOf(user.id)!)).toBe(true);
     expect(sessionsRepo.resolve(token, NOW)).toBeNull();
   });

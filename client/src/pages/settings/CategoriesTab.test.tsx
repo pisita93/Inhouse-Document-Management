@@ -11,6 +11,7 @@ vi.mock('../../api.js', () => ({
     patch: vi.fn(),
     remove: vi.fn(),
   },
+  usersApi: { list: vi.fn(() => Promise.resolve([])) },
 }));
 
 const mockApi = vi.mocked(categoriesApi);
@@ -21,6 +22,7 @@ const FINANCE: CategoryDTO = {
   sortOrder: 0,
   disabledAt: null,
   createdAt: '2026-01-01',
+  isRestricted: false,
 };
 
 describe('CategoriesTab', () => {
@@ -83,6 +85,56 @@ describe('CategoriesTab', () => {
     expect(mockApi.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete category' }));
     await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('c1'));
+  });
+
+  it('marks a restricted category, and changes who can see it', async () => {
+    const restricted = { ...FINANCE, isRestricted: true, memberIds: [], documentCount: 0 };
+    const open = { items: [{ ...FINANCE, memberIds: [], documentCount: 0 }] };
+    mockApi.list
+      .mockResolvedValueOnce(open)
+      .mockResolvedValueOnce(open)
+      .mockResolvedValue({ items: [restricted] });
+    mockApi.patch.mockResolvedValue(restricted);
+    render(<CategoriesTab />);
+    const button = await screen.findByRole('button', { name: 'Who can see Finance' });
+    expect(screen.queryByRole('img', { name: 'Restricted' })).toBeNull();
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Only these people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('img', { name: 'Restricted' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mockApi.patch).toHaveBeenCalledWith('c1', { isRestricted: true, memberIds: [] });
+  });
+
+  it('asks with the documents that are there now, not when the page was opened', async () => {
+    const restricted = { ...FINANCE, isRestricted: true, memberIds: [] };
+    mockApi.list
+      .mockResolvedValueOnce({ items: [{ ...restricted, documentCount: 0 }] })
+      .mockResolvedValue({ items: [{ ...restricted, documentCount: 3 }] });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Who can see Finance' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Everyone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alertdialog', { name: 'Show 3 documents to everyone?' })).toBeTruthy();
+    expect(mockApi.patch).not.toHaveBeenCalled();
+  });
+
+  it('says so when the category is gone', async () => {
+    mockApi.list.mockResolvedValueOnce({ items: [FINANCE] }).mockResolvedValue({ items: [] });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Who can see Finance' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('no longer exists');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('says what to do before a restricted category can be deleted', async () => {
+    mockApi.remove.mockRejectedValue({ code: 'CATEGORY_IN_USE', message: 'x' });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Finance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete category' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Move its documents to another category first, also those in the recycle bin.',
+    );
   });
 
   it('explains a duplicate name in words, not an error code', async () => {

@@ -1,3 +1,4 @@
+import { CategoryOptions } from '../../components/CategoryName.js';
 import { Field } from '../../components/ui/Field.js';
 import { TagChipInput } from '../../components/TagChipInput.js';
 import { DebouncedInput } from '../../components/DebouncedInput.js';
@@ -81,11 +82,7 @@ export function MainFilters({ idPrefix, filters, onChange, types, categories }: 
           onChange={(e) => onChange({ categoryId: e.target.value })}
         >
           <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          <CategoryOptions categories={categories} />
         </select>
       </Field>
 

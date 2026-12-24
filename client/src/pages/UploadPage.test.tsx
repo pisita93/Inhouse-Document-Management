@@ -29,6 +29,7 @@ const FINANCE_CATEGORY: CategoryDTO = {
   sortOrder: 0,
   disabledAt: null,
   createdAt: '2026-01-01',
+  isRestricted: false,
 };
 
 const DUPLICATE = {
@@ -72,6 +73,15 @@ describe('UploadPage', () => {
     });
     mockCategories.list.mockResolvedValue({ items: [FINANCE_CATEGORY] });
     mockTags.list.mockResolvedValue({ items: [] });
+  });
+
+  it('says which categories are restricted', async () => {
+    mockCategories.list.mockResolvedValue({
+      items: [{ ...FINANCE_CATEGORY, name: 'Payroll', isRestricted: true }],
+    });
+    const { container } = renderPage();
+    attachFile(container);
+    expect(await screen.findByRole('option', { name: 'Payroll (restricted)' })).toBeTruthy();
   });
 
   it('shows the details only once there is a file', async () => {

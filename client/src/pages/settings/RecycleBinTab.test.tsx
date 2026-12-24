@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import type { DeletedDocumentDTO, DocumentDTO } from '../../types.js';
 import { binApi } from '../../api.js';
+import { renderSignedIn, TEST_ADMIN, TEST_MEMBER } from '../../test/renderSignedIn.js';
 import { RecycleBinTab } from './RecycleBinTab.js';
 
 vi.mock('../../api.js', () => ({
@@ -28,8 +28,8 @@ const BILL: DeletedDocumentDTO = {
   expiresAt: '2026-03-11T06:00:00.000Z',
 };
 
-function show() {
-  render(<RecycleBinTab />, { wrapper: MemoryRouter });
+function show(user = TEST_ADMIN) {
+  renderSignedIn(<RecycleBinTab />, { user });
 }
 const row = async (name: string) => (await screen.findByText(name)).closest('tr')!;
 
@@ -51,6 +51,14 @@ describe('RecycleBinTab', () => {
     const bill = within(await row('ค่าไฟ'));
     expect(bill.getByText('Deleted on 9 Mar 2026')).toBeTruthy();
     expect(bill.getByText('Less than a day left')).toBeTruthy();
+  });
+
+  it('only admins can delete forever', async () => {
+    show(TEST_MEMBER);
+    const lease = within(await row('Lease'));
+    expect(lease.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Restore Lease',
+    ]);
   });
 
   it('says when it is empty', async () => {

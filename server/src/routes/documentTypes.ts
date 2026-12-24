@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { DocumentTypeCreateSchema, DocumentTypePatchSchema } from '../../../shared/schemas.js';
+import { requireAdmin } from '../auth/requireAdmin.js';
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
 
 interface Deps {
@@ -20,7 +21,7 @@ export function documentTypesRouter({ repo }: Deps): Router {
     }
   });
 
-  r.post('/', (req, res, next) => {
+  r.post('/', requireAdmin(), (req, res, next) => {
     try {
       const parsed = DocumentTypeCreateSchema.parse(req.body);
       try {
@@ -37,7 +38,7 @@ export function documentTypesRouter({ repo }: Deps): Router {
     }
   });
 
-  r.patch('/:id', (req, res, next) => {
+  r.patch('/:id', requireAdmin(), (req, res, next) => {
     try {
       const parsed = DocumentTypePatchSchema.safeParse(req.body);
       if (!parsed.success) {

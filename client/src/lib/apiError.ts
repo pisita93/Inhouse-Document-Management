@@ -1,4 +1,4 @@
-import { notifyUnauthenticated } from './authEvents.js';
+import { notifyForbidden, notifyUnauthenticated } from './authEvents.js';
 
 export interface ApiErrorShape {
   code: string;
@@ -21,10 +21,14 @@ interface ErrorEnvelopeLike {
   error?: { code?: string; message?: string; fields?: Record<string, string> };
 }
 
-/** Also reports an ended session, so every request helper does so just by building its error. */
+/**
+ * Also reports an ended session or missing rights, so every request helper does so just by
+ * building its error.
+ */
 export function apiErrorFromBody(body: unknown, status: number, fallback: string): ApiClientError {
   const err = (body as ErrorEnvelopeLike | null)?.error;
   if (status === 401 && err?.code === 'UNAUTHENTICATED') notifyUnauthenticated();
+  if (status === 403 && err?.code === 'FORBIDDEN') notifyForbidden();
   return new ApiClientError(
     err?.code ?? 'INTERNAL',
     err?.message ?? (fallback || 'Request failed'),

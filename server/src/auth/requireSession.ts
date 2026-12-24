@@ -13,7 +13,8 @@ export function requireSession(deps: { sessionsRepo: SessionsRepo }): RequestHan
       if (!token || !resolved) {
         throw new ApiError(401, 'UNAUTHENTICATED', 'Sign in to continue');
       }
-      req.user = { id: resolved.user.id, username: resolved.user.username };
+      const { id, username, role } = resolved.user;
+      req.user = { id, username, isAdmin: role === 'admin' };
       req.sessionToken = token;
       if (resolved.renewed) res.append('Set-Cookie', sessionCookie(token));
       next();

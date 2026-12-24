@@ -7,6 +7,7 @@ import {
   parseFilters,
   rangeLabel,
   serializeFilters,
+  NO_TAG_ID,
   toListQuery,
 } from './browseQuery.js';
 
@@ -66,7 +67,7 @@ describe('serializeFilters', () => {
 describe('toListQuery', () => {
   it('maps tag names to ids, trims text and omits empty values', () => {
     const q = toListQuery(
-      { ...EMPTY_FILTERS, q: '  beta ', tags: ['alpha', 'unknown'], type: 'tax_form' },
+      { ...EMPTY_FILTERS, q: '  beta ', tags: ['alpha'], type: 'tax_form' },
       new Map([['alpha', 'id-a']]),
     );
     expect(q).toEqual(
@@ -83,8 +84,15 @@ describe('toListQuery', () => {
     expect(q.shortNote).toBeUndefined();
   });
 
-  it('omits tagIds when no names resolve', () => {
-    expect(toListQuery({ ...EMPTY_FILTERS, tags: ['x'] }, new Map()).tagIds).toBeUndefined();
+  it('finds nothing for a tag that is not there, instead of leaving the filter out', () => {
+    const ids = new Map([['alpha', 'id-a']]);
+    const tagIds = (tags: string[], tagMatch: 'all' | 'any') =>
+      toListQuery({ ...EMPTY_FILTERS, tags, tagMatch }, ids).tagIds;
+    expect(tagIds(['gone'], 'all')).toEqual([NO_TAG_ID]);
+    expect(tagIds(['gone'], 'any')).toEqual([NO_TAG_ID]);
+    expect(tagIds(['alpha', 'gone'], 'all')).toEqual(['id-a', NO_TAG_ID]);
+    expect(tagIds(['alpha', 'gone'], 'any')).toEqual(['id-a']);
+    expect(tagIds([], 'all')).toBeUndefined();
   });
 });
 

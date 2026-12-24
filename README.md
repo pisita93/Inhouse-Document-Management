@@ -83,18 +83,19 @@ They reset it for you in **Settings → Accounts**. No restart is needed.
    account) and `DMS_RECOVER_PASSWORD` (8–200 letters and digits) under
    **Environment variables**, and click **Pull and redeploy**.
 2. Sign in with that password. The account is switched back on if it was off,
-   and it is signed out everywhere else.
+   made an admin, and signed out everywhere else.
 3. Delete both variables from Portainer and click **Pull and redeploy** again.
    Then change the password in **Settings → Accounts**.
 
 Do not skip step 3: while the variables are set, **every** start (including a
-NAS reboot) signs that person out and puts the recovery password back. The
+NAS reboot) signs that person out, makes them an admin and puts the recovery password back. The
 server logs a warning each time. An unknown username, or only one of the two
 variables, stops the server from starting.
 
 ## Admin
 
-Navigate to `/settings`. It has five tabs:
+Navigate to `/settings`. An admin has six tabs; a member has only **Recycle bin**
+(without deleting for good) and **Accounts** (their own password):
 
 - **Document Types** — add new types (e.g. `tax_form`, `audit_letter`) with an
   optional **Requires Financial** flag. The flag is set at creation and is
@@ -104,6 +105,8 @@ Navigate to `/settings`. It has five tabs:
   hides a category from the upload form but keeps it visible on documents that
   already use it. Deletion clears the foreign key on attached documents rather
   than removing the documents.
+  **Who can see …** limits a category to chosen people, see
+  [Who can see what](#who-can-see-what).
 - **Tags** — list of every tag ever attached to a document, with usage counts.
   Tags are created on demand from the upload form's chip input (lowercased,
   case-insensitively unique). Letters of any language, digits, spaces, `-` and
@@ -113,7 +116,29 @@ Navigate to `/settings`. It has five tabs:
 - **Recycle bin** — deleted documents. Restore one within 30 days, or delete it
   for good. After 30 days it is removed by itself.
 - **Accounts** — add accounts, change your own password, reset someone else's,
-  and switch accounts off or back on. Every account can do all of this.
+  make someone an admin or a member, and switch accounts off or back on. There
+  is always at least one admin.
+
+### Who can see what
+
+An **admin** sees every document and manages the app. A **member** works with
+documents, and sees all of them except those in a category limited to other
+people. Under **Settings → Categories → Who can see …**, choose "Only these
+people" and tick the members; admins always see everything. For anyone else the
+documents, their old versions and the category don't exist: not in the list, the
+search, the recycle bin or a ZIP, and an old link says "Document not found".
+
+- **After the update that brought this, everyone is an admin.** Open **Settings →
+  Accounts** and make the others members; until then a limited category hides
+  nothing from them.
+- **The files themselves are not locked.** Anyone who can open the NAS folders or
+  the backup can open every file.
+- **Don't go back to an older version of the app** once a category is limited. It
+  doesn't know about this and shows every document to everyone who can sign in.
+- A document moved out of a limited category can be seen by everyone, with its
+  history and old versions. The app says so first.
+- A limited category can only be deleted when it has no documents, also none in the
+  recycle bin.
 
 ## Testing
 

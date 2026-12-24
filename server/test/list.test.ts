@@ -143,7 +143,11 @@ describe('GET /api/documents', () => {
 
     const res = await request(env.app).get('/api/documents');
     expect(res.status).toBe(200);
-    expect(res.body.items[0].category).toEqual({ id: cat.id, name: 'Finance' });
+    expect(res.body.items[0].category).toEqual({
+      id: cat.id,
+      name: 'Finance',
+      isRestricted: false,
+    });
     const tagNames = res.body.items[0].tags.map((t: { name: string }) => t.name).sort();
     expect(tagNames).toEqual(['alpha', 'beta']);
   });
@@ -157,7 +161,7 @@ describe('GET /api/documents', () => {
     });
     const res = await request(env.app).get(`/api/documents/${create.body.id}`);
     expect(res.status).toBe(200);
-    expect(res.body.category).toEqual({ id: cat.id, name: 'Ops' });
+    expect(res.body.category).toEqual({ id: cat.id, name: 'Ops', isRestricted: false });
     expect(res.body.tags.map((t: { name: string }) => t.name)).toEqual(['ops-2026']);
   });
 });

@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { hasSearchWords, matchesSearch } from '../lib/searchMatch.js';
 import { expiresAt } from '../bin/retention.js';
+import { VISIBLE_TO, visibleTo } from './visibility.js';
+import type { Viewer } from '../auth/types.js';
 import type { DB } from './connection.js';
 import type {
   DeletedDocumentDTO,
@@ -62,8 +64,14 @@ export interface UnhashedDocument {
   createdAt: string;
 }
 
+interface CategoryRow {
+  id: string;
+  name: string;
+  is_restricted: 0 | 1;
+}
+
 interface Joins {
-  category: { id: string; name: string } | null;
+  category: CategoryRow | null;
   tags: Array<{ id: string; name: string }>;
 }
 
@@ -72,7 +80,11 @@ function rowToDTO(r: DocumentRow, joins: Joins): DocumentDTO {
     id: r.id,
     documentName: r.document_name,
     type: r.type,
-    category: joins.category,
+    category: joins.category && {
+      id: joins.category.id,
+      name: joins.category.name,
+      isRestricted: joins.category.is_restricted === 1,
+    },
     tags: joins.tags,
     documentDate: r.document_date,
     invoiceDate: r.invoice_date,
@@ -135,10 +147,14 @@ export function createDocumentsRepo(db: DB) {
     )
   `);
 
-  const getStmt = db.prepare(`SELECT * FROM documents WHERE id = ? AND deleted_at IS NULL`);
+  const rowStmt = db.prepare(`SELECT * FROM documents WHERE id = ?`);
+  const getStmt = db.prepare(
+    `SELECT d.* FROM documents d WHERE d.id = ? AND d.deleted_at IS NULL AND ${VISIBLE_TO}`,
+  );
   const findByHashStmt = db.prepare(
-    `SELECT id, document_name AS documentName FROM documents
-      WHERE file_hash = ? AND deleted_at IS NULL ORDER BY created_at, rowid LIMIT 1`,
+    `SELECT d.id, d.document_name AS documentName FROM documents d
+      WHERE d.file_hash = ? AND d.deleted_at IS NULL AND ${VISIBLE_TO}
+      ORDER BY d.created_at, d.rowid LIMIT 1`,
   );
   const hasFileStmt = db.prepare(
     `SELECT 1 FROM documents WHERE id = ? AND file_hash = ? AND deleted_at IS NULL`,
@@ -151,17 +167,19 @@ export function createDocumentsRepo(db: DB) {
     `UPDATE documents SET file_hash = ? WHERE id = ? AND filename = ?`,
   );
   const softDeleteStmt = db.prepare(
-    `UPDATE documents SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`,
+    `UPDATE documents AS d SET deleted_at = ?, deleted_by = ?
+      WHERE d.id = ? AND d.deleted_at IS NULL AND ${VISIBLE_TO}`,
   );
   const restoreStmt = db.prepare(
-    `UPDATE documents SET deleted_at = NULL, deleted_by = NULL
-      WHERE id = ? AND deleted_at IS NOT NULL`,
+    `UPDATE documents AS d SET deleted_at = NULL, deleted_by = NULL
+      WHERE d.id = ? AND d.deleted_at IS NOT NULL AND ${VISIBLE_TO}`,
   );
   const listDeletedStmt = db.prepare(
     `SELECT d.id, d.document_name AS documentName, d.mime_type AS mimeType,
             d.deleted_at AS deletedAt, u.username AS deletedByName
        FROM documents d LEFT JOIN users u ON u.id = d.deleted_by
-      WHERE d.deleted_at IS NOT NULL ORDER BY d.deleted_at DESC, d.rowid DESC`,
+      WHERE d.deleted_at IS NOT NULL AND ${VISIBLE_TO}
+      ORDER BY d.deleted_at DESC, d.rowid DESC`,
   );
   const getDeletedStmt = db.prepare(
     `SELECT filename, created_at AS createdAt FROM documents
@@ -172,7 +190,7 @@ export function createDocumentsRepo(db: DB) {
     `DELETE FROM documents WHERE id = @id AND deleted_at IS NOT NULL
         AND (@before IS NULL OR deleted_at <= @before)`,
   );
-  const getCategoryStmt = db.prepare(`SELECT id, name FROM categories WHERE id = ?`);
+  const getCategoryStmt = db.prepare(`SELECT id, name, is_restricted FROM categories WHERE id = ?`);
 
   const upsertTagStmt = db.prepare(
     `INSERT OR IGNORE INTO tags (id, name, created_at) VALUES (@id, @name, @created_at)`,
@@ -203,14 +221,17 @@ export function createDocumentsRepo(db: DB) {
       WHERE r.document_id = ? ORDER BY r.changed_at DESC, r.rowid DESC`,
   );
 
-  function buildListSQL(q: ListQuery): {
+  function buildListSQL(
+    q: ListQuery,
+    viewer: Viewer,
+  ): {
     sql: string;
     countSQL: string;
     params: unknown[];
     orderParams: unknown[];
   } {
-    const where: string[] = ['d.deleted_at IS NULL'];
-    const params: unknown[] = [];
+    const where: string[] = ['d.deleted_at IS NULL', VISIBLE_TO];
+    const params: unknown[] = [...visibleTo(viewer)];
     const orderParams: unknown[] = [];
     let orderBy = 'ORDER BY d.document_date DESC, d.created_at DESC';
 
@@ -298,9 +319,9 @@ export function createDocumentsRepo(db: DB) {
         ? []
         : (db
             .prepare(
-              `SELECT id, name FROM categories WHERE id IN (${categoryIds.map(() => '?').join(',')})`,
+              `SELECT id, name, is_restricted FROM categories WHERE id IN (${categoryIds.map(() => '?').join(',')})`,
             )
-            .all(...categoryIds) as Array<{ id: string; name: string }>);
+            .all(...categoryIds) as CategoryRow[]);
     const catById = new Map(catRows.map((c) => [c.id, c]));
 
     return rows.map((r) =>
@@ -311,9 +332,9 @@ export function createDocumentsRepo(db: DB) {
     );
   }
 
-  function resolveCategoryById(categoryId: string | null): { id: string; name: string } | null {
+  function resolveCategoryById(categoryId: string | null): CategoryRow | null {
     if (!categoryId) return null;
-    const row = getCategoryStmt.get(categoryId) as { id: string; name: string } | undefined;
+    const row = getCategoryStmt.get(categoryId) as CategoryRow | undefined;
     return row ?? null;
   }
 
@@ -323,7 +344,7 @@ export function createDocumentsRepo(db: DB) {
       categoryId: string | null;
       tagNames: string[];
     }): DocumentDTO {
-      let resolvedCategory: { id: string; name: string } | null = null;
+      let resolvedCategory: CategoryRow | null = null;
       const resolvedTags: Array<{ id: string; name: string }> = [];
       const seenTagNames = new Set<string>();
 
@@ -368,19 +389,19 @@ export function createDocumentsRepo(db: DB) {
       });
       txn();
 
-      const row = getStmt.get(input.dto.id) as DocumentRow;
+      const row = rowStmt.get(input.dto.id) as DocumentRow;
       return rowToDTO(row, { category: resolvedCategory, tags: resolvedTags });
     },
 
-    getById(id: string): DocumentDTO | null {
-      const row = getStmt.get(id) as DocumentRow | undefined;
+    getById(id: string, viewer: Viewer): DocumentDTO | null {
+      const row = getStmt.get(id, ...visibleTo(viewer)) as DocumentRow | undefined;
       if (!row) return null;
       return attachJoins([row])[0] ?? null;
     },
 
-    /** The oldest document whose current file has this hash, those in the recycle bin left out. */
-    findByHash(hash: string): StoredCopy | null {
-      return (findByHashStmt.get(hash) as StoredCopy | undefined) ?? null;
+    /** The oldest document the viewer can see whose current file has this hash. */
+    findByHash(hash: string, viewer: Viewer): StoredCopy | null {
+      return (findByHashStmt.get(hash, ...visibleTo(viewer)) as StoredCopy | undefined) ?? null;
     },
 
     /** Whether this is the document's current file. */
@@ -398,8 +419,8 @@ export function createDocumentsRepo(db: DB) {
       return setHashStmt.run(hash, id, filename).changes > 0;
     },
 
-    list(q: ListQuery): ListResult {
-      const { sql, countSQL, params, orderParams } = buildListSQL(q);
+    list(q: ListQuery, viewer: Viewer): ListResult {
+      const { sql, countSQL, params, orderParams } = buildListSQL(q, viewer);
       const offset = (q.page - 1) * q.pageSize;
       const rows = db
         .prepare(sql)
@@ -414,18 +435,20 @@ export function createDocumentsRepo(db: DB) {
     },
 
     /** Moves a document to the recycle bin. False if it doesn't exist or is there already. */
-    softDelete(id: string, by: string, at: string): boolean {
-      return softDeleteStmt.run(at, by, id).changes > 0;
+    softDelete(id: string, viewer: Viewer, at: string): boolean {
+      return softDeleteStmt.run(at, viewer.id, id, ...visibleTo(viewer)).changes > 0;
     },
 
     /** Takes a document out of the recycle bin, exactly as it was. False if it isn't there. */
-    restore(id: string): boolean {
-      return restoreStmt.run(id).changes > 0;
+    restore(id: string, viewer: Viewer): boolean {
+      return restoreStmt.run(id, ...visibleTo(viewer)).changes > 0;
     },
 
     /** The recycle bin, last deleted first. */
-    listDeleted(): DeletedDocumentDTO[] {
-      const rows = listDeletedStmt.all() as Array<Omit<DeletedDocumentDTO, 'expiresAt'>>;
+    listDeleted(viewer: Viewer): DeletedDocumentDTO[] {
+      const rows = listDeletedStmt.all(...visibleTo(viewer)) as Array<
+        Omit<DeletedDocumentDTO, 'expiresAt'>
+      >;
       return rows.map((r) => ({ ...r, expiresAt: expiresAt(r.deletedAt) }));
     },
 
@@ -451,8 +474,8 @@ export function createDocumentsRepo(db: DB) {
       db.prepare('DELETE FROM documents').run();
     },
 
-    update(id: string, patch: DocumentUpdate, changedBy: string | null): DocumentDTO | null {
-      const cur = getStmt.get(id) as DocumentRow | undefined;
+    update(id: string, patch: DocumentUpdate, viewer: Viewer): DocumentDTO | null {
+      const cur = getStmt.get(id, ...visibleTo(viewer)) as DocumentRow | undefined;
       if (!cur) return null;
 
       const curTags = (selectTagNamesByDocStmt.all(id) as Array<{ name: string }>).map(
@@ -517,14 +540,14 @@ export function createDocumentsRepo(db: DB) {
             field: rev.field,
             oldValue: rev.oldValue,
             newValue: rev.newValue,
-            changedBy,
+            changedBy: viewer.id,
             changedAt,
           });
         }
       });
       txn();
 
-      const row = getStmt.get(id) as DocumentRow;
+      const row = rowStmt.get(id) as DocumentRow;
       return attachJoins([row])[0] ?? null;
     },
 

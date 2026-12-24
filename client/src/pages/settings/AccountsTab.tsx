@@ -1,31 +1,77 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { KeyRound, UserCheck, UserPlus, UserX } from 'lucide-react';
-import { authApi, usersApi } from '../../api.js';
+import { usersApi } from '../../api.js';
 import { useAuth } from '../../auth/AuthProvider.js';
 import { Button } from '../../components/ui/Button.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { Field } from '../../components/ui/Field.js';
 import { errorMessage } from '../../lib/errors.js';
 import { formatDate } from '../../lib/format.js';
-import type { UserDTO } from '../../types.js';
+import { RoleSchema, type Role, type UserDTO } from '../../types.js';
 import { IconAction, SettingsSection } from './common.js';
+import {
+  ChangePasswordDialog,
+  isPasswordAllowed,
+  NewPasswordField,
+  PASSWORD_RULE,
+  ResetPasswordDialog,
+} from './PasswordDialogs.js';
 
-const PASSWORD_MIN = 8;
-const PASSWORD_MAX = 200;
-const PASSWORD_RULE = `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`;
 const USERNAME_HINT = 'Letters a–z, digits, dot, underscore or hyphen. Up to 40 characters.';
 const ADD_MESSAGES = {
   VALIDATION:
     "That username isn't allowed. Use letters a–z, digits, dot, underscore or hyphen, up to 40 characters.",
 };
-const CHANGE_MESSAGES = { BAD_CREDENTIALS: 'Current password is wrong.' };
+
+interface NewAccount {
+  username: string;
+  password: string;
+  role: Role;
+}
+
+interface RunOptions {
+  messages?: Record<string, string>;
+  after?: () => Promise<void>;
+}
+
+type AskedAbout = { kind: 'switchOff' | 'reset'; account: UserDTO } | { kind: 'giveUpRights' };
+
+const ROLE_LABELS: Record<Role, string> = { admin: 'Admin', member: 'Member' };
+
+const isActiveAdmin = (u: UserDTO): boolean => u.role === 'admin' && !u.disabled;
 
 export function AccountsTab() {
-  const { user: me } = useAuth();
+  const { user, isAdmin } = useAuth();
+  if (!user) return null;
+  return isAdmin ? <AllAccounts me={user} /> : <OwnAccount me={user} />;
+}
+
+/** For members, who can do nothing here but change their password. */
+function OwnAccount({ me }: { me: UserDTO }) {
+  const [isChanging, setIsChanging] = useState(false);
+  return (
+    <SettingsSection
+      title="Accounts"
+      description="This is your account. To add people or change a role, ask an admin."
+    >
+      <AccountsTable>
+        <AccountRow
+          item={me}
+          isSelf
+          role={ROLE_LABELS[me.role]}
+          actions={<ChangeOwnPassword onClick={() => setIsChanging(true)} />}
+        />
+      </AccountsTable>
+      {isChanging && <ChangePasswordDialog onClose={() => setIsChanging(false)} />}
+    </SettingsSection>
+  );
+}
+
+function AllAccounts({ me }: { me: UserDTO }) {
+  const { refresh } = useAuth();
   const [items, setItems] = useState<UserDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [switchingOff, setSwitchingOff] = useState<UserDTO | null>(null);
-  const [resetting, setResetting] = useState<UserDTO | null>(null);
+  const [asked, setAsked] = useState<AskedAbout | null>(null);
   const [isChangingOwn, setIsChangingOwn] = useState(false);
 
   const reload = useCallback(async () => setItems(await usersApi.list()), []);
@@ -34,14 +80,15 @@ export function AccountsTab() {
     reload().catch((e) => setError(errorMessage(e)));
   }, [reload]);
 
+  /** `after` is what to load once it is done: the list, unless given. */
   async function run(
     action: () => Promise<unknown>,
-    messages?: Record<string, string>,
+    { messages, after = reload }: RunOptions = {},
   ): Promise<boolean> {
     setError(null);
     try {
       await action();
-      await reload();
+      await after();
       return true;
     } catch (e) {
       setError(errorMessage(e, messages));
@@ -49,94 +96,125 @@ export function AccountsTab() {
     }
   }
 
-  async function add(username: string, password: string): Promise<boolean> {
+  async function add({ username, password, role }: NewAccount): Promise<boolean> {
     if (!isPasswordAllowed(password)) {
       setError(PASSWORD_RULE);
       return false;
     }
-    return run(() => usersApi.create(username, password), ADD_MESSAGES);
+    return run(() => usersApi.create(username, password, role), { messages: ADD_MESSAGES });
   }
+
+  function changeRole(account: UserDTO, role: Role) {
+    if (account.id === me.id) setAsked({ kind: 'giveUpRights' });
+    else void run(() => usersApi.update(account.id, { role }));
+  }
+
+  const isOnlyAdmin = items.filter(isActiveAdmin).length === 1;
+  const close = () => setAsked(null);
+  const switchingOff = asked?.kind === 'switchOff' ? asked.account : null;
 
   return (
     <SettingsSection
       title="Accounts"
-      description="Everyone with an account can use the DMS and manage accounts."
+      description="Admins manage the DMS and see every document. Members work with documents."
       error={error}
     >
       <AddAccountForm onAdd={add} />
-      <table role="table" className="dms-table settings-table">
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col">
-              Username
-            </th>
-            <th role="columnheader" scope="col">
-              Status
-            </th>
-            <th role="columnheader" scope="col">
-              Created
-            </th>
-            <th role="columnheader" scope="col" className="is-actions">
-              <span className="dms-visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {items.map((u) => (
-            <AccountRow
-              key={u.id}
-              item={u}
-              isSelf={u.id === me?.id}
-              onChangeOwn={() => setIsChangingOwn(true)}
-              onReset={() => setResetting(u)}
-              onSwitchOff={() => setSwitchingOff(u)}
-              onSwitchOn={() => run(() => usersApi.update(u.id, { disabled: false }))}
-            />
-          ))}
-        </tbody>
-      </table>
+      <AccountsTable>
+        {items.map((u) => (
+          <AccountRow
+            key={u.id}
+            item={u}
+            isSelf={u.id === me.id}
+            role={
+              <RoleSelect
+                account={u}
+                isLocked={isOnlyAdmin && isActiveAdmin(u)}
+                onChange={(role) => changeRole(u, role)}
+              />
+            }
+            actions={
+              u.id === me.id ? (
+                <ChangeOwnPassword onClick={() => setIsChangingOwn(true)} />
+              ) : (
+                <OtherAccountActions
+                  account={u}
+                  onReset={() => setAsked({ kind: 'reset', account: u })}
+                  onSwitchOff={() => setAsked({ kind: 'switchOff', account: u })}
+                  onSwitchOn={() => void run(() => usersApi.update(u.id, { disabled: false }))}
+                />
+              )
+            }
+          />
+        ))}
+      </AccountsTable>
 
       <ConfirmDialog
-        open={switchingOff != null}
+        open={switchingOff !== null}
         title={`Switch off ${switchingOff?.username ?? ''}?`}
         confirmLabel="Switch off"
         tone="danger"
-        onCancel={() => setSwitchingOff(null)}
-        onConfirm={async () => {
-          const target = switchingOff!;
-          setSwitchingOff(null);
-          await run(() => usersApi.update(target.id, { disabled: true }));
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          void run(() => usersApi.update(switchingOff!.id, { disabled: true }));
         }}
       >
         They are signed out everywhere and can&apos;t sign in until switched back on.
       </ConfirmDialog>
-      {resetting && <ResetPasswordDialog account={resetting} onClose={() => setResetting(null)} />}
+      <ConfirmDialog
+        open={asked?.kind === 'giveUpRights'}
+        title="Give up your admin rights?"
+        confirmLabel="Become a member"
+        tone="danger"
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          // The list of accounts is for admins only from here on.
+          void run(() => usersApi.update(me.id, { role: 'member' }), { after: refresh });
+        }}
+      >
+        You can&apos;t undo this yourself: another admin has to make you one again.
+      </ConfirmDialog>
+      {asked?.kind === 'reset' && <ResetPasswordDialog account={asked.account} onClose={close} />}
       {isChangingOwn && <ChangePasswordDialog onClose={() => setIsChangingOwn(false)} />}
     </SettingsSection>
+  );
+}
+
+function AccountsTable({ children }: { children: ReactNode }) {
+  return (
+    <table role="table" className="dms-table settings-table">
+      <thead role="rowgroup">
+        <tr role="row">
+          {['Username', 'Role', 'Status', 'Created'].map((name) => (
+            <th key={name} role="columnheader" scope="col">
+              {name}
+            </th>
+          ))}
+          <th role="columnheader" scope="col" className="is-actions">
+            <span className="dms-visually-hidden">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">{children}</tbody>
+    </table>
   );
 }
 
 interface AccountRowProps {
   item: UserDTO;
   isSelf: boolean;
-  onChangeOwn: () => void;
-  onReset: () => void;
-  onSwitchOff: () => void;
-  onSwitchOn: () => void;
+  role: ReactNode;
+  actions: ReactNode;
 }
 
-function AccountRow({
-  item,
-  isSelf,
-  onChangeOwn,
-  onReset,
-  onSwitchOff,
-  onSwitchOn,
-}: AccountRowProps) {
+function AccountRow({ item, isSelf, role, actions }: AccountRowProps) {
   const { username, disabled } = item;
   return (
     <tr role="row" className={disabled ? 'settings-row--disabled' : undefined}>
       <td role="cell">{isSelf ? `${username} (you)` : username}</td>
+      <td role="cell">{role}</td>
       <td role="cell">
         <span className={`dms-status dms-status--${disabled ? 'disabled' : 'active'}`}>
           {disabled ? 'Switched off' : 'Active'}
@@ -146,48 +224,106 @@ function AccountRow({
         {formatDate(item.createdAt)}
       </td>
       <td role="cell" className="is-actions">
-        {isSelf ? (
-          <IconAction
-            icon={<KeyRound size={15} aria-hidden />}
-            label="Change password"
-            onClick={onChangeOwn}
-          />
-        ) : (
-          <>
-            <IconAction
-              icon={<KeyRound size={15} aria-hidden />}
-              label={`Reset password for ${username}`}
-              onClick={onReset}
-            />
-            <IconAction
-              icon={
-                disabled ? <UserCheck size={15} aria-hidden /> : <UserX size={15} aria-hidden />
-              }
-              label={`Switch ${disabled ? 'on' : 'off'} ${username}`}
-              onClick={disabled ? onSwitchOn : onSwitchOff}
-            />
-          </>
-        )}
+        {actions}
       </td>
     </tr>
   );
 }
 
-function AddAccountForm({
-  onAdd,
-}: {
-  onAdd: (username: string, password: string) => Promise<boolean>;
-}) {
+interface RoleSelectProps {
+  account: UserDTO;
+  /** The only active admin has to stay one. */
+  isLocked: boolean;
+  onChange: (role: Role) => void;
+}
+
+function RoleSelect({ account, isLocked, onChange }: RoleSelectProps) {
+  const hintId = `role-hint-${account.id}`;
+  return (
+    <>
+      <select
+        className="dms-select settings-role"
+        aria-label={`Role for ${account.username}`}
+        aria-describedby={isLocked ? hintId : undefined}
+        disabled={isLocked}
+        value={account.role}
+        onChange={(e) => onChange(e.target.value as Role)}
+      >
+        <RoleOptions />
+      </select>
+      {isLocked && (
+        <p id={hintId} className="dms-field__hint">
+          {errorMessage({ code: 'LAST_ADMIN' })}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RoleOptions() {
+  return (
+    <>
+      {RoleSchema.options.map((role) => (
+        <option key={role} value={role}>
+          {ROLE_LABELS[role]}
+        </option>
+      ))}
+    </>
+  );
+}
+
+function ChangeOwnPassword({ onClick }: { onClick: () => void }) {
+  return (
+    <IconAction
+      icon={<KeyRound size={15} aria-hidden />}
+      label="Change password"
+      onClick={onClick}
+    />
+  );
+}
+
+interface OtherAccountActionsProps {
+  account: UserDTO;
+  onReset: () => void;
+  onSwitchOff: () => void;
+  onSwitchOn: () => void;
+}
+
+function OtherAccountActions({
+  account: { username, disabled },
+  onReset,
+  onSwitchOff,
+  onSwitchOn,
+}: OtherAccountActionsProps) {
+  return (
+    <>
+      <IconAction
+        icon={<KeyRound size={15} aria-hidden />}
+        label={`Reset password for ${username}`}
+        onClick={onReset}
+      />
+      <IconAction
+        icon={disabled ? <UserCheck size={15} aria-hidden /> : <UserX size={15} aria-hidden />}
+        label={`Switch ${disabled ? 'on' : 'off'} ${username}`}
+        onClick={disabled ? onSwitchOn : onSwitchOff}
+      />
+    </>
+  );
+}
+
+function AddAccountForm({ onAdd }: { onAdd: (account: NewAccount) => Promise<boolean> }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<Role>('member');
   const [isAdding, setIsAdding] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setIsAdding(true);
-    if (await onAdd(username, password)) {
+    if (await onAdd({ username, password, role })) {
       setUsername('');
       setPassword('');
+      setRole('member');
     }
     setIsAdding(false);
   }
@@ -211,6 +347,15 @@ function AddAccountForm({
         value={password}
         onChange={setPassword}
       />
+      <Field id="account-role" label="Role">
+        <select
+          className="dms-select"
+          value={role}
+          onChange={(e) => setRole(e.target.value as Role)}
+        >
+          <RoleOptions />
+        </select>
+      </Field>
       <div className="settings-new-form__actions">
         <Button
           type="submit"
@@ -222,153 +367,5 @@ function AddAccountForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-interface PasswordFieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}
-
-/** Checked here, because `maxLength` would cut a longer password short without saying so. */
-function isPasswordAllowed(password: string): boolean {
-  return password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX;
-}
-
-/** A password being chosen; whoever submits it checks the length. */
-function NewPasswordField({ id, label, value, onChange }: PasswordFieldProps) {
-  return (
-    <Field id={id} label={label} hint={PASSWORD_RULE}>
-      <input
-        className="dms-input"
-        type="password"
-        autoComplete="new-password"
-        required
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </Field>
-  );
-}
-
-interface PasswordDialogProps {
-  title: string;
-  confirmLabel: string;
-  newPassword: string;
-  send: () => Promise<unknown>;
-  messages?: Record<string, string>;
-  onClose: () => void;
-  children: ReactNode;
-}
-
-/** A confirmation with password fields; stays open, showing why, if the server refuses. */
-function PasswordDialog({
-  title,
-  confirmLabel,
-  newPassword,
-  send,
-  messages,
-  onClose,
-  children,
-}: PasswordDialogProps) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
-
-  async function submit() {
-    if (isBusy || !formRef.current?.reportValidity()) return;
-    if (!isPasswordAllowed(newPassword)) {
-      setError(PASSWORD_RULE);
-      return;
-    }
-    setError(null);
-    setIsBusy(true);
-    try {
-      await send();
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e, messages));
-      setIsBusy(false);
-    }
-  }
-
-  return (
-    <ConfirmDialog
-      open
-      title={title}
-      confirmLabel={confirmLabel}
-      busy={isBusy}
-      error={error}
-      onCancel={onClose}
-      onConfirm={submit}
-    >
-      <form
-        ref={formRef}
-        className="settings-dialog-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        {children}
-        {/* Lets Enter submit; the visible button sits outside the form. */}
-        <button type="submit" hidden />
-      </form>
-    </ConfirmDialog>
-  );
-}
-
-function ResetPasswordDialog({ account, onClose }: { account: UserDTO; onClose: () => void }) {
-  const [password, setPassword] = useState('');
-  return (
-    <PasswordDialog
-      title={`Reset password for ${account.username}`}
-      confirmLabel="Reset password"
-      newPassword={password}
-      send={() => usersApi.update(account.id, { password })}
-      onClose={onClose}
-    >
-      <p>They are signed out everywhere.</p>
-      <NewPasswordField
-        id="reset-password"
-        label="New password"
-        value={password}
-        onChange={setPassword}
-      />
-    </PasswordDialog>
-  );
-}
-
-function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  return (
-    <PasswordDialog
-      title="Change your password"
-      confirmLabel="Change password"
-      newPassword={newPassword}
-      send={() => authApi.changePassword(currentPassword, newPassword)}
-      messages={CHANGE_MESSAGES}
-      onClose={onClose}
-    >
-      <Field id="current-password" label="Current password">
-        <input
-          className="dms-input"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-        />
-      </Field>
-      <NewPasswordField
-        id="new-password"
-        label="New password"
-        value={newPassword}
-        onChange={setNewPassword}
-      />
-    </PasswordDialog>
   );
 }

@@ -63,7 +63,7 @@ describe('copyFiles', () => {
         fileHash: 'not-read',
       },
       '2026-02-01T00:00:00.000Z',
-      null,
+      env.admin,
     );
 
     expect(await backUp()).toEqual({ fileCount: 2, totalBytes: 12, missingFiles: 0 });

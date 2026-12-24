@@ -1,6 +1,8 @@
 import express, { Router } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { TagCreateSchema, TagPatchSchema } from '../../../shared/schemas.js';
+import { requireAdmin } from '../auth/requireAdmin.js';
+import { requireUser } from '../auth/types.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
 
 interface Deps {
@@ -14,13 +16,13 @@ export function tagsRouter({ repo }: Deps): Router {
   r.get('/', (req, res, next) => {
     try {
       const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-      res.json({ items: repo.list({ q }) });
+      res.json({ items: repo.list({ q }, requireUser(req)) });
     } catch (e) {
       next(e);
     }
   });
 
-  r.post('/', (req, res, next) => {
+  r.post('/', requireAdmin(), (req, res, next) => {
     try {
       const parsed = TagCreateSchema.parse(req.body);
       const dto = repo.upsertByName(parsed.name);
@@ -30,7 +32,7 @@ export function tagsRouter({ repo }: Deps): Router {
     }
   });
 
-  r.patch('/:id', (req, res, next) => {
+  r.patch('/:id', requireAdmin(), (req, res, next) => {
     try {
       const parsed = TagPatchSchema.parse(req.body);
       const id = req.params.id ?? '';
@@ -49,7 +51,7 @@ export function tagsRouter({ repo }: Deps): Router {
     }
   });
 
-  r.delete('/:id', (req, res, next) => {
+  r.delete('/:id', requireAdmin(), (req, res, next) => {
     try {
       const id = req.params.id ?? '';
       if (!repo.delete(id)) throw new ApiError(404, 'NOT_FOUND', 'tag not found');

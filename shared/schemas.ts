@@ -73,7 +73,9 @@ export const DocumentDTOSchema = z.object({
   id: z.string().uuid(),
   documentName: z.string(),
   type: DocumentTypeIdSchema,
-  category: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  category: z
+    .object({ id: z.string().uuid(), name: z.string(), isRestricted: z.boolean() })
+    .nullable(),
   tags: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   documentDate: isoDate,
   invoiceDate: isoDate.nullable(),
@@ -197,6 +199,12 @@ export const CategoryDTOSchema = z.object({
   sortOrder: z.number().int(),
   disabledAt: z.string().nullable(),
   createdAt: z.string(),
+  /** Only admins and the people on its list know of it and its documents. */
+  isRestricted: z.boolean(),
+  /** For admins only: the members on the list. */
+  memberIds: z.array(z.string()).optional(),
+  /** For admins only. Counts the recycle bin too. */
+  documentCount: z.number().int().nonnegative().optional(),
 });
 export type CategoryDTO = z.infer<typeof CategoryDTOSchema>;
 
@@ -210,6 +218,9 @@ export const CategoryPatchSchema = z.object({
   name: CategoryNameSchema.optional(),
   sortOrder: z.number().int().optional(),
   disabledAt: z.string().nullable().optional(),
+  isRestricted: z.boolean().optional(),
+  /** Replaces the whole list. Empty means admins only. */
+  memberIds: z.array(z.string().uuid()).max(200).optional(),
 });
 export type CategoryPatch = z.infer<typeof CategoryPatchSchema>;
 
@@ -267,9 +278,13 @@ export const UsernameSchema = z
   .max(40)
   .regex(/^[a-z0-9._-]+$/);
 export const PasswordSchema = z.string().min(8).max(200);
+/** An admin manages the app and sees everything; a member works with documents. */
+export const RoleSchema = z.enum(['admin', 'member']);
+export type Role = z.infer<typeof RoleSchema>;
 export const UserDTOSchema = z.object({
   id: z.string().uuid(),
   username: z.string(),
+  role: RoleSchema,
   disabled: z.boolean(),
   createdAt: z.string(),
 });
@@ -287,12 +302,20 @@ export const PasswordChangeSchema = z.object({
 });
 export type PasswordChange = z.infer<typeof PasswordChangeSchema>;
 
-export const UserCreateSchema = z.object({ username: UsernameSchema, password: PasswordSchema });
+export const UserCreateSchema = z.object({
+  username: UsernameSchema,
+  password: PasswordSchema,
+  role: RoleSchema.default('member'),
+});
 export type UserCreate = z.infer<typeof UserCreateSchema>;
 
 export const UserPatchSchema = z
-  .object({ disabled: z.boolean().optional(), password: PasswordSchema.optional() })
-  .refine((p) => p.disabled !== undefined || p.password !== undefined, 'nothing to change');
+  .object({
+    disabled: z.boolean().optional(),
+    password: PasswordSchema.optional(),
+    role: RoleSchema.optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'nothing to change');
 export type UserPatch = z.infer<typeof UserPatchSchema>;
 
 export const BackupErrorCodeSchema = z.enum([

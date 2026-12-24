@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { DocumentDTO } from '../../types.js';
+import type { CategoryDTO, DocumentDTO } from '../../types.js';
 import { BrowsePage } from '../BrowsePage.js';
 import {
   api,
@@ -11,6 +11,7 @@ import {
   maintenanceApi,
   tagsApi,
 } from '../../api.js';
+import { SignedIn } from '../../test/renderSignedIn.js';
 
 vi.mock('../../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
@@ -56,7 +57,16 @@ beforeEach(() => {
     pageSize,
   }));
   vi.mocked(categoriesApi.list).mockResolvedValue({
-    items: [{ id: CAT_ID, name: 'Finance', sortOrder: 0, disabledAt: null, createdAt: '' }],
+    items: [
+      {
+        id: CAT_ID,
+        name: 'Finance',
+        sortOrder: 0,
+        disabledAt: null,
+        createdAt: '',
+        isRestricted: false,
+      },
+    ],
   });
   vi.mocked(tagsApi.list).mockResolvedValue({ items: [] });
   vi.mocked(documentTypesApi.list).mockResolvedValue({ items: [] });
@@ -66,14 +76,16 @@ beforeEach(() => {
 async function open(url = '/') {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/" element={<BrowsePage />} />
-        <Route path="/documents/:id" element={<p>detail page</p>} />
-      </Routes>
+      <SignedIn>
+        <Routes>
+          <Route path="/" element={<BrowsePage />} />
+          <Route path="/documents/:id" element={<p>detail page</p>} />
+        </Routes>
+      </SignedIn>
     </MemoryRouter>,
   );
   await screen.findByRole('table');
-  await waitFor(() => expect(list).toHaveBeenCalledTimes(2)); // again once the tags are known
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   list.mockClear();
 }
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
@@ -169,6 +181,49 @@ describe('changing the selected documents', () => {
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });
 
+  describe('from a restricted category', () => {
+    const WARNING =
+      'Everyone will be able to see the documents that are restricted now, with their history and old versions.';
+    const PAYROLL = { id: 'pay', name: 'Payroll', isRestricted: true };
+
+    async function ask(...names: string[]) {
+      stored = [{ ...doc(1), category: PAYROLL }, doc(2)];
+      vi.mocked(categoriesApi.list).mockResolvedValue({
+        items: [{ id: CAT_ID, name: 'Finance', isRestricted: false }, PAYROLL] as CategoryDTO[],
+      });
+      await open();
+      await select(...names);
+      click('Set category');
+      return dialog().getByLabelText<HTMLSelectElement>('Category');
+    }
+
+    it('says so when a document would become visible to everyone', async () => {
+      const field = await ask('Doc 1', 'Doc 2');
+      expect([...field.options].map((o) => o.text)).toEqual([
+        'Choose…',
+        'Finance',
+        'Payroll (restricted)',
+        'No category',
+      ]);
+      expect(dialog().queryByText(WARNING)).toBeNull();
+      for (const [value, isShown] of [
+        [CAT_ID, true],
+        ['pay', false],
+        ['none', true],
+      ] as const) {
+        fireEvent.change(field, { target: { value } });
+        expect(dialog().queryByText(WARNING) !== null, value).toBe(isShown);
+      }
+      expect(field.getAttribute('aria-describedby')).toBe(dialog().getByText(WARNING).id);
+    });
+
+    it('says nothing when none of them is restricted', async () => {
+      const field = await ask('Doc 2');
+      fireEvent.change(field, { target: { value: CAT_ID } });
+      expect(dialog().queryByText(WARNING)).toBeNull();
+    });
+  });
+
   it('can take the category away', async () => {
     change.mockResolvedValue({ done: 1, skipped: [] });
     await open();
@@ -210,7 +265,6 @@ describe('changing the selected documents', () => {
       kind: 'addTags',
       tagNames: ['paid'],
     });
-    expect(tagsApi.list).toHaveBeenCalledWith(); // a new tag can be used as a filter at once
     expect(screen.getByText('1 selected')).toBeTruthy();
     expect(box('Select Doc 2').checked).toBe(true);
   });

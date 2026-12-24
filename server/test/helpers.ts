@@ -13,6 +13,8 @@ import { createTagsRepo } from '../src/db/tagsRepo.js';
 import { createFileVersionsRepo } from '../src/db/fileVersionsRepo.js';
 import { createUsersRepo } from '../src/db/usersRepo.js';
 import { createSessionsRepo } from '../src/db/sessionsRepo.js';
+import type { Viewer } from '../src/auth/types.js';
+import type { Role } from '../../shared/schemas.js';
 import { SESSION_COOKIE } from '../src/auth/cookies.js';
 import { createBackupService } from '../src/backup/service.js';
 import { createFileStore } from '../src/storage/fileStore.js';
@@ -102,12 +104,15 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     : undefined;
   const usersRepo = createUsersRepo(db);
   const sessionsRepo = createSessionsRepo(db);
-  const user = usersRepo.create({
-    username: 'tester',
-    passwordHash: 'placeholder',
-    createdAt: new Date().toISOString(),
-  });
-  const testToken = sessionsRepo.create(user.id, new Date());
+  const addUser = (username: string, role: Role) =>
+    usersRepo.create({
+      username,
+      passwordHash: 'placeholder',
+      createdAt: new Date().toISOString(),
+      role,
+    });
+  const user = addUser('tester', 'admin');
+  const memberUser = addUser('member', 'member');
   const anonApp: Express = buildApp({
     repo,
     documentTypesRepo,
@@ -123,14 +128,26 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     backup,
     testResetEnabled: opts.testResetEnabled,
   });
-  // Requests without their own Cookie header carry the test user's session.
-  const app = ((req: IncomingMessage, res: ServerResponse) => {
-    if (!req.headers.cookie) req.headers.cookie = `${SESSION_COOKIE}=${testToken}`;
-    anonApp(req, res);
-  }) as unknown as Express;
+  /** The app, signed in: requests without their own Cookie header carry this account's session. */
+  const appOf = (userId: string): Express => {
+    const token = sessionsRepo.create(userId, new Date());
+    return ((req: IncomingMessage, res: ServerResponse) => {
+      if (!req.headers.cookie) req.headers.cookie = `${SESSION_COOKIE}=${token}`;
+      anonApp(req, res);
+    }) as unknown as Express;
+  };
+  const admin: Viewer = { id: user.id, isAdmin: true };
+  const member: Viewer = { id: memberUser.id, isAdmin: false };
   return {
     tmp,
     anonApp,
+    appOf,
+    /** Signed in as an admin, `user`. */
+    app: appOf(user.id),
+    memberApp: appOf(memberUser.id),
+    admin,
+    member,
+    addUser,
     user,
     usersRepo,
     sessionsRepo,
@@ -143,7 +160,6 @@ export function makeTestEnv(opts: MakeTestEnvOptions = {}) {
     store,
     backupDir,
     backup,
-    app,
     cleanup() {
       db.close();
       fs.rmSync(tmp, { recursive: true, force: true });

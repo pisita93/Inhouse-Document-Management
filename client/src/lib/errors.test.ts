@@ -61,3 +61,13 @@ describe('errorMessage', () => {
     expect(errorMessage({ code: 'X' })).toBe('Something went wrong. Try again.');
   });
 });
+
+describe('messages about rights', () => {
+  it.each([
+    ['FORBIDDEN', 'Only admins can do this.'],
+    ['LAST_ADMIN', 'There must be at least one admin.'],
+    ['UNKNOWN_OR_DISABLED_CATEGORY', "This category can't be used any more. Choose another one."],
+  ])('%s', (code, text) => {
+    expect(errorMessage({ code, message: 'x' })).toBe(text);
+  });
+});

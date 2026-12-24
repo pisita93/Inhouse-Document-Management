@@ -291,6 +291,35 @@ test.describe('accessibility and layout', () => {
     }
   });
 
+  test('the dialog with who can see a category is accessible and fits a phone', async ({
+    page,
+    browserName,
+  }) => {
+    // Accounts and categories outlive the test reset.
+    const name = `seen-by-${browserName}-${Date.now()}`;
+    const account = { username: `m-${Date.now()}`, password: 'member-password-1', role: 'member' };
+    expect((await page.request.post('/api/users', { data: account })).ok()).toBe(true);
+    const made = await page.request.post('/api/categories', { data: { name, sortOrder: 99 } });
+    const { id } = (await made.json()) as { id: string };
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/settings/categories');
+    await page.getByRole('button', { name: `Who can see ${name}` }).click();
+    await page.getByRole('radio', { name: 'Only these people' }).check();
+    const member = page.getByRole('checkbox', { name: account.username });
+    await expect(member).toBeVisible();
+    const row = await member.locator('xpath=..').boundingBox();
+    expect(row!.height).toBeGreaterThanOrEqual(44);
+
+    const results = await analyze(page);
+    expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+    const dialog = (await page.getByRole('alertdialog').boundingBox())!;
+    expect(dialog.x).toBeGreaterThanOrEqual(0);
+    expect(dialog.x + dialog.width).toBeLessThanOrEqual(375);
+    expect(dialog.y + dialog.height).toBeLessThanOrEqual(800);
+    await page.request.delete(`/api/categories/${id}`);
+  });
+
   test('the sign-in page is accessible and fits a phone', async ({ browser }) => {
     const context = await browser.newContext({
       storageState: undefined,

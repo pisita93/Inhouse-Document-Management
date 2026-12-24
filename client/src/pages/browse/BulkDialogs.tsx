@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { bulkApi } from '../../api.js';
+import { CategoryOptions } from '../../components/CategoryName.js';
 import { TagChipInput } from '../../components/TagChipInput.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { Field } from '../../components/ui/Field.js';
@@ -11,6 +12,8 @@ interface BulkDialogProps {
   kind: BulkKind;
   ids: string[];
   categories: CategoryDTO[];
+  /** True when a document among them is in a restricted category. */
+  hasRestricted: boolean;
   onDone: (result: BulkResultDTO) => void;
   onClose: () => void;
 }
@@ -18,7 +21,6 @@ interface BulkDialogProps {
 const NO_CATEGORY = 'none';
 
 const ERRORS: Record<string, string> = {
-  UNKNOWN_OR_DISABLED_CATEGORY: "This category can't be used any more. Choose another one.",
   VALIDATION:
     'A tag can have letters, digits, spaces, _ and -, and up to 40 characters. Add up to 20 tags.',
 };
@@ -41,10 +43,12 @@ function useBulkChange({ ids, onDone }: Pick<BulkDialogProps, 'ids' | 'onDone'>)
   return { busy, error, send };
 }
 
-function CategoryDialog({ ids, categories, onDone, onClose }: BulkDialogProps) {
+function CategoryDialog({ ids, categories, hasRestricted, onDone, onClose }: BulkDialogProps) {
   const { busy, error, send } = useBulkChange({ ids, onDone });
   const [categoryId, setCategoryId] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const showsToEveryone =
+    hasRestricted && categoryId && !categories.find((c) => c.id === categoryId)?.isRestricted;
 
   function confirm() {
     if (!categoryId) return setFieldError('Choose a category.');
@@ -61,7 +65,15 @@ function CategoryDialog({ ids, categories, onDone, onClose }: BulkDialogProps) {
       onConfirm={confirm}
       onCancel={onClose}
     >
-      <Field id="bulk-category" label="Category" error={fieldError}>
+      <Field
+        id="bulk-category"
+        label="Category"
+        error={fieldError}
+        hint={
+          showsToEveryone &&
+          'Everyone will be able to see the documents that are restricted now, with their history and old versions.'
+        }
+      >
         <select
           className="dms-select"
           value={categoryId}
@@ -74,11 +86,7 @@ function CategoryDialog({ ids, categories, onDone, onClose }: BulkDialogProps) {
           <option value="" disabled>
             Choose…
           </option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          <CategoryOptions categories={categories} />
           <option value={NO_CATEGORY}>No category</option>
         </select>
       </Field>

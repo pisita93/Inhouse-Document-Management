@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream';
 import { Router, type Response } from 'express';
 import { ZipFile } from 'yazl';
 import { BulkIdsSchema, type DocumentDTO } from '../../../shared/schemas.js';
+import { requireUser } from '../auth/types.js';
 import { localStamp } from '../backup/names.js';
 import { logger } from '../logger.js';
 import { zipNames } from '../lib/zipNames.js';
@@ -82,7 +83,8 @@ export function zipRouter({ repo, store }: Deps): Router {
     try {
       const { ids: raw } = req.query;
       const ids = BulkIdsSchema.parse(typeof raw === 'string' ? raw.split(',') : raw);
-      const docs = [...new Set(ids)].flatMap((id) => repo.getById(id) ?? []);
+      const viewer = requireUser(req);
+      const docs = [...new Set(ids)].flatMap((id) => repo.getById(id, viewer) ?? []);
       if (docs.length === 0) throw new ApiError(404, 'NOT_FOUND', 'documents not found');
 
       const names = zipNames([

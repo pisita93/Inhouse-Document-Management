@@ -164,7 +164,7 @@ describe('POST /api/documents/:id/file', () => {
     const res = await replace(doc.id, env.fixtures.PDF_MIN, 'new.pdf');
     expect(res.status).toBe(500);
     expect(filesIn(doc.createdAt)).toEqual([doc.filename]);
-    expect(env.repo.getById(doc.id)?.filename).toBe(doc.filename);
+    expect(env.repo.getById(doc.id, env.admin)?.filename).toBe(doc.filename);
   });
 
   it('stores a Thai replacement file name as sent', async () => {

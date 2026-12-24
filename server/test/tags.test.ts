@@ -8,6 +8,8 @@ import { runMigrations } from '../src/db/migrations.js';
 import { createTagsRepo } from '../src/db/tagsRepo.js';
 import { makeTestEnv } from './helpers.js';
 
+const ADMIN = { id: 'an-admin', isAdmin: true };
+
 function setupDb() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-tags-'));
   fs.mkdirSync(path.join(tmp, 'db'), { recursive: true });
@@ -63,21 +65,26 @@ describe('tagsRepo', () => {
     repo.upsertByName('zebra');
     repo.upsertByName('alpha');
     repo.upsertByName('mike');
-    expect(repo.list({}).map((t) => t.name)).toEqual(['alpha', 'mike', 'zebra']);
+    expect(repo.list({}, ADMIN).map((t) => t.name)).toEqual(['alpha', 'mike', 'zebra']);
   });
 
   it('list with q filters case-insensitive substring', () => {
     repo.upsertByName('finance');
     repo.upsertByName('financial-report');
     repo.upsertByName('other');
-    expect(repo.list({ q: 'fin' }).map((t) => t.name)).toEqual(['finance', 'financial-report']);
+    expect(repo.list({ q: 'fin' }, ADMIN).map((t) => t.name)).toEqual([
+      'finance',
+      'financial-report',
+    ]);
   });
 
   it('list with q finds a tag whatever the case or hidden characters typed', () => {
     repo.upsertByName('école');
     repo.upsertByName('ค่าน้ำ');
-    expect(repo.list({ q: 'ÉC' }).map((t) => t.name)).toEqual(['école']);
-    expect(repo.list({ q: 'น\u0E49\u0E4D\u0E32\u200B' }).map((t) => t.name)).toEqual(['ค่าน้ำ']);
+    expect(repo.list({ q: 'ÉC' }, ADMIN).map((t) => t.name)).toEqual(['école']);
+    expect(repo.list({ q: 'น\u0E49\u0E4D\u0E32\u200B' }, ADMIN).map((t) => t.name)).toEqual([
+      'ค่าน้ำ',
+    ]);
   });
 
   it('rename updates name', () => {

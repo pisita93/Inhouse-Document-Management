@@ -37,7 +37,7 @@ describe('GET /api/bulk/zip', () => {
         r.on('end', () => done(null, Buffer.concat(chunks)));
       });
   function pathOf(id: string): string {
-    const doc = env.repo.getById(id)!;
+    const doc = env.repo.getById(id, env.admin)!;
     const [stem, ext] = doc.filename.split('.') as [string, string];
     return env.store.derivePath(stem, ext, doc.createdAt);
   }

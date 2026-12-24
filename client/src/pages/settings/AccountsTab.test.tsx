@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import type { UserDTO } from '../../types.js';
 import { AccountsTab } from './AccountsTab.js';
 import { authApi, usersApi } from '../../api.js';
-import { AuthContext, type AuthState } from '../../auth/AuthProvider.js';
+import { AuthContext } from '../../auth/AuthProvider.js';
+import { authAs } from '../../test/renderSignedIn.js';
 import { ApiClientError } from '../../lib/apiError.js';
 
 vi.mock('../../api.js', () => ({
@@ -17,21 +18,16 @@ const mockAuth = vi.mocked(authApi);
 const ME: UserDTO = {
   id: 'u1',
   username: 'pisit',
+  role: 'admin',
   disabled: false,
   createdAt: '2026-01-05T12:00:00.000Z',
 };
-const ANN: UserDTO = { ...ME, id: 'u2', username: 'ann' };
+const ANN: UserDTO = { ...ME, id: 'u2', username: 'ann', role: 'member' };
+const refresh = vi.fn();
 
-const AUTH: AuthState = {
-  user: ME,
-  isLoading: false,
-  signIn: vi.fn(),
-  signOut: vi.fn(),
-};
-
-function renderTab() {
+function renderTab(user = ME) {
   return render(
-    <AuthContext.Provider value={AUTH}>
+    <AuthContext.Provider value={authAs(user, { refresh })}>
       <AccountsTab />
     </AuthContext.Provider>,
   );
@@ -72,7 +68,7 @@ describe('AccountsTab', () => {
     click('Add account');
 
     expect(await screen.findByText('bob')).toBeTruthy();
-    expect(mockUsers.create).toHaveBeenCalledWith('bob', ' secret12 ');
+    expect(mockUsers.create).toHaveBeenCalledWith('bob', ' secret12 ', 'member');
     expect(screen.getByLabelText<HTMLInputElement>('Username').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Password').value).toBe('');
   });
@@ -130,6 +126,106 @@ describe('AccountsTab', () => {
     const mine = within(rowOf('pisit (you)')).getAllByRole('button');
     expect(mine.map((b) => b.getAttribute('aria-label'))).toEqual(['Change password']);
     expect(screen.queryByRole('button', { name: 'Switch off pisit' })).toBeNull();
+  });
+
+  const roleOf = (name: string) => screen.getByLabelText<HTMLSelectElement>(`Role for ${name}`);
+  const choose = (name: string, role: string) =>
+    fireEvent.change(roleOf(name), { target: { value: role } });
+
+  it('an admin makes someone an admin', async () => {
+    const promoted: UserDTO = { ...ANN, role: 'admin' };
+    mockUsers.list.mockResolvedValueOnce([ME, ANN]).mockResolvedValue([ME, promoted]);
+    mockUsers.update.mockResolvedValue(promoted);
+    renderTab();
+    await screen.findByText('ann');
+    expect(
+      within(roleOf('ann'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Admin', 'Member']);
+    expect(roleOf('ann').value).toBe('member');
+
+    choose('ann', 'admin');
+
+    await waitFor(() => expect(roleOf('ann').value).toBe('admin'));
+    expect(mockUsers.update).toHaveBeenCalledWith('u2', { role: 'admin' });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('the last active admin stays one', async () => {
+    const off: UserDTO = { ...ANN, role: 'admin', disabled: true };
+    mockUsers.list.mockResolvedValue([ME, off]);
+    renderTab();
+    await screen.findByText('ann');
+
+    const mine = roleOf('pisit');
+    expect(mine.disabled).toBe(true);
+    const hint = document.getElementById(mine.getAttribute('aria-describedby')!);
+    expect(hint!.textContent).toBe('There must be at least one admin.');
+    expect(roleOf('ann').disabled).toBe(false);
+    expect(screen.getAllByText('There must be at least one admin.')).toHaveLength(1);
+  });
+
+  it('asks before you give up your own rights, then asks the server who you are', async () => {
+    mockUsers.list.mockResolvedValue([ME, { ...ANN, role: 'admin' }]);
+    mockUsers.update.mockResolvedValue({ ...ME, role: 'member' });
+    renderTab();
+    await screen.findByText('ann');
+
+    choose('pisit', 'member');
+    expect(screen.getByRole('alertdialog', { name: 'Give up your admin rights?' })).toBeTruthy();
+    click('Cancel');
+    expect(mockUsers.update).not.toHaveBeenCalled();
+    expect(roleOf('pisit').value).toBe('admin');
+
+    choose('pisit', 'member');
+    click('Become a member');
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(mockUsers.update).toHaveBeenCalledWith('u1', { role: 'member' });
+    // The list is for admins only now.
+    expect(mockUsers.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds an admin when that role is chosen', async () => {
+    mockUsers.create.mockResolvedValue({ ...ANN, id: 'u3', username: 'bob', role: 'admin' });
+    renderTab();
+    await screen.findByText('ann');
+    expect(screen.getByLabelText<HTMLSelectElement>('Role').value).toBe('member');
+
+    type('Username', 'bob');
+    type('Password', 'secret12');
+    type('Role', 'admin');
+    click('Add account');
+
+    await waitFor(() => expect(mockUsers.create).toHaveBeenCalledWith('bob', 'secret12', 'admin'));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('Role').value).toBe('member'),
+    );
+  });
+
+  it('a member sees their own row, and can change their password', async () => {
+    mockAuth.changePassword.mockResolvedValue(undefined);
+    renderTab({ ...ANN });
+
+    const mine = rowOf('ann (you)');
+    expect(within(mine).getByText('Member')).toBeTruthy();
+    expect(
+      within(mine)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Change password']);
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add account' })).toBeNull();
+    expect(screen.queryByText(/manage accounts/)).toBeNull();
+
+    click('Change password');
+    type('Current password', 'old-secret');
+    type('New password', 'new-secret');
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    await dialogGone();
+    expect(mockAuth.changePassword).toHaveBeenCalledWith('old-secret', 'new-secret');
+    expect(mockUsers.list).not.toHaveBeenCalled();
   });
 
   it('resetting a password sends it for that account', async () => {

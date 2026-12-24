@@ -50,6 +50,15 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
+  it('marks a restricted category', async () => {
+    vi.mocked(categoriesApi.list).mockResolvedValue({
+      items: [...CATEGORIES, { id: 'c3', name: 'Payroll', isRestricted: true } as CategoryDTO],
+    });
+    const nav = within(await renderAt('/'));
+    expect(nav.getAllByRole('img', { name: 'Restricted' })).toHaveLength(1);
+    expect(nav.getByRole('link', { name: 'Payroll Restricted' })).toBeTruthy();
+  });
+
   it.each([
     ['/', 'Documents'],
     ['/?q=lease', 'Documents'],

@@ -1,4 +1,5 @@
 import { MAX_TAGS, type BulkChange, type BulkResultDTO } from '../../../shared/schemas.js';
+import type { Viewer } from '../auth/types.js';
 import type { DB } from './connection.js';
 import type { createDocumentsRepo } from './documentsRepo.js';
 
@@ -10,24 +11,24 @@ function changeOne(
   repo: DocumentsRepo,
   id: string,
   change: BulkChange['change'],
-  userId: string,
+  viewer: Viewer,
   at: string,
 ): SkipReason | null {
-  const doc = repo.getById(id);
+  const doc = repo.getById(id, viewer);
   if (!doc) return 'GONE';
   if (change.kind === 'delete') {
-    repo.softDelete(id, userId, at);
+    repo.softDelete(id, viewer, at);
     return null;
   }
   if (change.kind === 'category') {
-    repo.update(id, { categoryId: change.categoryId }, userId);
+    repo.update(id, { categoryId: change.categoryId }, viewer);
     return null;
   }
   const current = doc.tags.map((t) => t.name);
   const tagNames = [...new Set([...current, ...change.tagNames])];
   if (tagNames.length === current.length) return null;
   if (tagNames.length > MAX_TAGS) return 'TOO_MANY_TAGS';
-  repo.update(id, { tagNames }, userId);
+  repo.update(id, { tagNames }, viewer);
   return null;
 }
 
@@ -35,13 +36,13 @@ function changeOne(
 export function applyBulkChange(
   deps: { db: DB; repo: DocumentsRepo },
   input: BulkChange,
-  userId: string,
+  viewer: Viewer,
   at: string,
 ): BulkResultDTO {
   const ids = [...new Set(input.ids)];
   const skipped = deps.db.transaction(() =>
     ids.flatMap((id) => {
-      const reason = changeOne(deps.repo, id, input.change, userId, at);
+      const reason = changeOne(deps.repo, id, input.change, viewer, at);
       return reason ? [{ id, reason }] : [];
     }),
   )();
