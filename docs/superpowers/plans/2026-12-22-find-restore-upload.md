@@ -222,6 +222,8 @@ INSERT INTO document_text (document_id, filename, status, updated_at)
 
 `DocumentDTO` gains `foundIn?: { pageNo: number; extract: string }`, set only when a search matched in the file and not in the details.
 
+If the permissions of `2026-12-23-five-features.md` (Part 5) are built by then, the search over the pages and `foundIn` take a `Viewer` too: text of a hidden document must not be found or shown.
+
 - [ ] **Step 1: Failing tests:** existing and new documents are read, one at a time; a replaced file is read again; text of a file replaced or deleted while being read isn't saved; three failures mark it `failed` and the next file continues; a restart continues where it stopped; each search word may be in the details or on any page; name matches still come first; deleted documents aren't found; an extract is about 120 characters around the first match; a search over 1,000 documents of 5 pages takes under 300 ms.
 - [ ] **Step 2–4:** FAIL, implement, PASS. Commit `feat(server): search inside files`.
 
