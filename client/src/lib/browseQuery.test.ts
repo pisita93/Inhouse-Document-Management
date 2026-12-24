@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_FILTERS,
   countActiveFilters,
+  countMoreFilters,
   hasAnyFilter,
   parseFilters,
   rangeLabel,
@@ -105,6 +106,19 @@ describe('countActiveFilters / hasAnyFilter', () => {
     expect(countActiveFilters(f)).toBe(0);
     expect(hasAnyFilter(f)).toBe(true);
     expect(hasAnyFilter(EMPTY_FILTERS)).toBe(false);
+  });
+});
+
+describe('countMoreFilters', () => {
+  it('leaves out what the filter bar shows itself', () => {
+    const f = { ...EMPTY_FILTERS, q: 'x', type: 'invoice', categoryId: 'c1', tags: ['a', 'b'] };
+    expect(countMoreFilters(f)).toBe(0);
+  });
+
+  it('counts the short note and each date range once, also with one end', () => {
+    const f = { ...EMPTY_FILTERS, shortNote: 'paid', invoiceFrom: '2026-01-01' };
+    expect(countMoreFilters(f)).toBe(2);
+    expect(countMoreFilters({ ...f, invoiceTo: '2026-02-01', uploadTo: '2026-03-01' })).toBe(3);
   });
 });
 

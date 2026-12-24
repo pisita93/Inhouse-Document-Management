@@ -1,9 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { ArrowRight, FileUp } from 'lucide-react';
+import { ArrowDown, FileUp } from 'lucide-react';
 import { api, type UploadProgress as Progress } from '../../api.js';
 import { Button } from '../../components/ui/Button.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
-import { FileTypeIcon } from '../../components/ui/FileTypeIcon.js';
+import { FileBadge } from '../../components/Thumbnail.js';
 import { UploadProgress } from '../../components/UploadProgress.js';
 import { ACCEPT_ATTRIBUTE, isAcceptedFileName } from '../../lib/acceptedFiles.js';
 import { errorMessage } from '../../lib/errors.js';
@@ -28,7 +28,7 @@ function formatOf(name: string): string {
 function FileLine({ name, mimeType, size }: { name: string; mimeType: string; size: number }) {
   return (
     <span className="replace-file__line">
-      <FileTypeIcon mimeType={mimeType} size={18} />
+      <FileBadge mimeType={mimeType} />
       <span className="replace-file__name" title={name}>
         {name}
       </span>
@@ -149,7 +149,7 @@ export function ReplaceFile({ doc, currentVersionNo, onReplaced }: ReplaceFilePr
             <div className="replace-file">
               <p className="replace-file__compare">
                 <FileLine name={doc.originalName} mimeType={doc.mimeType} size={doc.sizeBytes} />
-                <ArrowRight size={16} aria-label="replaced by" role="img" />
+                <ArrowDown size={16} aria-label="replaced by" role="img" />
                 <FileLine name={file.name} mimeType={file.type} size={file.size} />
               </p>
               <p>The current file is kept as version {currentVersionNo}.</p>
@@ -159,7 +159,7 @@ export function ReplaceFile({ doc, currentVersionNo, onReplaced }: ReplaceFilePr
                 </p>
               )}
               {notice && <p className="dms-alert">{notice}</p>}
-              <Button variant="ghost" size="sm" onClick={choose}>
+              <Button size="sm" onClick={choose}>
                 Choose another file
               </Button>
             </div>

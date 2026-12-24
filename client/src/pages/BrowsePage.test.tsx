@@ -210,14 +210,14 @@ describe('BrowsePage rows', () => {
     renderPage();
     expect(await screen.findByRole('link', { name: 'Doc One' })).toBeTruthy();
     expect(screen.getAllByText('Finance').length).toBeGreaterThan(0);
-    expect(screen.getByText('1,234.56 THB')).toBeTruthy();
+    expect(screen.getAllByText('1,234.56 THB').length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getAllByText('Tax Form').length).toBeGreaterThan(1));
   });
 
   it('opens the document when the row is clicked', async () => {
     mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
     renderPage();
-    fireEvent.click(await screen.findByText('—', { selector: 'td[data-label="Short note"]' }));
+    fireEvent.click(await screen.findByText('—', { selector: 'td.browse-table__wide' }));
     expect(await screen.findByText('detail page')).toBeTruthy();
   });
 
@@ -227,7 +227,7 @@ describe('BrowsePage rows', () => {
     expect(await screen.findByRole('img', { name: 'PDF document' })).toBeTruthy();
   });
 
-  it('renders up to 3 tag chips with a +N more overflow', async () => {
+  it('renders up to 2 tag chips with a +N more overflow', async () => {
     mockApi.list.mockResolvedValue({
       ...emptyList,
       items: [
@@ -245,8 +245,8 @@ describe('BrowsePage rows', () => {
     });
     renderPage();
     expect(await screen.findByText('alpha')).toBeTruthy();
-    expect(screen.queryByText('delta')).toBeNull();
-    expect(screen.getByText('+2 more')).toBeTruthy();
+    expect(screen.queryByText('gamma')).toBeNull();
+    expect(screen.getByText('+3 more')).toBeTruthy();
   });
 
   it('paginates with a range label and next/previous buttons', async () => {

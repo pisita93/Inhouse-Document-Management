@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { api, categoriesApi, documentTypesApi, tagsApi } from '../api.js';
 import { buildPdf } from '../lib/scan/buildPdf.js';
@@ -48,7 +48,7 @@ async function openScanner(...names: string[]) {
       </Routes>
     </BrowserRouter>,
   );
-  await screen.findByRole('option', { name: 'Contract' });
+  await act(async () => {}); // the types arrive
   click('Scan pages');
   if (names.length > 0) await addPhotos(...names);
 }

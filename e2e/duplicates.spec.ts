@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, samplePdf } from './test-helpers';
+import { analyze, test, expect, samplePdf } from './test-helpers';
 
 async function fillIn(page: Page, comment: string, name: string): Promise<void> {
   await page.goto('/upload');
@@ -14,9 +13,7 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 
 async function expectAccessibleOnPhone(page: Page): Promise<void> {
   await page.setViewportSize({ width: 375, height: 800 });
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
+  const results = await analyze(page);
   expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

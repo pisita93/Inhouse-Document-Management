@@ -11,6 +11,18 @@ interface SelectionBarProps {
   onClear: () => void;
 }
 
+/** The short word is only for the eye, where there is little room. */
+function ActionName({ long, short }: { long: string; short: string }) {
+  return (
+    <>
+      <span className="browse-selection__long">{long}</span>
+      <span className="browse-selection__short" aria-hidden>
+        {short}
+      </span>
+    </>
+  );
+}
+
 /** What can be done with the selected documents. Stays in view at the bottom of the screen. */
 export function SelectionBar({ selection, onAction, onClear }: SelectionBarProps) {
   const { chosen, isFull } = selection;
@@ -27,17 +39,17 @@ export function SelectionBar({ selection, onAction, onClear }: SelectionBarProps
       )}
       <div className="browse-selection__actions">
         <Button icon={<FolderInput size={16} aria-hidden />} onClick={() => onAction('category')}>
-          Set category
+          <ActionName long="Set category" short="Category" />
         </Button>
         <Button icon={<Tag size={16} aria-hidden />} onClick={() => onAction('addTags')}>
-          Add tags
+          <ActionName long="Add tags" short="Tags" />
         </Button>
         <a href={bulkApi.zipUrl([...chosen.keys()])} download className={buttonClass()}>
           <Download size={16} aria-hidden />
-          Download ZIP
+          <ActionName long="Download ZIP" short="ZIP" />
         </a>
         <Button
-          variant="danger-ghost"
+          variant="danger-outline"
           icon={<Trash2 size={16} aria-hidden />}
           onClick={() => onAction('delete')}
         >

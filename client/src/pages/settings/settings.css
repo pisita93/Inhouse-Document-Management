@@ -26,7 +26,7 @@
   color: var(--dms-ink-soft);
 }
 .settings-row--editing td {
-  background: var(--dms-accent-tint);
+  background: var(--dms-surface-hover);
 }
 .settings-sort-input {
   width: 88px;
@@ -34,6 +34,9 @@
 }
 .dms-table .is-actions .dms-btn + .dms-btn {
   margin-left: 2px;
+}
+.dms-table .is-actions .dms-btn:not(.dms-btn--icon) + .dms-btn {
+  margin-left: var(--dms-space-2);
 }
 
 .settings-type {
@@ -57,7 +60,7 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--dms-space-4);
   padding: var(--dms-space-4) var(--dms-space-5);
-  background: var(--dms-accent-tint);
+  background: var(--dms-surface-hover);
   border-bottom: 1px solid var(--dms-line);
 }
 .settings-new-form__actions {
@@ -81,7 +84,7 @@
 }
 .settings-check input {
   margin-top: 3px;
-  accent-color: var(--dms-accent);
+  accent-color: var(--dms-primary);
 }
 .settings-check .dms-field__hint {
   display: block;
@@ -148,6 +151,72 @@
   border: 0;
 }
 .settings-bin__name {
-  font-weight: 500;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* A phone has no room for the columns: the name, its values below it, the buttons at the right. */
+@media (max-width: 767px) {
+  .settings-table,
+  .settings-table tbody {
+    display: block;
+  }
+  .settings-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .settings-table tbody tr {
+    --row-actions: 2;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dms-space-1) var(--dms-space-3);
+    min-height: 64px;
+    padding: var(--dms-space-2) var(--dms-space-3);
+    padding-right: calc(var(--row-actions) * 46px + var(--dms-space-3));
+    border-bottom: 1px solid var(--dms-line);
+  }
+  .settings-table tbody tr:has(.is-actions > :nth-child(3)) {
+    --row-actions: 3;
+  }
+  .settings-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .settings-table td {
+    padding: 0;
+    border: 0;
+  }
+  .settings-table td:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .settings-table td[data-label]::before {
+    content: attr(data-label) ' ';
+    margin-right: var(--dms-space-1);
+    color: var(--dms-ink-soft);
+    font-family: var(--dms-font-sans);
+  }
+  .settings-table .is-actions {
+    position: absolute;
+    top: 0;
+    right: var(--dms-space-2);
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    width: auto;
+  }
+  .settings-table .settings-row--editing {
+    padding-right: var(--dms-space-3);
+    background: var(--dms-surface-hover);
+  }
+  .settings-table .settings-row--editing .is-actions {
+    position: static;
+    flex: 1 1 100%;
+    padding-top: var(--dms-space-1);
+  }
 }

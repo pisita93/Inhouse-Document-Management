@@ -67,6 +67,23 @@ export function fileKindLabel(mime: string): string {
   return LABELS[fileKind(mime)];
 }
 
+const SHORT: Record<FileKind, string> = {
+  pdf: 'PDF',
+  word: 'DOC',
+  excel: 'XLS',
+  powerpoint: 'PPT',
+  text: 'TXT',
+  image: 'IMG',
+  audio: 'AUD',
+  video: 'VID',
+  other: 'FILE',
+};
+
+/** The kind of a file in at most four letters, for its badge. */
+export function fileKindShort(mime: string): string {
+  return SHORT[fileKind(mime)];
+}
+
 interface FileTypeIconProps {
   mimeType: string;
   size?: number;

@@ -32,8 +32,8 @@ export function SignInPage() {
 
   return (
     <main className="sign-in">
+      <p className="sign-in__app">Inhouse DMS</p>
       <div className="dms-card sign-in__card">
-        <p className="sign-in__app">Inhouse DMS</p>
         <h1>Sign in</h1>
         <form className="sign-in__form" onSubmit={handleSubmit}>
           <Field id="sign-in-username" label="Username">

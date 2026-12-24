@@ -1,13 +1,19 @@
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dms-space-2);
+}
+
 .detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: var(--dms-space-5);
   align-items: start;
 }
 
 .detail-preview {
   position: sticky;
-  top: var(--dms-space-4);
+  top: var(--dms-space-5);
   overflow: hidden;
 }
 
@@ -22,8 +28,23 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.detail-amount {
+/* What an invoice is opened for. */
+dd.detail-key {
+  font-size: var(--dms-text-lg);
+  font-weight: 600;
+}
+/* The heaviest weight of the mono font that is loaded. */
+dd.detail-key.dms-mono {
   font-weight: 500;
+}
+dt.detail-key {
+  align-self: center;
+}
+.detail-side .dms-dl .dms-chip {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 400;
 }
 .detail-note {
   white-space: pre-wrap;
@@ -46,11 +67,6 @@
 }
 .detail-edit .financial-fields__grid > :first-child {
   grid-column: 1 / -1;
-}
-.detail-edit__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--dms-space-2);
 }
 
 .history {
@@ -98,20 +114,37 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--dms-accent);
+  color: var(--dms-link);
   font-size: var(--dms-text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 .history__more:hover {
-  text-decoration: underline;
+  color: var(--dms-link-hover);
 }
 
-@media (max-width: 1023px) {
+@media (min-width: 1024px) {
+  .detail-edit .dms-form-actions {
+    margin-bottom: calc(-1 * var(--dms-space-4)); /* the padding of its card */
+  }
+}
+@media (max-width: 1279px) {
   .detail-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .detail-preview {
     position: static;
+  }
+}
+@media (max-width: 767px) {
+  .dms-page-header__actions:has(.detail-actions) {
+    flex: 1 1 100%;
+  }
+  .detail-actions {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -129,8 +162,8 @@
   justify-items: start;
 }
 .replace-file__compare > svg {
+  width: 40px; /* in the middle of the badges */
   color: var(--dms-ink-soft);
-  margin-left: 1px;
 }
 .replace-file__line {
   display: grid;

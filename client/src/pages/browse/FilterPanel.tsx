@@ -5,7 +5,7 @@ import type { BrowseFilters, TagMatch } from '../../lib/browseQuery.js';
 import type { CategoryDTO, DocumentTypeDTO } from '../../types.js';
 
 export interface FilterPanelProps {
-  /** Prefix for element ids; the panel can render twice (sidebar and sheet). */
+  /** Prefix for element ids; the filter bar and the panel are there together. */
   idPrefix: string;
   filters: BrowseFilters;
   onChange: (patch: Partial<BrowseFilters>) => void;
@@ -53,11 +53,12 @@ function DateRange({ idPrefix, legend, from, to, onFrom, onTo }: DateRangeProps)
   );
 }
 
-export function FilterPanel({ idPrefix, filters, onChange, types, categories }: FilterPanelProps) {
+/** Type, category and tags: in the filter bar, and at the top of the panel. */
+export function MainFilters({ idPrefix, filters, onChange, types, categories }: FilterPanelProps) {
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <div className="browse-filters">
+    <>
       <Field id={id('type')} label="Type">
         <select
           className="dms-select"
@@ -118,6 +119,21 @@ export function FilterPanel({ idPrefix, filters, onChange, types, categories }: 
             ))}
           </div>
         )}
+      </div>
+    </>
+  );
+}
+
+/** Every filter. */
+export function FilterPanel(props: FilterPanelProps) {
+  const { idPrefix, filters, onChange } = props;
+  const id = (name: string) => `${idPrefix}-${name}`;
+
+  return (
+    <div className="browse-filters">
+      {/* Hidden where the filter bar has them already. */}
+      <div className="browse-filters__main">
+        <MainFilters {...props} />
       </div>
 
       <Field id={id('short-note')} label="Short note" hint="Use * as a wildcard">

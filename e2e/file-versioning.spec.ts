@@ -1,5 +1,4 @@
-import { test, expect } from './test-helpers';
-import AxeBuilder from '@axe-core/playwright';
+import { analyze, test, expect } from './test-helpers';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 
@@ -57,10 +56,7 @@ test('replace a file using only the keyboard, with an accessible dialog', async 
 
   const dialog = page.getByRole('alertdialog', { name: 'Replace file?' });
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  const axe = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .include('.dms-dialog')
-    .analyze();
+  const axe = await analyze(page, '.dms-dialog');
   expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 
   // Esc closes and returns focus to Replace file.

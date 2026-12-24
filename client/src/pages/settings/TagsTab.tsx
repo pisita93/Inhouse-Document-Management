@@ -52,19 +52,21 @@ export function TagsTab() {
           Add tags while uploading a document and they will appear here.
         </EmptyState>
       ) : (
-        <table className="dms-table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col" className="is-num">
+        <table role="table" className="dms-table settings-table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">
+                Name
+              </th>
+              <th role="columnheader" scope="col" className="is-num">
                 Used by
               </th>
-              <th scope="col" className="is-actions">
+              <th role="columnheader" scope="col" className="is-actions">
                 <span className="dms-visually-hidden">Actions</span>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {items.map((t) => (
               <TagRow
                 key={t.id}
@@ -107,8 +109,8 @@ function TagRow({ item, onRename, onDelete }: TagRowProps) {
   const [name, setName] = useState(item.name);
 
   return (
-    <tr>
-      <td>
+    <tr role="row" className={editing ? 'settings-row--editing' : undefined}>
+      <td role="cell">
         {editing ? (
           <input
             className="dms-input"
@@ -121,13 +123,15 @@ function TagRow({ item, onRename, onDelete }: TagRowProps) {
           <span className="dms-tag">{item.name}</span>
         )}
       </td>
-      <td className="is-num dms-muted">{usage(item.usageCount ?? 0)}</td>
-      <td className="is-actions">
+      <td role="cell" className="is-num dms-muted">
+        {usage(item.usageCount ?? 0)}
+      </td>
+      <td role="cell" className="is-actions">
         {editing ? (
           <>
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               onClick={async () => {
                 if (await onRename(name.trim())) setEditing(false);
               }}
@@ -136,7 +140,7 @@ function TagRow({ item, onRename, onDelete }: TagRowProps) {
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setName(item.name);
                 setEditing(false);

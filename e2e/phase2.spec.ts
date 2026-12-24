@@ -1,7 +1,7 @@
 import { test, expect, samplePdf } from './test-helpers';
 import path from 'node:path';
 
-// The /api/test/reset endpoint only clears the documents table — categories, tags,
+// The /api/test/reset endpoint clears the documents and categories — tags
 // and document_types persist within a Playwright run. Each test therefore stamps
 // its own unique names so it does not collide with leftovers from earlier tests.
 function stamp(): string {
@@ -103,6 +103,7 @@ test.describe('Phase 2 — tags, categories, document types', () => {
     await expect(row.getByRole('checkbox')).toHaveCount(0);
 
     await page.goto('/upload');
+    await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
     await page.getByLabel('Type').selectOption(typeId);
     await expect(page.getByLabel('Invoice Date')).toBeVisible();
     await expect(page.getByLabel('Amount')).toBeVisible();

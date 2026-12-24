@@ -1,12 +1,21 @@
 import { api } from '../api.js';
 import { isPreviewableImage } from '../lib/mediaTypes.js';
-import { FileTypeIcon, fileKindLabel } from './ui/FileTypeIcon.js';
+import { fileKindLabel, fileKindShort } from './ui/FileTypeIcon.js';
 import './thumbnail.css';
 
 interface ThumbnailProps {
   id: string;
   mimeType: string;
   originalName: string;
+}
+
+/** The kind of a file as letters. */
+export function FileBadge({ mimeType }: Pick<ThumbnailProps, 'mimeType'>) {
+  return (
+    <span className="thumbnail thumbnail--kind" role="img" aria-label={fileKindLabel(mimeType)}>
+      {fileKindShort(mimeType)}
+    </span>
+  );
 }
 
 export function Thumbnail({ id, mimeType, originalName }: ThumbnailProps) {
@@ -21,9 +30,5 @@ export function Thumbnail({ id, mimeType, originalName }: ThumbnailProps) {
       />
     );
   }
-  return (
-    <span className="thumbnail thumbnail--icon">
-      <FileTypeIcon mimeType={mimeType} size={20} label={fileKindLabel(mimeType)} />
-    </span>
-  );
+  return <FileBadge mimeType={mimeType} />;
 }

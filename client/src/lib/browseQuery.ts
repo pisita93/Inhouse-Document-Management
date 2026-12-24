@@ -33,6 +33,11 @@ export const EMPTY_FILTERS: BrowseFilters = {
 
 export const PAGE_SIZE = 20;
 
+/** The list with only this category, as linked from the menu. */
+export function categoryPath(id: string): string {
+  return `/?categoryId=${encodeURIComponent(id)}`;
+}
+
 type StringKey = Exclude<keyof BrowseFilters, 'tags' | 'tagMatch' | 'page'>;
 const STRING_KEYS: StringKey[] = [
   'q',
@@ -90,17 +95,15 @@ export function toListQuery(
   };
 }
 
-/** Number of filters set in the sidebar (search box excluded). */
+/** How many filters are set that the filter bar doesn't show: short note and the two dates. */
+export function countMoreFilters(f: BrowseFilters): number {
+  return [f.shortNote, f.invoiceFrom || f.invoiceTo, f.uploadFrom || f.uploadTo].filter(Boolean)
+    .length;
+}
+
+/** Number of filters set (search box excluded). */
 export function countActiveFilters(f: BrowseFilters): number {
-  return (
-    [
-      f.type,
-      f.categoryId,
-      f.shortNote,
-      f.invoiceFrom || f.invoiceTo,
-      f.uploadFrom || f.uploadTo,
-    ].filter(Boolean).length + f.tags.length
-  );
+  return [f.type, f.categoryId].filter(Boolean).length + f.tags.length + countMoreFilters(f);
 }
 
 export function hasAnyFilter(f: BrowseFilters): boolean {

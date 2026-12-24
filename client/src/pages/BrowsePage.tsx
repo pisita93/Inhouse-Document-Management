@@ -33,10 +33,13 @@ import { errorMessage } from '../lib/errors.js';
 import type { BulkResultDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BackupNotice } from './browse/BackupNotice.js';
 import { BulkDialog } from './browse/BulkDialogs.js';
+import { CategoryStrip } from './browse/CategoryStrip.js';
+import { FilterBar } from './browse/FilterBar.js';
 import { FilterPanel } from './browse/FilterPanel.js';
 import { DocumentTable } from './browse/DocumentTable.js';
 import { ActiveFilters } from './browse/ActiveFilters.js';
 import { SelectionBar } from './browse/SelectionBar.js';
+import { TableSkeleton } from './browse/TableSkeleton.js';
 import './browse/browse.css';
 
 interface ListState {
@@ -173,14 +176,12 @@ export function BrowsePage() {
           value={filters.q}
           onCommit={(q) => update({ q })}
         />
+        <CategoryStrip categories={categories} categoryId={filters.categoryId} />
+        <FilterBar idPrefix="filter" {...panelProps} onMore={() => setSheetOpen(true)} />
       </PageHeader>
 
       <div className="dms-page browse-layout">
         <BackupNotice />
-        <aside className="browse-sidebar" aria-label="Filters">
-          <h2 className="dms-section-title">Filters</h2>
-          <FilterPanel idPrefix="filter" {...panelProps} />
-        </aside>
 
         <FilterSheet
           open={sheetOpen}
@@ -191,7 +192,7 @@ export function BrowsePage() {
               className="browse-sheet-done"
               onClick={() => setSheetOpen(false)}
             >
-              Show {list.total} results
+              Show {list.total} {list.total === 1 ? 'result' : 'results'}
             </Button>
           }
         >
@@ -228,17 +229,13 @@ export function BrowsePage() {
           )}
 
           <div className="dms-card browse-results__card">
-            {!list.loaded && !error && (
-              <p className="browse-results__loading dms-muted" role="status">
-                Loading documents…
-              </p>
-            )}
+            {!list.loaded && !error && <TableSkeleton />}
             {list.loaded && list.items.length === 0 && !hasAnyFilter(filters) && (
               <EmptyState
                 icon={<FolderOpen size={32} strokeWidth={1.5} />}
                 title="No documents yet"
                 action={
-                  <Link to="/upload" className={buttonClass('primary')}>
+                  <Link to="/upload" className={buttonClass()}>
                     <Upload size={16} aria-hidden />
                     Upload a document
                   </Link>

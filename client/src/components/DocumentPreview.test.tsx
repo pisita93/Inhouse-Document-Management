@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { DocumentPreview } from './DocumentPreview.js';
 import type { DocumentDTO } from '../types.js';
@@ -21,6 +21,8 @@ const baseDoc: DocumentDTO = {
 };
 
 describe('DocumentPreview', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('renders an <img> for image MIME types pointing at the inline endpoint', () => {
     render(
       <DocumentPreview doc={{ ...baseDoc, mimeType: 'image/png', originalName: 'pic.png' }} />,
@@ -34,6 +36,27 @@ describe('DocumentPreview', () => {
     render(<DocumentPreview doc={baseDoc} />);
     const frame = screen.getByTitle('sample.pdf');
     expect(frame.getAttribute('src')).toBe('/api/documents/doc-1/file?inline=1');
+  });
+
+  it.each([true, undefined])('has "Open PDF" and the PDF when the viewer is %s', (isEnabled) => {
+    vi.stubGlobal('navigator', { pdfViewerEnabled: isEnabled });
+    const { container } = render(<DocumentPreview doc={baseDoc} cacheKey={2} />);
+    const link = screen.getByRole('link', { name: 'Open PDF' });
+    expect(link.getAttribute('href')).toBe('/api/documents/doc-1/file?inline=1&v=2');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(container.querySelector('iframe')).toBeTruthy();
+  });
+
+  it('has only "Open PDF" when the browser cannot show a PDF in a page', () => {
+    vi.stubGlobal('navigator', { pdfViewerEnabled: false });
+    const { container } = render(<DocumentPreview doc={baseDoc} />);
+    expect(screen.getAllByRole('link', { name: 'Open PDF' })).toHaveLength(1);
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('has no "Open PDF" for an image', () => {
+    render(<DocumentPreview doc={{ ...baseDoc, mimeType: 'image/png' }} />);
+    expect(screen.queryByRole('link', { name: 'Open PDF' })).toBeNull();
   });
 
   it('renders a download fallback for unsupported MIME types', () => {

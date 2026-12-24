@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { api } from '../api.js';
-import { FileTypeIcon } from './ui/FileTypeIcon.js';
+import { FileBadge } from './Thumbnail.js';
 import { formatBytes, formatDateTime } from '../lib/format.js';
 import type { FileVersionDTO } from '../types.js';
 import './file-versions.css';
@@ -31,7 +31,7 @@ export function FileVersions({ documentId, versions }: FileVersionsProps) {
         {visible.map((v) => (
           <li key={v.versionNo} className="versions__row">
             <span className="dms-mono versions__no">v{v.versionNo}</span>
-            <FileTypeIcon mimeType={v.mimeType} size={18} />
+            <FileBadge mimeType={v.mimeType} />
             <span className="versions__main">
               <span className="versions__name" title={v.originalName}>
                 {v.originalName}

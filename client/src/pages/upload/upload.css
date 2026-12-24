@@ -4,19 +4,79 @@
   gap: var(--dms-space-5);
   align-items: start;
 }
+.upload-layout--start {
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
+}
+
+/* Two ways to start, side by side and of one size. */
+.upload-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--dms-space-4);
+}
+.upload-tiles .dropzone {
+  display: contents;
+}
+.upload-tiles :is(.dropzone__hint--below, .dms-field__error) {
+  grid-column: 1 / -1;
+  order: 1;
+}
+.upload-tiles :is(.dropzone__target, .upload-tiles__scan) {
+  min-height: 190px;
+  padding: var(--dms-space-4);
+}
+.upload-tiles__scan {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--dms-space-1);
+  border: 1px solid var(--dms-line-strong);
+  border-radius: var(--dms-radius-card);
+  background: var(--dms-surface);
+  color: var(--dms-ink);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color var(--dms-dur) var(--dms-ease),
+    background-color var(--dms-dur) var(--dms-ease);
+}
+.upload-tiles__scan:hover {
+  border-color: var(--dms-ink-soft);
+  background: var(--dms-surface-hover);
+}
+.upload-tiles__name {
+  font-weight: 600;
+}
+.upload-tiles__hint {
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-sm);
+}
+
+/* With files in the list these only add more, so they are small. */
+.upload-layout--list :is(.dropzone__target, .upload-tiles__scan) {
+  min-height: 96px;
+}
+.upload-layout--list :is(.dropzone__hint, .upload-tiles__hint) {
+  display: none;
+}
 
 .upload-file {
   position: sticky;
-  top: var(--dms-space-4);
+  top: var(--dms-space-5);
   display: grid;
   gap: var(--dms-space-3);
 }
 .upload-file__selected {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--dms-space-3);
   padding: var(--dms-space-4);
   color: var(--dms-ink-soft);
+}
+.upload-file__selected .dms-btn {
+  grid-column: 1 / -1;
 }
 .upload-file__meta {
   flex: 1;
@@ -25,7 +85,7 @@
 }
 .upload-file__name {
   color: var(--dms-ink);
-  font-weight: 500;
+  font-weight: 600;
   font-size: var(--dms-text-md);
   overflow-wrap: anywhere;
 }
@@ -33,7 +93,7 @@
   padding: var(--dms-space-3) var(--dms-space-4);
   background: var(--dms-surface);
   border: 1px solid var(--dms-line);
-  border-radius: var(--dms-radius);
+  border-radius: var(--dms-radius-card);
 }
 
 .upload-form {
@@ -49,14 +109,6 @@
   border: 0;
   min-width: 0;
 }
-.upload-form__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--dms-space-2);
-  padding-top: var(--dms-space-4);
-  border-top: 1px solid var(--dms-line);
-}
-
 .financial-fields__grid {
   display: grid;
   grid-template-columns: 1fr 1fr 110px;
@@ -107,7 +159,7 @@
   overflow-wrap: anywhere;
 }
 .upload-row__done > svg {
-  color: var(--dms-accent);
+  color: var(--dms-ok);
 }
 .upload-row__fields {
   display: grid;
@@ -150,7 +202,16 @@
   position: absolute;
 }
 
-@media (max-width: 899px) {
+/* Beside the menu there is no room for three fields in a row: the year would be cut off. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .upload-layout:not(.upload-layout--start) .financial-fields__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .upload-layout:not(.upload-layout--start) .financial-fields__grid > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1023px) {
   .upload-layout,
   .upload-layout--list {
     grid-template-columns: minmax(0, 1fr);
@@ -159,17 +220,23 @@
     position: static;
   }
 }
+@media (max-width: 767px) {
+  .upload-tiles {
+    gap: var(--dms-space-3);
+  }
+  .upload-tiles :is(.dropzone__target, .upload-tiles__scan) {
+    min-height: 132px;
+    padding: var(--dms-space-4) var(--dms-space-2);
+  }
+  .upload-form {
+    padding: var(--dms-space-4);
+  }
+}
 @media (max-width: 599px) {
   .financial-fields__grid {
     grid-template-columns: 1fr 1fr;
   }
   .financial-fields__grid > :first-child {
     grid-column: 1 / -1;
-  }
-  .upload-form {
-    padding: var(--dms-space-4);
-  }
-  .upload-form__actions > * {
-    flex: 1;
   }
 }

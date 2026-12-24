@@ -1,5 +1,4 @@
-import { test, expect, takePhoto } from './test-helpers';
-import AxeBuilder from '@axe-core/playwright';
+import { analyze, test, expect, takePhoto } from './test-helpers';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -179,11 +178,7 @@ test.describe('accessibility and layout', () => {
     for (const [name, url] of routes()) {
       await page.goto(url!);
       await page.waitForLoadState('networkidle');
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        // The embedded PDF viewer is the browser's own UI, not ours.
-        .exclude('iframe')
-        .analyze();
+      const results = await analyze(page);
       const summary = results.violations.map(
         (v) => `${name}: ${v.id} (${v.nodes.length}) ${v.help}`,
       );
@@ -221,9 +216,7 @@ test.describe('accessibility and layout', () => {
     await page.getByRole('button', { name: 'Upload 2 files' }).click();
     await expect(page.getByText('Some files need more details.')).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -232,6 +225,37 @@ test.describe('accessibility and layout', () => {
     const remove = await page.getByRole('button', { name: /^Remove สัญญา/ }).boundingBox();
     expect(remove!.height).toBeGreaterThanOrEqual(44);
   });
+
+  for (const width of [375, 768, 1024]) {
+    test(`the long forms are accessible and fit ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const forms: Array<() => Promise<unknown>> = [
+        async () => {
+          await page.goto('/upload');
+          await page.setInputFiles('input[type=file]', SAMPLE);
+        },
+        async () => {
+          await page.goto(detailUrl);
+          await page.getByRole('button', { name: 'Edit' }).click();
+        },
+      ];
+      for (const open of forms) {
+        await open();
+        await expect(page.locator('.dms-form-actions')).toBeInViewport({ ratio: 1 });
+        const results = await analyze(page);
+        expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        // The end of the page comes out from under the bar.
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const note = (await page.getByLabel(/^Note/).boundingBox())!;
+        const bar = (await page.locator('.dms-form-actions').boundingBox())!;
+        expect(note.y + note.height).toBeLessThanOrEqual(bar.y);
+      }
+    });
+  }
 
   test('the page scanner is accessible and fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
@@ -245,9 +269,7 @@ test.describe('accessibility and layout', () => {
     ]);
     await expect(page.getByText('2 pages', { exact: true })).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -260,14 +282,12 @@ test.describe('accessibility and layout', () => {
     }
   });
 
-  test('the selected settings tab is in view on a phone', async ({ page }) => {
+  test('all six settings tabs are in view on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
-    for (const tab of ['Recycle bin', 'Accounts', 'Document types']) {
-      const path = tab === 'Document types' ? '' : `/${tab.toLowerCase().replace(' ', '-')}`;
-      await page.goto(`/settings${path}`);
-      await expect(page.getByRole('tab', { name: tab, selected: true })).toBeInViewport({
-        ratio: 1,
-      });
+    await page.goto('/settings/accounts');
+    await expect(page.getByRole('tab')).toHaveCount(6);
+    for (const tab of await page.getByRole('tab').all()) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
     }
   });
 
@@ -279,10 +299,11 @@ test.describe('accessibility and layout', () => {
     const page = await context.newPage();
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    const appName = (await page.getByText('Inhouse DMS').boundingBox())!;
+    const card = (await page.locator('.sign-in__card').boundingBox())!;
+    expect(appName.y + appName.height).toBeLessThanOrEqual(card.y);
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

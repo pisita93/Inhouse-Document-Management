@@ -45,7 +45,7 @@ const DOCS: SeedDoc[] = [
   { documentName: 'ใบเสนอราคา งานซ่อมหลังคา', type: 'quotation', tagNames: ['repairs'] },
 ];
 
-/** The test reset clears documents but not categories, so reuse one left by an earlier run. */
+/** Makes a category, or finds it when the test is tried again. */
 async function findOrCreateCategory(api: APIRequestContext, name: string): Promise<{ id: string }> {
   const { items } = (await (await api.get('/api/categories?includeDisabled=true')).json()) as {
     items: Array<{ id: string; name: string }>;
@@ -96,13 +96,13 @@ async function backUp(api: APIRequestContext): Promise<void> {
 }
 
 /**
- * Values that change on every run: upload dates, backup results, timestamps, date inputs that default to
- * today (the Upload form's invoice date) and the browser's PDF viewer.
+ * Values that change on every run: upload dates, backup results, timestamps and the browser's PDF
+ * viewer.
  */
 function volatile(page: Page): Locator[] {
   return [
     page.locator('.browse-table__date'),
-    page.locator('input[type="date"]'),
+    page.locator('.browse-table__last > span:first-child'),
     page.locator('.dms-dl dd.dms-mono'),
     page.locator('time'),
     page.locator('iframe'),
@@ -124,6 +124,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       const routes: Array<[string, string]> = [
         ['browse', '/'],
         ['upload', '/upload'],
+        ['upload-file', '/upload'],
         ['detail', `/documents/${detailId}`],
         // Maintenance, not Document types: other specs leave custom types behind and
         // the test reset doesn't remove them, so that table differs between runs.
@@ -132,12 +133,29 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       for (const [name, url] of routes) {
         await page.goto(url);
         await page.waitForLoadState('networkidle');
+        if (name === 'upload-file') {
+          await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+          // Today by default. Not masked: on a phone the mask would cover the buttons above it.
+          await page.getByLabel('Invoice date').fill('2026-12-01');
+          await page.getByLabel('Invoice date').blur();
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
         await page.evaluate(() => document.fonts.ready);
         await expect(page).toHaveScreenshot(`${name}-${device}.png`, {
           fullPage: true,
           mask: volatile(page),
         });
       }
+    });
+
+    test('the sign-in page matches its baseline', async ({ browser }) => {
+      const context = await browser.newContext({ storageState: undefined, viewport });
+      const page = await context.newPage();
+      await page.goto('/');
+      await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page).toHaveScreenshot(`sign-in-${device}.png`, { fullPage: true });
+      await context.close();
     });
   });
 }

@@ -5,11 +5,12 @@
 .dropzone__target {
   display: grid;
   justify-items: center;
+  align-content: center;
   gap: var(--dms-space-1);
   width: 100%;
   padding: var(--dms-space-6) var(--dms-space-4);
   border: 1.5px dashed var(--dms-line-strong);
-  border-radius: var(--dms-radius);
+  border-radius: var(--dms-radius-card);
   background: var(--dms-surface-sunk);
   color: var(--dms-ink);
   cursor: pointer;
@@ -18,22 +19,42 @@
     border-color var(--dms-dur) var(--dms-ease),
     background-color var(--dms-dur) var(--dms-ease);
 }
-.dropzone__target:hover,
+.dropzone__target:hover {
+  border-color: var(--dms-ink-soft);
+  background: var(--dms-surface-hover);
+}
 .dropzone__target.is-dragging {
-  border-color: var(--dms-accent);
-  background: var(--dms-accent-tint);
+  border-style: solid;
+  border-color: var(--dms-pointer);
+  background: var(--dms-pointer-tint);
 }
 .dropzone__icon {
   color: var(--dms-ink-soft);
   margin-bottom: var(--dms-space-1);
 }
 .dropzone__target.is-dragging .dropzone__icon {
-  color: var(--dms-accent);
+  color: var(--dms-pointer);
 }
 .dropzone__title {
-  font-weight: 500;
+  font-weight: 600;
 }
 .dropzone__hint {
   font-size: var(--dms-text-sm);
   color: var(--dms-ink-soft);
+}
+.dropzone__title--choose,
+.dropzone__hint--below {
+  display: none;
+}
+
+/* Nobody drags files to a phone. */
+@media (max-width: 767px) {
+  .dropzone__title--drag,
+  .dropzone__target .dropzone__hint {
+    display: none;
+  }
+  .dropzone__title--choose,
+  .dropzone__hint--below {
+    display: block;
+  }
 }

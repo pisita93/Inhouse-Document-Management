@@ -122,7 +122,7 @@ export function ConfirmDialog({
           </p>
         )}
         <div className="dms-dialog__actions">
-          <Button ref={cancelRef} onClick={onCancel} disabled={busy}>
+          <Button ref={cancelRef} variant="outline" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </Button>
           <Button variant={tone} onClick={onConfirm} loading={busy}>

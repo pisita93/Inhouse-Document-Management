@@ -8,17 +8,17 @@
   gap: var(--dms-space-1);
   min-height: var(--dms-control-h);
   padding: 4px 6px;
-  background: var(--dms-surface);
+  background: var(--dms-surface-sunk);
   border: 1px solid var(--dms-line-strong);
   border-radius: var(--dms-radius);
   cursor: text;
 }
 .tag-chip-input__box:hover {
-  border-color: var(--dms-ink-faint);
+  border-color: var(--dms-ink-soft);
 }
 .tag-chip-input__box:focus-within {
-  border-color: var(--dms-accent);
-  outline: 2px solid var(--dms-accent);
+  border-color: var(--dms-pointer);
+  outline: 2px solid var(--dms-pointer);
   outline-offset: 0;
 }
 .tag-chip-input__input {
@@ -27,13 +27,14 @@
   padding: 2px 4px;
   border: 0;
   background: transparent;
+  font-size: var(--dms-text-ui);
 }
 .tag-chip-input__input:focus-visible {
   outline: none;
 }
 .tag-chip-input__suggestions {
   position: absolute;
-  z-index: 50;
+  z-index: var(--dms-z-dropdown);
   top: calc(100% + 4px);
   left: 0;
   right: 0;
@@ -49,22 +50,13 @@
 }
 .tag-chip-input__suggestions li {
   padding: 6px 8px;
-  border-radius: 3px;
+  border-radius: var(--dms-radius-xs);
   cursor: pointer;
   font-size: var(--dms-text-sm);
 }
 .tag-chip-input__suggestions li.is-active {
-  background: var(--dms-accent-tint);
-  color: var(--dms-accent);
-}
-
-@media (max-width: 767px) {
-  .tag-chip-input__box {
-    min-height: var(--dms-touch);
-  }
-  .tag-chip-input__input {
-    font-size: var(--dms-text-lg);
-  }
+  background: var(--dms-selected);
+  box-shadow: inset 3px 0 0 var(--dms-pointer);
 }
 
 @media (max-width: 767px) {
@@ -72,13 +64,13 @@
   .tag-chip-input__box {
     min-height: var(--dms-touch);
     padding-block: 0;
-    /* Draw the border inside the box so the input can take the full 44px. */
+    /* Draw the border inside the box so the input can take the full height. */
     border: 0;
     box-shadow: inset 0 0 0 1px var(--dms-line-strong);
   }
   .tag-chip-input__input {
     align-self: stretch;
     min-height: var(--dms-touch);
-    font-size: 16px;
+    font-size: var(--dms-text-md);
   }
 }

@@ -16,7 +16,7 @@ test('contract upload hides financial fields and detail page omits them', async 
   await page.getByRole('button', { name: /^Upload$/ }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'NDA Acme' })).toBeVisible();
-  await expect(page.locator('dt', { hasText: 'Document Date' })).toBeVisible();
+  await expect(page.locator('dt', { hasText: 'Uploaded' })).toBeVisible();
   await expect(page.locator('dt', { hasText: 'Invoice Date' })).toHaveCount(0);
   await expect(page.locator('dt', { hasText: 'Amount' })).toHaveCount(0);
 });

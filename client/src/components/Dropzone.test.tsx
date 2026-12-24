@@ -6,7 +6,9 @@ describe('Dropzone', () => {
   it('renders prompt text', () => {
     render(<Dropzone onFiles={() => {}} />);
     expect(screen.getByText(/Drag & drop/i)).toBeTruthy();
-    expect(screen.getByText(/^PDF, Word, Excel, PowerPoint, images/)).toBeTruthy();
+    expect(screen.getByRole('button')).toHaveAccessibleDescription(
+      /^PDF, Word, Excel, PowerPoint, images/,
+    );
   });
 
   it('lists audio/video extensions explicitly in accept so iOS does not grey them out', () => {

@@ -5,12 +5,12 @@ import { RefreshCw, ScanLine } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
 import { Dropzone } from '../components/Dropzone.js';
 import { TagChipInput } from '../components/TagChipInput.js';
+import { FileBadge } from '../components/Thumbnail.js';
 import { UploadProgress } from '../components/UploadProgress.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { PageHeader } from '../components/ui/PageHeader.js';
 import { Field } from '../components/ui/Field.js';
 import { Button, buttonClass } from '../components/ui/Button.js';
-import { FileTypeIcon } from '../components/ui/FileTypeIcon.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useLeaveGuard } from '../hooks/useLeaveGuard.js';
@@ -24,6 +24,7 @@ import {
 } from '../hooks/useUploadQueue.js';
 import { MAX_FILES, stripExtension } from '../lib/acceptedFiles.js';
 import { errorMessage } from '../lib/errors.js';
+import { showWholeField } from '../lib/showWholeField.js';
 import { formatBytes, todayISO } from '../lib/format.js';
 import { isAnswerLost, storedCopyFrom, type StoredCopy } from '../lib/uploadErrors.js';
 import type { UploadProgress as Progress } from '../lib/xhrUpload.js';
@@ -71,7 +72,7 @@ export function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [tagNames, setTagNames] = useState<string[]>([]);
-  const [form, setForm] = useState<UploadForm>({
+  const [typed, setForm] = useState<UploadForm>({
     documentName: '',
     type: '',
     categoryId: '',
@@ -81,6 +82,8 @@ export function UploadPage() {
     shortNote: '',
     note: '',
   });
+  /** What was typed, with the first type until another one is chosen. */
+  const form: UploadForm = { ...typed, type: typed.type || (types[0]?.id ?? '') };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,14 +117,13 @@ export function UploadPage() {
       .catch((e) => setServerError(errorMessage(e)));
   }, []);
 
-  useEffect(() => {
-    if (!form.type && types.length > 0) setForm((s) => ({ ...s, type: types[0]!.id }));
-  }, [types, form.type]);
-
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const showFinancials = types.find((t) => t.id === form.type)?.requiresFinancial ?? false;
 
+  /** Until there is a file, choosing or scanning one is all there is to do. */
+  const isStart = !isBatch && !file;
+  const layout = isBatch ? ' upload-layout--list' : isStart ? ' upload-layout--start' : '';
   const isAllDone = isBatch && queue.items.every((i) => i.state.kind === 'done');
   /** Without errors in fields that this type doesn't have. */
   const shownErrors: Record<string, FileErrors> = showFinancials
@@ -318,9 +320,10 @@ export function UploadPage() {
       <PageHeader title="Upload document" breadcrumb={[{ label: 'Documents', to: '/' }]} />
       <form
         ref={formRef}
-        className={`dms-page upload-layout${isBatch ? ' upload-layout--list' : ''}`}
+        className={`dms-page upload-layout${layout}`}
         onSubmit={onSubmit}
         onKeyDown={onKeyDown}
+        onFocus={showWholeField}
       >
         <section className="upload-file" aria-label={isBatch ? 'Files' : 'File'}>
           {isBatch && (
@@ -337,7 +340,7 @@ export function UploadPage() {
           )}
           {file ? (
             <div className="dms-card upload-file__selected">
-              <FileTypeIcon mimeType={file.type} size={28} />
+              <FileBadge mimeType={file.type} />
               <div className="upload-file__meta">
                 <p className="upload-file__name">{file.name}</p>
                 <p className="dms-muted dms-mono">{formatBytes(file.size)}</p>
@@ -355,7 +358,7 @@ export function UploadPage() {
             <PageScanner scan={scan} onPdf={takeScan} onCancel={closeScanner} />
           ) : (
             canAddFiles && (
-              <>
+              <div className="upload-tiles">
                 <Dropzone
                   id={DROPZONE_ID}
                   multiple
@@ -363,15 +366,20 @@ export function UploadPage() {
                   chosen={queue.items.map((i) => i.file)}
                   onFiles={chooseFiles}
                 />
-                <Button
+                <button
+                  type="button"
                   id={SCAN_ID}
-                  className="upload-file__scan"
-                  icon={<ScanLine size={16} aria-hidden />}
+                  className="upload-tiles__scan"
+                  aria-describedby={`${SCAN_ID}-hint`}
                   onClick={openScanner}
                 >
-                  Scan pages
-                </Button>
-              </>
+                  <ScanLine size={24} strokeWidth={1.75} aria-hidden className="dropzone__icon" />
+                  <span className="upload-tiles__name">Scan pages</span>
+                  <span id={`${SCAN_ID}-hint`} className="upload-tiles__hint" aria-hidden>
+                    Take photos and make a PDF
+                  </span>
+                </button>
+              </div>
             )
           )}
           {submitting && file && (
@@ -383,156 +391,163 @@ export function UploadPage() {
           )}
         </section>
 
-        <section className="dms-card upload-form" aria-label="Details">
-          <fieldset className="upload-form__fields" disabled={isBusy}>
-            {isBatch && <p className="dms-muted">These details are used for every file.</p>}
-            {!isBatch && (
+        {isStart && serverError && (
+          <p role="alert" className="dms-alert dms-alert--danger">
+            {serverError}
+          </p>
+        )}
+        {!isStart && (
+          <section className="dms-card upload-form" aria-label="Details">
+            <fieldset className="upload-form__fields" disabled={isBusy}>
+              {isBatch && <p className="dms-muted">These details are used for every file.</p>}
+              {!isBatch && (
+                <Field
+                  id="upload-document-name"
+                  label="Document name"
+                  error={fieldErrors.documentName}
+                >
+                  <input
+                    className="dms-input"
+                    value={form.documentName}
+                    onChange={(e) => {
+                      setNameTouched(true);
+                      update('documentName', e.target.value);
+                    }}
+                    required
+                    maxLength={200}
+                  />
+                </Field>
+              )}
+
+              <div className="dms-form-row">
+                <Field id="upload-type" label="Type" error={typesError}>
+                  <select
+                    className="dms-select"
+                    value={form.type}
+                    onChange={(e) => update('type', e.target.value)}
+                  >
+                    {types.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field id="upload-category" label="Category" optional>
+                  <select
+                    className="dms-select"
+                    value={form.categoryId}
+                    onChange={(e) => update('categoryId', e.target.value)}
+                  >
+                    <option value="">None</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+
+              {showFinancials && isBatch && (
+                <Field id="upload-currency" label="Currency">
+                  <select
+                    className="dms-select"
+                    value={form.currency}
+                    onChange={(e) => update('currency', e.target.value as Currency)}
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {showFinancials && !isBatch && (
+                <FinancialFields
+                  idPrefix="upload"
+                  invoiceDate={form.invoiceDate}
+                  amount={form.amountMajor}
+                  currency={form.currency}
+                  amountError={fieldErrors.amountMajor}
+                  onInvoiceDate={(v) => update('invoiceDate', v)}
+                  onAmount={(v) => update('amountMajor', v)}
+                  onCurrency={(v) => update('currency', v)}
+                />
+              )}
+
+              <div className="dms-field">
+                <label className="dms-field__label" htmlFor="upload-tags">
+                  Tags <span className="dms-field__optional">(optional)</span>
+                </label>
+                <TagChipInput id="upload-tags" value={tagNames} onChange={setTagNames} />
+              </div>
+
               <Field
-                id="upload-document-name"
-                label="Document name"
-                error={fieldErrors.documentName}
+                id="upload-short-note"
+                label="Short note"
+                optional
+                hint={`${form.shortNote.length} / ${SHORT_NOTE_MAX} · shown in the document list`}
+                error={fieldErrors.shortNote}
               >
                 <input
                   className="dms-input"
-                  value={form.documentName}
-                  onChange={(e) => {
-                    setNameTouched(true);
-                    update('documentName', e.target.value);
-                  }}
-                  required
-                  maxLength={200}
+                  value={form.shortNote}
+                  onChange={(e) => update('shortNote', e.target.value.slice(0, SHORT_NOTE_MAX))}
+                  maxLength={SHORT_NOTE_MAX}
                 />
               </Field>
+
+              <Field id="upload-note" label="Note" optional>
+                <textarea
+                  className="dms-textarea"
+                  value={form.note}
+                  onChange={(e) => update('note', e.target.value)}
+                  rows={3}
+                />
+              </Field>
+            </fieldset>
+
+            {needsDetails && (
+              <p role="alert" className="dms-alert dms-alert--danger">
+                Some files need more details.
+              </p>
+            )}
+            {serverError && (
+              <p role="alert" className="dms-alert dms-alert--danger">
+                {serverError}
+              </p>
+            )}
+            {duplicate && (
+              <div role="alert">
+                <DuplicateNotice
+                  copy={duplicate}
+                  disabled={submitting}
+                  onUploadAnyway={uploadOneAnyway}
+                />
+              </div>
+            )}
+            {notice && (
+              <p role="status" className="dms-muted">
+                {notice}
+              </p>
             )}
 
-            <div className="dms-form-row">
-              <Field id="upload-type" label="Type" error={typesError}>
-                <select
-                  className="dms-select"
-                  value={form.type}
-                  onChange={(e) => update('type', e.target.value)}
-                >
-                  {types.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field id="upload-category" label="Category" optional>
-                <select
-                  className="dms-select"
-                  value={form.categoryId}
-                  onChange={(e) => update('categoryId', e.target.value)}
-                >
-                  <option value="">None</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-
-            {showFinancials && isBatch && (
-              <Field id="upload-currency" label="Currency">
-                <select
-                  className="dms-select"
-                  value={form.currency}
-                  onChange={(e) => update('currency', e.target.value as Currency)}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+            {isBatch ? (
+              <QueueActions queue={queue} />
+            ) : (
+              <div className="dms-form-actions">
+                <Link to="/" className={buttonClass('outline')}>
+                  Cancel
+                </Link>
+                <Button variant="primary" type="submit" loading={submitting}>
+                  Upload
+                </Button>
+              </div>
             )}
-            {showFinancials && !isBatch && (
-              <FinancialFields
-                idPrefix="upload"
-                invoiceDate={form.invoiceDate}
-                amount={form.amountMajor}
-                currency={form.currency}
-                amountError={fieldErrors.amountMajor}
-                onInvoiceDate={(v) => update('invoiceDate', v)}
-                onAmount={(v) => update('amountMajor', v)}
-                onCurrency={(v) => update('currency', v)}
-              />
-            )}
-
-            <div className="dms-field">
-              <label className="dms-field__label" htmlFor="upload-tags">
-                Tags <span className="dms-field__optional">(optional)</span>
-              </label>
-              <TagChipInput id="upload-tags" value={tagNames} onChange={setTagNames} />
-            </div>
-
-            <Field
-              id="upload-short-note"
-              label="Short note"
-              optional
-              hint={`${form.shortNote.length} / ${SHORT_NOTE_MAX} · shown in the document list`}
-              error={fieldErrors.shortNote}
-            >
-              <input
-                className="dms-input"
-                value={form.shortNote}
-                onChange={(e) => update('shortNote', e.target.value.slice(0, SHORT_NOTE_MAX))}
-                maxLength={SHORT_NOTE_MAX}
-              />
-            </Field>
-
-            <Field id="upload-note" label="Note" optional>
-              <textarea
-                className="dms-textarea"
-                value={form.note}
-                onChange={(e) => update('note', e.target.value)}
-                rows={3}
-              />
-            </Field>
-          </fieldset>
-
-          {needsDetails && (
-            <p role="alert" className="dms-alert dms-alert--danger">
-              Some files need more details.
-            </p>
-          )}
-          {serverError && (
-            <p role="alert" className="dms-alert dms-alert--danger">
-              {serverError}
-            </p>
-          )}
-          {duplicate && (
-            <div role="alert">
-              <DuplicateNotice
-                copy={duplicate}
-                disabled={submitting}
-                onUploadAnyway={uploadOneAnyway}
-              />
-            </div>
-          )}
-          {notice && (
-            <p role="status" className="dms-muted">
-              {notice}
-            </p>
-          )}
-
-          {isBatch ? (
-            <QueueActions queue={queue} />
-          ) : (
-            <div className="upload-form__actions">
-              <Link to="/" className={buttonClass('ghost')}>
-                Cancel
-              </Link>
-              <Button variant="primary" type="submit" disabled={!file} loading={submitting}>
-                Upload
-              </Button>
-            </div>
-          )}
-        </section>
+          </section>
+        )}
       </form>
       <ConfirmDialog
         open={isLeaving}

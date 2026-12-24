@@ -1,53 +1,105 @@
 /*
- * Design tokens — "paper and ink".
- * One accent, colour only for state. Text pairs are WCAG AA checked
- * (see docs/superpowers/plans/2026-12-15-ui-polish.md §2).
+ * The app's names for the values in theme.css, by what they are for.
+ * What each one means and when to use it: docs/design-system.md.
  */
 :root {
-  --dms-bg: #f5f4f1;
-  --dms-surface: #ffffff;
-  --dms-surface-sunk: #faf9f7;
-  --dms-line: #e3e1dc;
-  --dms-line-strong: #c9c6bf;
+  --dms-bg: var(--bg);
+  --dms-surface: var(--surface);
+  --dms-surface-sunk: var(--bg-sunken); /* fields, table head */
+  --dms-surface-hover: var(--surface-hover);
+  --dms-selected: var(--selected);
+  --dms-line: var(--border);
+  --dms-line-strong: var(--border-strong); /* fields, outline buttons */
 
-  --dms-ink: #1c1d1f;
-  --dms-ink-soft: #5b5e63;
-  --dms-ink-faint: #8f9296; /* non-text only: icons, disabled borders */
+  --dms-ink: var(--text);
+  --dms-ink-soft: var(--text-muted);
+  --dms-ink-faint: var(--text-subtle);
+  --dms-ink-disabled: var(--text-disabled); /* only for what can't be used */
 
-  --dms-accent: #1f5a8a;
-  --dms-accent-hover: #184a73;
-  --dms-accent-tint: #e8eef4;
+  --dms-primary: var(--primary);
+  --dms-primary-hover: var(--primary-hover);
+  --dms-primary-pressed: var(--primary-pressed);
+  --dms-on-primary: var(--on-primary);
+  --dms-secondary: var(--secondary);
+  --dms-secondary-hover: var(--secondary-hover);
+  --dms-on-secondary: var(--on-secondary);
 
-  --dms-danger: #b42318;
-  --dms-danger-tint: #fbeae8;
-  --dms-ok: #1a7f37;
-  --dms-ok-tint: #e7f3ea;
-  --dms-warn: #8a5300;
+  --dms-pointer: var(--pointer); /* where you are: current item, focus, progress */
+  --dms-pointer-tint: var(--pointer-soft);
+  --dms-link: var(--link);
+  --dms-link-hover: var(--link-hover);
 
+  --dms-highlight: var(--highlight);
+  --dms-highlight-tint: var(--highlight-soft);
+  --dms-danger: var(--danger);
+  --dms-danger-hover: var(--danger-hover);
+  --dms-danger-tint: var(--danger-soft);
+  --dms-ok: var(--success);
+  --dms-ok-tint: var(--success-soft);
+  --dms-warn: var(--warning);
+  --dms-warn-tint: var(--warning-soft);
+  --dms-on-status: var(--on-status);
+
+  /* Not the standard's font-sans: the app loads only the Thai letters of Plex Sans Thai. */
   --dms-font-sans: 'IBM Plex Sans', 'IBM Plex Sans Thai', 'Segoe UI', system-ui, sans-serif;
   --dms-font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
 
-  --dms-text-xs: 12px;
-  --dms-text-sm: 13px;
-  --dms-text-md: 14px;
-  --dms-text-lg: 16px;
-  --dms-text-xl: 20px;
+  --dms-text-xs: 13px;
+  --dms-text-sm: 14px;
+  --dms-text-ui: 15px; /* buttons, fields, menu items */
+  --dms-text-md: 16px;
+  --dms-text-lg: 18px;
+  --dms-text-xl: 28px;
 
-  --dms-space-1: 4px;
-  --dms-space-2: 8px;
-  --dms-space-3: 12px;
-  --dms-space-4: 16px;
-  --dms-space-5: 24px;
-  --dms-space-6: 32px;
+  --dms-space-1: var(--space-1);
+  --dms-space-2: var(--space-2);
+  --dms-space-3: var(--space-3);
+  --dms-space-4: var(--space-4);
+  --dms-space-5: var(--space-6);
+  --dms-space-6: var(--space-8);
 
-  --dms-radius: 4px;
-  --dms-shadow-overlay: 0 4px 16px rgb(0 0 0 / 0.12);
-  --dms-control-h: 34px;
-  --dms-touch: 44px;
-  --dms-content-max: 1280px;
+  /* Rounder than the standard: the owner's choice for this app. */
+  --dms-radius-xs: 6px; /* tags */
+  --dms-radius-sm: 8px; /* file badges */
+  --dms-radius: 10px; /* buttons, fields, menu items */
+  --dms-radius-card: 16px;
+  --dms-radius-lg: 20px; /* dialogs, filter panel */
+  --dms-radius-full: var(--radius-full);
 
-  --dms-ease: cubic-bezier(0.2, 0, 0, 1);
-  --dms-dur: 150ms;
+  --dms-shadow-overlay: var(--shadow-2);
+  --dms-shadow-dialog: var(--shadow-3);
+  --dms-overlay: var(--overlay);
+
+  --dms-control-sm: var(--control-sm);
+  --dms-control-h: var(--control-md);
+  --dms-touch: var(--control-lg); /* controls on a phone */
+  --dms-side-w: var(--sidebar-width);
+  --dms-nav-h: 56px;
+  --dms-bottom-bar: 0px; /* what the bottom bar covers; set in shell.css where there is one */
+  --dms-content-max: var(--layout-max);
+
+  --dms-z-sticky: var(--z-sticky);
+  --dms-z-dropdown: var(--z-dropdown);
+  --dms-z-modal: var(--z-modal);
+  --dms-z-top: var(--z-tooltip);
+
+  --dms-ease: var(--ease-standard);
+  --dms-dur: var(--duration-fast);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --dms-text-xl: 22px;
+  }
+}
+
+/* A finger needs more room than a mouse, also on a tablet. */
+@media (pointer: coarse) {
+  :root {
+    --dms-text-ui: 16px;
+    --dms-control-sm: 44px;
+    --dms-control-h: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

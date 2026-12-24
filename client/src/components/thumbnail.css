@@ -5,11 +5,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--dms-radius);
+  border-radius: var(--dms-radius-sm);
   background: var(--dms-surface-sunk);
-  border: 1px solid var(--dms-line);
   overflow: hidden;
   color: var(--dms-ink-soft);
+}
+.thumbnail--kind {
+  font-family: var(--dms-font-mono);
+  font-size: var(--dms-text-xs);
+  font-weight: 500;
+  line-height: 1;
 }
 .thumbnail--image {
   object-fit: cover;

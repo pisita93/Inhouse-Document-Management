@@ -19,7 +19,7 @@ export const panelId = (id: string): string => `tabpanel-${id}`;
 export function Tabs<T extends string>({ items, value, onChange, label }: TabsProps<T>) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // On a phone the row scrolls sideways; keep the selected tab in view.
+  // Keep the selected tab in view if there are more than fit.
   useEffect(() => {
     refs.current[value]?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }, [value]);

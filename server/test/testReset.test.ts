@@ -41,6 +41,14 @@ describe('POST /api/test/reset', () => {
       expect(env.repo.list({ page: 1, pageSize: 20 }).total).toBe(0);
       expect(fs.existsSync(onDisk)).toBe(false);
     });
+
+    it('removes the categories, also disabled ones, because every page shows them', async () => {
+      env.categoriesRepo.create({ name: 'Finance', sortOrder: 1 });
+      const { id } = env.categoriesRepo.create({ name: 'Old', sortOrder: 2 });
+      env.categoriesRepo.patch(id, { disabledAt: '2026-01-01T00:00:00.000Z' });
+      await request(env.app).post('/api/test/reset').expect(200);
+      expect(env.categoriesRepo.list({ includeDisabled: true })).toEqual([]);
+    });
   });
 
   describe('when testResetEnabled is false (default)', () => {

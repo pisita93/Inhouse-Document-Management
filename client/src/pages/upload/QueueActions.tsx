@@ -41,13 +41,13 @@ export function QueueActions({ queue }: { queue: UploadQueue }) {
       <p ref={statusRef} role="status" tabIndex={-1} className="upload-summary">
         {hasStarted && summary(queue)}
       </p>
-      <div className="upload-form__actions">
+      <div className="dms-form-actions">
         {isRunning ? (
           <Button onClick={queue.cancel} loading={queue.isCancelling}>
             {queue.isCancelling ? 'Finishing this file' : 'Cancel upload'}
           </Button>
         ) : (
-          <Link to="/" className={buttonClass(isAllDone ? 'primary' : 'ghost')}>
+          <Link to="/" className={buttonClass(isAllDone ? 'primary' : 'outline')}>
             {hasStarted ? 'Go to Documents' : 'Cancel'}
           </Link>
         )}

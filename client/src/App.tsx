@@ -4,7 +4,7 @@ import { BrowsePage } from './pages/BrowsePage.js';
 import { DocumentDetailPage } from './pages/DocumentDetailPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
-import { AppBar } from './components/AppBar.js';
+import { AppShell } from './components/AppShell.js';
 import { SkipLink } from './components/SkipLink.js';
 import { useAuth } from './auth/AuthProvider.js';
 import { SignInPage } from './pages/SignInPage.js';
@@ -23,8 +23,7 @@ export function App() {
   return (
     <>
       <SkipLink />
-      <AppBar />
-      <main id="main" tabIndex={-1}>
+      <AppShell>
         <Routes>
           <Route path="/" element={<BrowsePage />} />
           <Route path="/browse" element={<BrowseRedirect />} />
@@ -34,7 +33,7 @@ export function App() {
           <Route path="/settings/:tab" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </main>
+      </AppShell>
     </>
   );
 }
