@@ -125,6 +125,7 @@
 .dms-field__error {
   font-size: var(--dms-text-xs);
   color: var(--dms-danger);
+  overflow-wrap: anywhere; /* it may contain a file name */
 }
 
 .dms-fieldset {

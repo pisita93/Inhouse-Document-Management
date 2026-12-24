@@ -39,9 +39,14 @@ describe('preparePage', () => {
   });
 
   it('gives a smaller JPEG, turned the way the phone was held', async () => {
-    expect(await preparePage(photo)).toEqual({ image: jpeg, width: 2400, height: 1800 });
+    expect(await preparePage(photo)).toMatchObject({ image: jpeg, width: 2400, height: 1800 });
     expect(readPhoto).toHaveBeenCalledWith(photo, { imageOrientation: 'from-image' });
     expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 2400, 1800);
+  });
+
+  it('makes a small picture too, because 30 large ones on one page are too much for a phone', async () => {
+    expect((await preparePage(photo)).preview).toBe(jpeg);
+    expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 320, 240);
   });
 
   it('lets go of the full-size photo, also when it fails', async () => {

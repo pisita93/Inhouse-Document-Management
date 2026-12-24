@@ -11,7 +11,10 @@ the upload form's chip input. Up to 50 files can be uploaded at once, each as it
 own document. A file that is stored already is not stored again unless you ask for
 it: the page shows the document that has it. After the update that brought this,
 the server reads the older files once, so they count too. PDF, Word, Excel, PowerPoint, image, text, audio
-and video files are accepted; Office files with macros are not. Browse supports filtering, and search that
+and video files are accepted; Office files with macros are not. **Scan pages** on
+the upload page turns up to 30 photos of paper, taken with a phone, into one PDF.
+The photos are not cropped or straightened; the Notes app (iPhone) and Google Drive
+(Android) do that and give a PDF that can be uploaded here. Browse supports filtering, and search that
 finds every word you type anywhere in a name, note, tag, category or file name,
 Thai included. Up to 100 documents can be selected at
 once to set their category, add tags, download them as a ZIP or delete them. Image and PDF attachments preview inline on the document detail

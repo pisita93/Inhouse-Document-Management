@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFPage } from '@cantoo/pdf-lib';
-import { buildPdf } from './buildPdf.js';
+import { buildPdf, scanFileName } from './buildPdf.js';
 import type { ScanPage } from './preparePage.js';
 
 /** Only as much of a JPEG as a PDF needs to know: its size and that it is in colour. */
@@ -14,6 +14,7 @@ function jpeg(width: number, height: number): Blob {
 const scan = (width: number, height: number, turns: ScanPage['turns'] = 0): ScanPage => ({
   key: `${width}x${height}-${turns}`,
   image: jpeg(width, height),
+  preview: new Blob(),
   width,
   height,
   turns,
@@ -88,4 +89,8 @@ describe('buildPdf', () => {
       expect(oppositeY).toBeCloseTo((1 - top) * height, 3);
     },
   );
+});
+
+it('names a scan after the time it was made', () => {
+  expect(scanFileName(new Date(2026, 11, 3, 14, 5))).toBe('Scan 2026-12-03 14.05.pdf');
 });

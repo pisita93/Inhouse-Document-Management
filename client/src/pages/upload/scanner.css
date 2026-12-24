@@ -1,0 +1,70 @@
+.upload-file__scan {
+  justify-self: start;
+}
+.scanner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dms-space-3);
+  padding: var(--dms-space-4);
+}
+.scanner__pages {
+  display: grid;
+  gap: var(--dms-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scanner__page {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--dms-space-3);
+}
+/* Square, so that a page can be turned without moving the others. */
+.scanner__preview {
+  grid-row: 1 / 3;
+  display: block;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  background: var(--dms-surface-sunk);
+  border: 1px solid var(--dms-line);
+  border-radius: var(--dms-radius);
+}
+.scanner__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.scanner__page[data-turns='1'] img {
+  transform: rotate(90deg);
+}
+.scanner__page[data-turns='2'] img {
+  transform: rotate(180deg);
+}
+.scanner__page[data-turns='3'] img {
+  transform: rotate(270deg);
+}
+.scanner__number {
+  align-self: end;
+  font-weight: 500;
+}
+.scanner__buttons {
+  align-self: start;
+  display: flex;
+  margin-left: calc(-1 * var(--dms-space-2));
+}
+.scanner__status {
+  font-size: var(--dms-text-sm);
+  color: var(--dms-ink-soft);
+}
+/* Kept in the page for screen readers, but out of the grid. */
+.scanner__status:empty {
+  position: absolute;
+}
+.scanner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dms-space-2);
+}

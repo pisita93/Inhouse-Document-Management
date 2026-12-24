@@ -1,4 +1,4 @@
-import { test, expect } from './test-helpers';
+import { test, expect, takePhoto } from './test-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -231,6 +231,33 @@ test.describe('accessibility and layout', () => {
     expect(overflow).toBeLessThanOrEqual(0);
     const remove = await page.getByRole('button', { name: /^Remove สัญญา/ }).boundingBox();
     expect(remove!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('the page scanner is accessible and fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/upload');
+    const photo = await takePhoto(page, { width: 300, height: 400, colour: 'red' });
+    await page.getByRole('button', { name: 'Scan pages' }).click();
+    await page.setInputFiles('#scan-photos', [
+      { name: 'a.jpg', mimeType: 'image/jpeg', buffer: photo },
+      { name: 'b.jpg', mimeType: 'image/jpeg', buffer: photo },
+      { name: `${'long'.repeat(20)}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from('x') },
+    ]);
+    await expect(page.getByText('2 pages', { exact: true })).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    for (const name of ['Rotate page 1', 'Remove page 2', 'Add page', 'Make PDF']) {
+      const box = await page.getByRole('button', { name }).boundingBox();
+      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+      expect(box!.x + box!.width, name).toBeLessThanOrEqual(375);
+    }
   });
 
   test('the selected settings tab is in view on a phone', async ({ page }) => {

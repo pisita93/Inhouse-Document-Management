@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, ScanLine } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
 import { Dropzone } from '../components/Dropzone.js';
 import { TagChipInput } from '../components/TagChipInput.js';
@@ -13,6 +14,7 @@ import { FileTypeIcon } from '../components/ui/FileTypeIcon.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useLeaveGuard } from '../hooks/useLeaveGuard.js';
+import { useScanPages } from '../hooks/useScanPages.js';
 import {
   useUploadQueue,
   isPending,
@@ -36,11 +38,13 @@ import {
 import { DuplicateNotice } from './upload/DuplicateNotice.js';
 import { FileList, fieldId, removeId } from './upload/FileList.js';
 import { FinancialFields } from './upload/FinancialFields.js';
+import { ADD_PAGE_ID, beginScan, PageScanner } from './upload/PageScanner.js';
 import { QueueActions } from './upload/QueueActions.js';
 import './upload/upload.css';
 
 const SHORT_NOTE_MAX = 30;
 const DROPZONE_ID = 'upload-dropzone';
+const SCAN_ID = 'upload-scan';
 const ANSWER_LOST =
   "The file may have arrived. Press Upload again to check: a file that is stored already isn't stored twice.";
 
@@ -90,7 +94,18 @@ export function UploadPage() {
   const [rowErrors, setRowErrors] = useState<Record<string, FileErrors>>({});
   const isBatch = queue.items.length > 0;
   const isBusy = submitting || queue.isRunning;
-  const { isLeaving, stay, leave, exitTo } = useLeaveGuard(isBusy);
+  const scan = useScanPages();
+  const [isScanning, setIsScanning] = useState(false);
+  /** PDFs made here. Unlike other files, they exist nowhere else until they are uploaded. */
+  const [scans, setScans] = useState<File[]>([]);
+  const [isDiscarding, setIsDiscarding] = useState(false);
+  const hasPages = scan.pages.length + scan.waiting > 0;
+  const isScan = file !== null && scans.includes(file);
+  const hasUnsavedScan =
+    hasPages ||
+    isScan ||
+    queue.items.some((i) => i.state.kind !== 'done' && scans.includes(i.file));
+  const { isLeaving, stay, leave, exitTo } = useLeaveGuard(isBusy || hasUnsavedScan);
 
   useEffect(() => {
     categoriesApi
@@ -164,12 +179,17 @@ export function UploadPage() {
     // Move focus before the button that has it is gone.
     const near = [...items.slice(at + 1), ...items.slice(0, at).reverse()];
     const target = near.map((i) => document.getElementById(removeId(i.key))).find(Boolean);
-    (target ?? document.getElementById(DROPZONE_ID))?.focus();
+    const addMore = document.getElementById(isScanning ? ADD_PAGE_ID : DROPZONE_ID);
+    (target ?? addMore)?.focus();
     queue.remove(key);
   }
 
   /** Checks the details of these rows and the shared ones, and sends them if all is well. */
   async function sendRows(rows: QueueItem[], send: (rowToMeta: ToMeta) => Promise<void>) {
+    if (hasPages) {
+      setServerError('Make the PDF first, or cancel the scan.');
+      return;
+    }
     const shared = { ...form, tagNames };
     const errors = Object.fromEntries(rows.map((i) => [i.key, checkFile(i, showFinancials)]));
     setRowErrors(errors);
@@ -270,6 +290,27 @@ export function UploadPage() {
     setFile(null);
     setDuplicate(null);
     setServerError(null);
+    setIsDiscarding(false);
+  }
+
+  function openScanner() {
+    flushSync(() => setIsScanning(true));
+    beginScan();
+  }
+
+  function closeScanner() {
+    flushSync(() => {
+      scan.clear();
+      setIsScanning(false);
+    });
+    document.getElementById(SCAN_ID)?.focus();
+  }
+
+  function takeScan(pdf: File) {
+    setScans((all) => [...all, pdf]);
+    scan.clear();
+    setIsScanning(false);
+    chooseFiles([pdf], null);
   }
 
   return (
@@ -304,21 +345,33 @@ export function UploadPage() {
               <Button
                 size="sm"
                 icon={<RefreshCw size={14} aria-hidden />}
-                onClick={dropFile}
+                onClick={() => (isScan ? setIsDiscarding(true) : dropFile())}
                 disabled={submitting}
               >
                 Choose another file
               </Button>
             </div>
+          ) : isScanning && (canAddFiles || hasPages) ? (
+            <PageScanner scan={scan} onPdf={takeScan} onCancel={closeScanner} />
           ) : (
             canAddFiles && (
-              <Dropzone
-                id={DROPZONE_ID}
-                multiple
-                maxFiles={MAX_FILES - queue.items.length}
-                chosen={queue.items.map((i) => i.file)}
-                onFiles={chooseFiles}
-              />
+              <>
+                <Dropzone
+                  id={DROPZONE_ID}
+                  multiple
+                  maxFiles={MAX_FILES - queue.items.length}
+                  chosen={queue.items.map((i) => i.file)}
+                  onFiles={chooseFiles}
+                />
+                <Button
+                  id={SCAN_ID}
+                  className="upload-file__scan"
+                  icon={<ScanLine size={16} aria-hidden />}
+                  onClick={openScanner}
+                >
+                  Scan pages
+                </Button>
+              </>
             )
           )}
           {submitting && file && (
@@ -483,13 +536,26 @@ export function UploadPage() {
       </form>
       <ConfirmDialog
         open={isLeaving}
-        title="Leave while uploading?"
+        title={isBusy ? 'Leave while uploading?' : 'Leave without saving these pages?'}
         confirmLabel="Leave"
         cancelLabel="Stay"
         onCancel={stay}
         onConfirm={leave}
       >
-        Files that haven&apos;t finished won&apos;t be uploaded.
+        {isBusy
+          ? "Files that haven't finished won't be uploaded."
+          : "The pages you scanned haven't been uploaded and will be lost."}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={isDiscarding}
+        title="Discard this scan?"
+        confirmLabel="Discard"
+        cancelLabel="Keep"
+        tone="danger"
+        onCancel={() => setIsDiscarding(false)}
+        onConfirm={dropFile}
+      >
+        The pages you scanned haven&apos;t been uploaded and will be lost.
       </ConfirmDialog>
     </>
   );

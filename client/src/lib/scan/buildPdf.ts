@@ -1,3 +1,4 @@
+import { localISODate } from '@shared/dates.js';
 import type { ScanPage } from './preparePage.js';
 
 /** The long side of A4, in points. */
@@ -10,6 +11,12 @@ const ORIGIN: Record<ScanPage['turns'], (w: number, h: number) => { x: number; y
   2: (w, h) => ({ x: w, y: h }),
   3: (_w, h) => ({ x: h, y: 0 }),
 };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** For example "Scan 2026-12-23 14.05.pdf". Windows allows no colon in a file name. */
+export const scanFileName = (now: Date): string =>
+  `Scan ${localISODate(now)} ${pad2(now.getHours())}.${pad2(now.getMinutes())}.pdf`;
 
 /** Joins the photos into one PDF, a page for each. */
 export async function buildPdf(pages: ScanPage[], name: string): Promise<File> {

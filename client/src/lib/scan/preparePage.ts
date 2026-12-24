@@ -1,11 +1,15 @@
 /** Sharp enough for A4 on paper, at about 0.5 to 1 MB a page. */
 const MAX_SIDE = 2400;
+/** For the list of pages. Thirty full pages there would need 500 MB on a phone. */
+const PREVIEW_SIDE = 320;
 const JPEG_QUALITY = 0.8;
 
 export interface ScanPage {
   key: string;
   /** JPEG, already upright and made smaller. */
   image: Blob;
+  /** The same picture, small. */
+  preview: Blob;
   width: number;
   height: number;
   /** Quarter turns to the right, chosen by the user. */
@@ -30,7 +34,10 @@ export function fitWithin(
   return { width: fit(width), height: fit(height) };
 }
 
-async function toJpeg(photo: ImageBitmap, width: number, height: number): Promise<Blob> {
+type Picture = { image: Blob; width: number; height: number };
+
+async function toJpeg(photo: ImageBitmap, maxSide: number): Promise<Picture> {
+  const { width, height } = fitWithin(photo.width, photo.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -45,7 +52,7 @@ async function toJpeg(photo: ImageBitmap, width: number, height: number): Promis
   );
   canvas.width = 0; // iPhones only have so much memory for canvases, and free it late
   if (!image) throw new Error('No picture');
-  return image;
+  return { image, width, height };
 }
 
 /** Makes a photo smaller and upright. Throws UnreadablePhotoError, whatever went wrong. */
@@ -54,8 +61,9 @@ export async function preparePage(photo: File): Promise<Omit<ScanPage, 'key' | '
   try {
     // Phones store a photo as the sensor saw it, and separately how the phone was held.
     bitmap = await createImageBitmap(photo, { imageOrientation: 'from-image' });
-    const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_SIDE);
-    return { image: await toJpeg(bitmap, width, height), width, height };
+    const page = await toJpeg(bitmap, MAX_SIDE);
+    const { image: preview } = await toJpeg(bitmap, PREVIEW_SIDE);
+    return { ...page, preview };
   } catch {
     throw new UnreadablePhotoError(photo.name);
   } finally {
