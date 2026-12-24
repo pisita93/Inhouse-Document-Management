@@ -202,7 +202,7 @@ describe('POST /api/documents', () => {
       .field('metadata', JSON.stringify({ ...validContract, categoryId: cat.id }))
       .attach('file', env.fixtures.PDF_MIN, 'x.pdf');
     expect(res.status).toBe(201);
-    expect(res.body.category).toEqual({ id: cat.id, name: 'Finance' });
+    expect(res.body.category).toEqual({ id: cat.id, name: 'Finance', isRestricted: false });
   });
 
   it('persists tagNames as deduped lowercased tags + document_tags links', async () => {
@@ -220,7 +220,7 @@ describe('POST /api/documents', () => {
     const names = (res.body.tags as Array<{ name: string }>).map((t) => t.name).sort();
     expect(names).toEqual(['finance', 'hr-2026']);
 
-    const allTags = env.tagsRepo.list({});
+    const allTags = env.tagsRepo.list({}, env.admin);
     const tagNames = allTags.map((t) => t.name).sort();
     expect(tagNames).toEqual(['finance', 'hr-2026']);
 
@@ -237,7 +237,7 @@ describe('POST /api/documents', () => {
       .field('metadata', JSON.stringify({ ...validContract, tagNames: ['Finance'] }))
       .attach('file', env.fixtures.PDF_MIN, 'x.pdf');
     expect(res.status).toBe(201);
-    expect(env.tagsRepo.list({}).length).toBe(1);
+    expect(env.tagsRepo.list({}, env.admin).length).toBe(1);
     expect(res.body.tags).toEqual([{ id: expect.any(String), name: 'finance' }]);
   });
 
@@ -254,7 +254,7 @@ describe('POST /api/documents', () => {
       .post('/api/documents')
       .field('metadata', JSON.stringify(validInvoice))
       .attach('file', Buffer.from('garbage'), 'fake.pdf');
-    const { total } = env.repo.list({ page: 1, pageSize: 10 });
+    const { total } = env.repo.list({ page: 1, pageSize: 10 }, env.admin);
     expect(total).toBe(0);
   });
 });

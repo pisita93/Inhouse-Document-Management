@@ -341,7 +341,10 @@ it('round trip: a restored backup equals the original', async () => {
   try {
     expect(dump(db)).toEqual(before.rows);
     expect(filesBelow(path.join(restored, 'file'))).toEqual(before.files);
-    const found = createDocumentsRepo(db).list(ListQuerySchema.parse({ q: 'ใบเสนอราคา' }));
+    const found = createDocumentsRepo(db).list(
+      ListQuerySchema.parse({ q: 'ใบเสนอราคา' }),
+      env.admin,
+    );
     expect(found.items.map((d) => d.id)).toEqual([uploaded.body.id]);
   } finally {
     db.close();

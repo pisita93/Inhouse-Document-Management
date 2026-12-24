@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { TagCreateSchema, TagPatchSchema } from '../../../shared/schemas.js';
 import { requireAdmin } from '../auth/requireAdmin.js';
+import { requireUser } from '../auth/types.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
 
 interface Deps {
@@ -15,7 +16,7 @@ export function tagsRouter({ repo }: Deps): Router {
   r.get('/', (req, res, next) => {
     try {
       const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-      res.json({ items: repo.list({ q }) });
+      res.json({ items: repo.list({ q }, requireUser(req)) });
     } catch (e) {
       next(e);
     }

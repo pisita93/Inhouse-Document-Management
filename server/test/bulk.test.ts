@@ -42,7 +42,7 @@ describe('POST /api/bulk', () => {
     const res = await bulk([a, b], { kind: 'category', categoryId: legal });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ done: 2, skipped: [] });
-    expect((await get(a)).category).toEqual({ id: legal, name: 'Legal' });
+    expect((await get(a)).category).toEqual({ id: legal, name: 'Legal', isRestricted: false });
     expect(await history(a)).toMatchObject([
       { field: 'category', oldValue: null, newValue: 'Legal', changedByName: 'tester' },
     ]);

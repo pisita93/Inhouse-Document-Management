@@ -4,9 +4,10 @@ import {
   DocumentCreateSchema,
   DocumentUpdateSchema,
   ListQuerySchema,
+  type DocumentDTO,
 } from '../../../shared/schemas.js';
 import { localISODate } from '../../../shared/dates.js';
-import { requireUser } from '../auth/types.js';
+import { requireUser, type Viewer } from '../auth/types.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import { decodeOriginalName } from '../lib/fileNames.js';
@@ -48,8 +49,15 @@ function loadValidType(typeId: string, deps: Deps) {
   return type;
 }
 
-function assertNotStoredYet(fileHash: string, deps: Deps): void {
-  const copy = deps.repo.findByHash(fileHash);
+function loadDocument(id: string, viewer: Viewer, { repo }: Deps): DocumentDTO {
+  const dto = repo.getById(id, viewer);
+  if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+  return dto;
+}
+
+/** Says nothing of a copy that the viewer can't see. */
+function assertNotStoredYet(fileHash: string, viewer: Viewer, deps: Deps): void {
+  const copy = deps.repo.findByHash(fileHash, viewer);
   if (!copy) return;
   throw new ApiError(409, 'DUPLICATE_FILE', 'this file is already stored', {
     documentId: copy.id,
@@ -57,7 +65,9 @@ function assertNotStoredYet(fileHash: string, deps: Deps): void {
   });
 }
 
-function assertOtherFile(id: string, fileHash: string, deps: Deps): void {
+/** Throws unless the viewer can (still) replace the file of this document by this one. */
+function assertReplaceable(id: string, fileHash: string, viewer: Viewer, deps: Deps): void {
+  loadDocument(id, viewer, deps);
   if (!deps.repo.hasFile(id, fileHash)) return;
   throw new ApiError(409, 'SAME_FILE', 'the document already has this file');
 }
@@ -67,6 +77,7 @@ export function documentsRouter(deps: Deps): Router {
   const r = Router();
 
   r.post('/', (req, res, next) => {
+    const viewer = requireUser(req);
     uploadMiddleware(req, res, async (err) => {
       try {
         const mapped = multerErrorAsApiError(err);
@@ -80,7 +91,7 @@ export function documentsRouter(deps: Deps): Router {
         const meta = DocumentCreateSchema.parse(rawMeta);
 
         const type = loadValidType(meta.type, deps);
-        assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, requireUser(req));
+        assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, viewer);
 
         if (type.requiresFinancial) {
           if (
@@ -99,7 +110,7 @@ export function documentsRouter(deps: Deps): Router {
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
 
         const fileHash = await hashBuffer(file.buffer);
-        if (!meta.allowDuplicate) assertNotStoredYet(fileHash, deps);
+        if (!meta.allowDuplicate) assertNotStoredYet(fileHash, viewer, deps);
 
         const id = uuidv4();
         const uploadedAt = new Date();
@@ -128,8 +139,10 @@ export function documentsRouter(deps: Deps): Router {
 
         let dto;
         try {
-          // Again, in case the same file arrived meanwhile. Nothing may be awaited before the insert.
-          if (!meta.allowDuplicate) assertNotStoredYet(fileHash, deps);
+          // Again: the same file may have arrived, or access may have been taken away, meanwhile.
+          // Nothing may be awaited before the insert.
+          assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, viewer);
+          if (!meta.allowDuplicate) assertNotStoredYet(fileHash, viewer, deps);
           dto = repo.insertWithRelations({
             dto: rowInput,
             categoryId: meta.categoryId ?? null,
@@ -151,7 +164,8 @@ export function documentsRouter(deps: Deps): Router {
   // unknown id never buffers a (possibly 4 GB) body.
   r.post('/:id/file', (req, res, next) => {
     const id = req.params.id ?? '';
-    const doc = repo.getById(id);
+    const viewer = requireUser(req);
+    const doc = repo.getById(id, viewer);
     if (!doc) {
       next(new ApiError(404, 'NOT_FOUND', 'document not found'));
       return;
@@ -166,17 +180,17 @@ export function documentsRouter(deps: Deps): Router {
         if (!file) throw new ApiError(400, 'VALIDATION', 'file is required');
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
         const fileHash = await hashBuffer(file.buffer);
-        assertOtherFile(id, fileHash, deps);
+        assertReplaceable(id, fileHash, viewer, deps);
 
         // New files go in the document's created_at folder, next to its other versions.
         const stem = uuidv4();
         await store.write(stem, ext, doc.createdAt, file.buffer);
 
-        let replaced;
         try {
-          // Again, in case the same file arrived meanwhile. Nothing may be awaited before the change.
-          assertOtherFile(id, fileHash, deps);
-          replaced = deps.fileVersionsRepo.replaceFile(
+          // Again: it may have been changed, deleted or hidden meanwhile. Nothing may be awaited
+          // before the change.
+          assertReplaceable(id, fileHash, viewer, deps);
+          const replaced = deps.fileVersionsRepo.replaceFile(
             id,
             {
               filename: `${stem}.${ext}`,
@@ -186,18 +200,14 @@ export function documentsRouter(deps: Deps): Router {
               fileHash,
             },
             new Date().toISOString(),
-            requireUser(req).id,
+            viewer,
           );
+          if (!replaced) throw new ApiError(404, 'NOT_FOUND', 'document not found');
         } catch (e) {
           await store.unlink(stem, ext, doc.createdAt);
           throw e;
         }
-        if (!replaced) {
-          // Deleted while the upload was in flight.
-          await store.unlink(stem, ext, doc.createdAt);
-          throw new ApiError(404, 'NOT_FOUND', 'document not found');
-        }
-        res.json(repo.getById(id));
+        res.json(repo.getById(id, viewer));
       } catch (e) {
         next(e);
       }
@@ -211,7 +221,7 @@ export function documentsRouter(deps: Deps): Router {
         raw.tagIds = [raw.tagIds];
       }
       const q = ListQuerySchema.parse(raw);
-      res.json(repo.list(q));
+      res.json(repo.list(q, requireUser(req)));
     } catch (e) {
       next(e);
     }
@@ -219,10 +229,7 @@ export function documentsRouter(deps: Deps): Router {
 
   r.get('/:id', (req, res, next) => {
     try {
-      const id = req.params.id ?? '';
-      const dto = repo.getById(id);
-      if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
-      res.json(dto);
+      res.json(loadDocument(req.params.id ?? '', requireUser(req), deps));
     } catch (e) {
       next(e);
     }
@@ -230,8 +237,7 @@ export function documentsRouter(deps: Deps): Router {
 
   r.get('/:id/file', (req, res, next) => {
     try {
-      const dto = repo.getById(req.params.id ?? '');
-      if (!dto) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      const dto = loadDocument(req.params.id ?? '', requireUser(req), deps);
       sendStoredFile(res, store, dto, req.query.inline === '1' ? 'inline' : 'attachment', next);
     } catch (e) {
       next(e);
@@ -241,7 +247,7 @@ export function documentsRouter(deps: Deps): Router {
   r.get('/:id/versions', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      loadDocument(id, requireUser(req), deps);
       res.json({ items: deps.fileVersionsRepo.listVersions(id) });
     } catch (e) {
       next(e);
@@ -251,7 +257,7 @@ export function documentsRouter(deps: Deps): Router {
   r.get('/:id/versions/:n/file', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      const dto = repo.getById(id);
+      const dto = repo.getById(id, requireUser(req));
       const n = /^\d+$/.test(req.params.n ?? '') ? Number(req.params.n) : 0;
       if (!dto || n < 1) throw new ApiError(404, 'NOT_FOUND', 'version not found');
       const inline = req.query.inline === '1';
@@ -280,7 +286,7 @@ export function documentsRouter(deps: Deps): Router {
   r.delete('/:id', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      if (!repo.softDelete(id, requireUser(req).id, new Date().toISOString())) {
+      if (!repo.softDelete(id, requireUser(req), new Date().toISOString())) {
         throw new ApiError(404, 'NOT_FOUND', 'document not found');
       }
       res.status(204).end();
@@ -292,15 +298,15 @@ export function documentsRouter(deps: Deps): Router {
   r.patch('/:id', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      const current = repo.getById(id);
-      if (!current) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      const viewer = requireUser(req);
+      const current = loadDocument(id, viewer, deps);
 
       const patch = DocumentUpdateSchema.parse(req.body);
       const type = loadValidType(patch.type ?? current.type, deps);
 
       const effCategoryId =
         'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
-      assertValidCategory(effCategoryId, deps.categoriesRepo, requireUser(req));
+      assertValidCategory(effCategoryId, deps.categoriesRepo, viewer);
 
       const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
       const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;
@@ -322,7 +328,7 @@ export function documentsRouter(deps: Deps): Router {
         );
       }
 
-      const updated = repo.update(id, patch, requireUser(req).id);
+      const updated = repo.update(id, patch, viewer);
       if (!updated) throw new ApiError(404, 'NOT_FOUND', 'document not found');
       res.json(updated);
     } catch (e) {
@@ -333,7 +339,7 @@ export function documentsRouter(deps: Deps): Router {
   r.get('/:id/revisions', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      if (!repo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'document not found');
+      loadDocument(id, requireUser(req), deps);
       res.json({ items: repo.getRevisions(id) });
     } catch (e) {
       next(e);

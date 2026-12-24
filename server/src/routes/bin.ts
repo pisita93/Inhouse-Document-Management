@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAdmin } from '../auth/requireAdmin.js';
+import { requireUser } from '../auth/types.js';
 import { deleteForever, type PurgeDeps } from '../bin/purge.js';
 import { ApiError } from '../middleware/errorHandler.js';
 
@@ -9,9 +10,9 @@ const notInBin = (): ApiError =>
 export function binRouter(deps: PurgeDeps): Router {
   const r = Router();
 
-  r.get('/', (_req, res, next) => {
+  r.get('/', (req, res, next) => {
     try {
-      res.json({ items: deps.repo.listDeleted() });
+      res.json({ items: deps.repo.listDeleted(requireUser(req)) });
     } catch (e) {
       next(e);
     }
@@ -20,8 +21,9 @@ export function binRouter(deps: PurgeDeps): Router {
   r.post('/:id/restore', (req, res, next) => {
     try {
       const id = req.params.id ?? '';
-      if (!deps.repo.restore(id)) throw notInBin();
-      res.json(deps.repo.getById(id));
+      const viewer = requireUser(req);
+      if (!deps.repo.restore(id, viewer)) throw notInBin();
+      res.json(deps.repo.getById(id, viewer));
     } catch (e) {
       next(e);
     }

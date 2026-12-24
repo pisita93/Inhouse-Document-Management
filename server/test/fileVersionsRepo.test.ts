@@ -7,6 +7,8 @@ import { runMigrations } from '../src/db/migrations.js';
 import { createDocumentsRepo, type DocumentRowInput } from '../src/db/documentsRepo.js';
 import { createFileVersionsRepo, type NewFile } from '../src/db/fileVersionsRepo.js';
 
+const ADMIN = { id: 'an-admin', isAdmin: true };
+
 const DOC_ID = '11111111-1111-4111-8111-111111111111';
 const T0 = '2026-01-20T10:00:00.000Z';
 const T1 = '2026-02-01T09:00:00.000Z';
@@ -58,9 +60,9 @@ describe('fileVersionsRepo', () => {
   });
 
   it('replaceFile archives the current file, updates the document and records a file revision', () => {
-    expect(versions.replaceFile(DOC_ID, pdf('n1'), T1, null)).toEqual({ versionNo: 2 });
+    expect(versions.replaceFile(DOC_ID, pdf('n1'), T1, ADMIN)).toEqual({ versionNo: 2 });
 
-    const doc = docs.getById(DOC_ID);
+    const doc = docs.getById(DOC_ID, ADMIN);
     expect(doc).toMatchObject({
       filename: 'n1.pdf',
       originalName: 'a.pdf',
@@ -80,18 +82,18 @@ describe('fileVersionsRepo', () => {
       oldValue: 'a.jpg',
       newValue: 'a.pdf',
       changedAt: T1,
-      changedBy: null,
+      changedBy: ADMIN.id,
     });
   });
 
   it('replaceFile numbers versions v1 → v2 → v3', () => {
-    expect(versions.replaceFile(DOC_ID, pdf('n1'), T1, null)).toEqual({ versionNo: 2 });
-    expect(versions.replaceFile(DOC_ID, pdf('n2'), T2, null)).toEqual({ versionNo: 3 });
+    expect(versions.replaceFile(DOC_ID, pdf('n1'), T1, ADMIN)).toEqual({ versionNo: 2 });
+    expect(versions.replaceFile(DOC_ID, pdf('n2'), T2, ADMIN)).toEqual({ versionNo: 3 });
     expect(versions.getVersion(DOC_ID, 2)?.filename).toBe('n1.pdf');
   });
 
   it('replaceFile with the same original name still archives and records a revision', () => {
-    versions.replaceFile(DOC_ID, { ...pdf('n1'), originalName: 'a.jpg' }, T1, null);
+    versions.replaceFile(DOC_ID, { ...pdf('n1'), originalName: 'a.jpg' }, T1, ADMIN);
     expect(versions.getVersion(DOC_ID, 1)?.originalName).toBe('a.jpg');
     expect(docs.getRevisions(DOC_ID)).toHaveLength(1);
     expect(docs.getRevisions(DOC_ID)[0]).toMatchObject({ oldValue: 'a.jpg', newValue: 'a.jpg' });
@@ -99,7 +101,7 @@ describe('fileVersionsRepo', () => {
 
   it('replaceFile returns null for an unknown document and writes nothing', () => {
     const unknown = '99999999-9999-4999-8999-999999999999';
-    expect(versions.replaceFile(unknown, pdf('n1'), T1, null)).toBeNull();
+    expect(versions.replaceFile(unknown, pdf('n1'), T1, ADMIN)).toBeNull();
     const count = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
       c: number;
     };
@@ -110,9 +112,9 @@ describe('fileVersionsRepo', () => {
     // The revision insert is the last step; with its table gone it throws after the
     // archive insert and the documents update have already run inside the transaction.
     db.exec('DROP TABLE document_revisions');
-    expect(() => versions.replaceFile(DOC_ID, pdf('n1'), T1, null)).toThrow(/document_revisions/);
+    expect(() => versions.replaceFile(DOC_ID, pdf('n1'), T1, ADMIN)).toThrow(/document_revisions/);
 
-    expect(docs.getById(DOC_ID)?.filename).toBe(`${DOC_ID}.jpg`);
+    expect(docs.getById(DOC_ID, ADMIN)?.filename).toBe(`${DOC_ID}.jpg`);
     const archived = db.prepare('SELECT COUNT(*) AS c FROM document_file_versions').get() as {
       c: number;
     };
@@ -120,8 +122,8 @@ describe('fileVersionsRepo', () => {
   });
 
   it('listVersions returns newest first with isCurrent and derived uploadedAt', () => {
-    versions.replaceFile(DOC_ID, pdf('n1', 'b.pdf'), T1, null);
-    versions.replaceFile(DOC_ID, pdf('n2', 'c.pdf'), T2, null);
+    versions.replaceFile(DOC_ID, pdf('n1', 'b.pdf'), T1, ADMIN);
+    versions.replaceFile(DOC_ID, pdf('n2', 'c.pdf'), T2, ADMIN);
 
     expect(versions.listVersions(DOC_ID)).toEqual([
       {
@@ -169,13 +171,13 @@ describe('fileVersionsRepo', () => {
   });
 
   it('allFileStems includes archived stems', () => {
-    versions.replaceFile(DOC_ID, pdf('n1'), T1, null);
+    versions.replaceFile(DOC_ID, pdf('n1'), T1, ADMIN);
     expect(versions.allFileStems().sort()).toEqual([DOC_ID, 'n1'].sort());
   });
 
   it('archivedFilenames lists only archive rows', () => {
-    versions.replaceFile(DOC_ID, pdf('n1'), T1, null);
-    versions.replaceFile(DOC_ID, pdf('n2'), T2, null);
+    versions.replaceFile(DOC_ID, pdf('n1'), T1, ADMIN);
+    versions.replaceFile(DOC_ID, pdf('n2'), T2, ADMIN);
     expect(versions.archivedFilenames(DOC_ID)).toEqual([`${DOC_ID}.jpg`, 'n1.pdf']);
   });
 });

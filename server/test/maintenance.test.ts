@@ -130,7 +130,7 @@ describe('POST /api/maintenance/file-names/repair', () => {
     });
   }
   const storedName = (env: ReturnType<typeof makeTestEnv>): string =>
-    env.repo.getById(DOC_ID)!.originalName;
+    env.repo.getById(DOC_ID, env.admin)!.originalName;
 
   it('dry run lists repairs and writes nothing', async () => {
     const env = makeTestEnv();

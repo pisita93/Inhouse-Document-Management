@@ -52,7 +52,7 @@ describe('file version routes', () => {
     expect(Buffer.compare(res.body as Buffer, env.fixtures.PNG_1x1)).toBe(0);
     expect(res.headers['content-type']).toBe('image/png');
     expect(res.headers['content-disposition']).toContain('attachment; filename="first.png"');
-    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.headers['cache-control']).toBe('private, no-cache');
   });
 
   it('serves an archived version inline with ?inline=1', async () => {

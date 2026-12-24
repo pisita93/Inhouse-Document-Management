@@ -37,7 +37,7 @@ describe('startHashBackfill', () => {
       uuid(n),
       { ...next, filename: `${uuid(99)}.pdf` },
       '2026-02-01T00:00:00.000Z',
-      null,
+      env.admin,
     );
   }
 
@@ -45,7 +45,7 @@ describe('startHashBackfill', () => {
     await addUnread(1, 'one');
     await addDocument(env, { id: uuid(2) }); // has a hash already
     await addUnread(3, 'three');
-    env.repo.softDelete(uuid(3), env.user.id, CREATED_AT); // it can be restored
+    env.repo.softDelete(uuid(3), env.admin, CREATED_AT); // it can be restored
 
     expect(await startHashBackfill(env).done).toBe(2);
     expect(hashes()).toEqual([sha256('one'), 'not-read', sha256('three')]);

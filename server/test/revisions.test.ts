@@ -29,7 +29,7 @@ describe('documentsRepo.update', () => {
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Old'), categoryId: null, tagNames: ['a'] });
 
-      const updated = env.repo.update('id1', { documentName: 'New', amount: 2000 }, null);
+      const updated = env.repo.update('id1', { documentName: 'New', amount: 2000 }, env.admin);
       expect(updated?.documentName).toBe('New');
       expect(updated?.amount).toBe(2000);
 
@@ -51,7 +51,7 @@ describe('documentsRepo.update', () => {
       const cat = env.categoriesRepo.create({ name: 'Finance', sortOrder: 0 });
       env.repo.insertWithRelations({ dto: dto('id1', 'Doc'), categoryId: null, tagNames: ['a'] });
 
-      env.repo.update('id1', { tagNames: ['a', 'b'], categoryId: cat.id }, null);
+      env.repo.update('id1', { tagNames: ['a', 'b'], categoryId: cat.id }, env.admin);
 
       const revs = env.repo.getRevisions('id1');
       const byField = new Map(revs.map((r) => [r.field, r]));
@@ -68,7 +68,7 @@ describe('documentsRepo.update', () => {
     const env = makeTestEnv();
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Doc'), categoryId: null, tagNames: [] });
-      const updated = env.repo.update('id1', { documentName: 'Doc' }, null);
+      const updated = env.repo.update('id1', { documentName: 'Doc' }, env.admin);
       expect(updated?.documentName).toBe('Doc');
       expect(env.repo.getRevisions('id1').length).toBe(0);
     } finally {
@@ -79,7 +79,7 @@ describe('documentsRepo.update', () => {
   it('returns null for an unknown id', () => {
     const env = makeTestEnv();
     try {
-      expect(env.repo.update('nope', { documentName: 'X' }, null)).toBeNull();
+      expect(env.repo.update('nope', { documentName: 'X' }, env.admin)).toBeNull();
     } finally {
       env.cleanup();
     }
@@ -89,7 +89,7 @@ describe('documentsRepo.update', () => {
     const env = makeTestEnv();
     try {
       env.repo.insertWithRelations({ dto: dto('id1', 'Old'), categoryId: null, tagNames: [] });
-      env.repo.update('id1', { documentName: 'New' }, null);
+      env.repo.update('id1', { documentName: 'New' }, env.admin);
       env.db.prepare('DELETE FROM documents WHERE id = ?').run('id1');
       expect(env.repo.getRevisions('id1').length).toBe(0);
     } finally {

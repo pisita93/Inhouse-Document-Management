@@ -54,7 +54,7 @@ async function addFullDocument() {
     .post(`/api/documents/${id}/file`)
     .attach('file', env.fixtures.PDF_MIN, 'v2.pdf');
   await request(env.app).patch(`/api/documents/${id}`).send({ note: 'signed twice' });
-  const doc = env.repo.getById(id)!;
+  const doc = env.repo.getById(id, env.admin)!;
   const files = [doc.filename, ...env.fileVersionsRepo.archivedFilenames(id)].map((name) => {
     const { stem, ext } = splitFilename(name);
     return env.store.derivePath(stem, ext, doc.createdAt);
@@ -102,7 +102,7 @@ describe('deleting', () => {
 
   it('a replacement that was uploading when the document was deleted is refused', async () => {
     await addDocument(env, { id: uuid(1) });
-    env.repo.softDelete(uuid(1), env.user.id, daysAgo(1));
+    env.repo.softDelete(uuid(1), env.admin, daysAgo(1));
     const next = {
       filename: `${uuid(2)}.pdf`,
       originalName: 'b.pdf',
@@ -110,7 +110,7 @@ describe('deleting', () => {
       sizeBytes: 1,
       fileHash: 'not-read',
     };
-    expect(env.fileVersionsRepo.replaceFile(uuid(1), next, daysAgo(0), null)).toBeNull();
+    expect(env.fileVersionsRepo.replaceFile(uuid(1), next, daysAgo(0), env.admin)).toBeNull();
     expect(env.fileVersionsRepo.listVersions(uuid(1))).toEqual([]);
   });
 
@@ -125,8 +125,8 @@ describe('deleting', () => {
 describe('the bin', () => {
   it('lists what was deleted, newest first, with who and until when', async () => {
     for (const n of [1, 2, 3]) await addDocument(env, { id: uuid(n), name: `Doc ${n}` });
-    env.repo.softDelete(uuid(1), env.user.id, '2026-03-01T10:00:00.000Z');
-    env.repo.softDelete(uuid(2), env.user.id, '2026-03-02T10:00:00.000Z');
+    env.repo.softDelete(uuid(1), env.admin, '2026-03-01T10:00:00.000Z');
+    env.repo.softDelete(uuid(2), env.admin, '2026-03-02T10:00:00.000Z');
     const res = await request(env.app).get('/api/bin');
     expect(res.status).toBe(200);
     expect(res.body.items.map((d: { id: string }) => d.id)).toEqual([uuid(2), uuid(1)]);
@@ -186,7 +186,7 @@ describe('the bin', () => {
       expect((await request(env.app).post(`/api/bin/${id}/restore`)).status).toBe(404);
       expect((await request(env.app).delete(`/api/bin/${id}`)).status).toBe(404);
     }
-    expect(env.repo.getById(uuid(1))).not.toBeNull();
+    expect(env.repo.getById(uuid(1), env.admin)).not.toBeNull();
     expect(fs.existsSync(live(1))).toBe(true);
   });
 
@@ -201,60 +201,60 @@ describe('the bin', () => {
 describe('purge', () => {
   it('removes documents after 30 days, not before', async () => {
     for (const n of [1, 2, 3]) await addDocument(env, { id: uuid(n) });
-    env.repo.softDelete(uuid(1), env.user.id, daysAgo(31));
-    env.repo.softDelete(uuid(2), env.user.id, daysAgo(29));
+    env.repo.softDelete(uuid(1), env.admin, daysAgo(31));
+    env.repo.softDelete(uuid(2), env.admin, daysAgo(29));
     expect(await purgeExpired(deps(), NOW)).toBe(1);
-    expect(env.repo.listDeleted().map((d) => d.id)).toEqual([uuid(2)]);
+    expect(env.repo.listDeleted(env.admin).map((d) => d.id)).toEqual([uuid(2)]);
     expect([1, 2, 3].map((n) => fs.existsSync(live(n)))).toEqual([false, true, true]);
   });
 
   it('spares a document restored, or deleted again, after the purge looked', async () => {
     for (const n of [1, 2]) await addDocument(env, { id: uuid(n) });
-    for (const n of [1, 2]) env.repo.softDelete(uuid(n), env.user.id, daysAgo(31));
+    for (const n of [1, 2]) env.repo.softDelete(uuid(n), env.admin, daysAgo(31));
     const { expiredIds } = env.repo;
     vi.spyOn(env.repo, 'expiredIds').mockImplementation((before) => {
       const ids = expiredIds(before);
-      env.repo.restore(uuid(1));
-      env.repo.restore(uuid(2));
-      env.repo.softDelete(uuid(2), env.user.id, daysAgo(0));
+      env.repo.restore(uuid(1), env.admin);
+      env.repo.restore(uuid(2), env.admin);
+      env.repo.softDelete(uuid(2), env.admin, daysAgo(0));
       return ids;
     });
     expect(await purgeExpired(deps(), NOW)).toBe(0);
-    expect(env.repo.getById(uuid(1))).not.toBeNull();
-    expect(env.repo.listDeleted().map((d) => d.id)).toEqual([uuid(2)]);
+    expect(env.repo.getById(uuid(1), env.admin)).not.toBeNull();
+    expect(env.repo.listDeleted(env.admin).map((d) => d.id)).toEqual([uuid(2)]);
     expect(fs.existsSync(live(1)) && fs.existsSync(live(2))).toBe(true);
   });
 
   it("a file that can't be removed doesn't stop the others", async () => {
     const { id, files } = await addFullDocument();
     await addDocument(env, { id: uuid(1) });
-    env.repo.softDelete(id, env.user.id, daysAgo(32));
-    env.repo.softDelete(uuid(1), env.user.id, daysAgo(31));
+    env.repo.softDelete(id, env.admin, daysAgo(32));
+    env.repo.softDelete(uuid(1), env.admin, daysAgo(31));
     const { unlink } = env.store;
     const spy = vi.spyOn(env.store, 'unlink').mockImplementation(async (...args) => {
       if (spy.mock.calls.length === 1) throw new Error('in use');
       return unlink(...args);
     });
     expect(await purgeExpired(deps(), NOW)).toBe(2);
-    expect(env.repo.listDeleted()).toEqual([]);
+    expect(env.repo.listDeleted(env.admin)).toEqual([]);
     expect(files.filter((f) => fs.existsSync(f))).toHaveLength(1);
     expect(fs.existsSync(live(1))).toBe(false);
   });
 
   it("a document that can't be removed doesn't stop the others", async () => {
     for (const n of [1, 2]) await addDocument(env, { id: uuid(n) });
-    for (const n of [1, 2]) env.repo.softDelete(uuid(n), env.user.id, daysAgo(31));
+    for (const n of [1, 2]) env.repo.softDelete(uuid(n), env.admin, daysAgo(31));
     vi.spyOn(env.repo, 'deleteForever').mockImplementationOnce(() => {
       throw new Error('database is locked');
     });
     expect(await purgeExpired(deps(), NOW)).toBe(1);
-    expect(env.repo.listDeleted()).toHaveLength(1);
+    expect(env.repo.listDeleted(env.admin)).toHaveLength(1);
   });
 
   it('deleteForever says whether the document was in the bin', async () => {
     await addDocument(env, { id: uuid(1) });
     expect(await deleteForever(deps(), uuid(1))).toBe(false);
-    env.repo.softDelete(uuid(1), env.user.id, daysAgo(0));
+    env.repo.softDelete(uuid(1), env.admin, daysAgo(0));
     expect(await deleteForever(deps(), uuid(1))).toBe(true);
   });
 
@@ -289,7 +289,7 @@ describe('purge', () => {
 
 it('a document gone from the bin can be restored from a backup of a night it was in the bin', async () => {
   await addDocument(env, { id: uuid(1), bytes: Buffer.from('lease') });
-  env.repo.softDelete(uuid(1), env.user.id, daysAgo(31));
+  env.repo.softDelete(uuid(1), env.admin, daysAgo(31));
   await env.backup!.run();
   await purgeExpired(deps(), NOW);
   expect(fs.existsSync(live(1))).toBe(false);
@@ -303,12 +303,13 @@ it('a document gone from the bin can be restored from a backup of a night it was
   fs.copyFileSync(path.join(from, 'db', night), path.join(to, 'db', 'receipts.db'));
   const db = openDatabase(path.join(to, 'db', 'receipts.db'));
   const store = createFileStore(path.join(to, 'file'));
+  const ADMIN = { id: 'an-admin', isAdmin: true };
   const repo = createDocumentsRepo(db);
   const stop = startPurgeSchedule({ repo, fileVersionsRepo: createFileVersionsRepo(db), store });
   try {
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(repo.restore(uuid(1))).toBe(true);
-    expect(repo.getById(uuid(1))?.documentName).toBe('Document');
+    expect(repo.restore(uuid(1), ADMIN)).toBe(true);
+    expect(repo.getById(uuid(1), ADMIN)?.documentName).toBe('Document');
     expect(fs.readFileSync(store.derivePath(uuid(1), 'pdf', CREATED_AT), 'utf8')).toBe('lease');
   } finally {
     stop();

@@ -38,13 +38,22 @@ describe('multi-tag filtering', () => {
       const alpha = a.tags.find((t) => t.name === 'alpha')!.id;
       const beta = a.tags.find((t) => t.name === 'beta')!.id;
 
-      const and = env.repo.list({ tagIds: [alpha, beta], tagMatch: 'all', page: 1, pageSize: 20 });
+      const and = env.repo.list(
+        { tagIds: [alpha, beta], tagMatch: 'all', page: 1, pageSize: 20 },
+        env.admin,
+      );
       expect(and.items.map((d) => d.id)).toEqual(['id1']);
 
-      const or = env.repo.list({ tagIds: [alpha, beta], tagMatch: 'any', page: 1, pageSize: 20 });
+      const or = env.repo.list(
+        { tagIds: [alpha, beta], tagMatch: 'any', page: 1, pageSize: 20 },
+        env.admin,
+      );
       expect(or.items.map((d) => d.id).sort()).toEqual(['id1', 'id2']);
 
-      const single = env.repo.list({ tagIds: [beta], tagMatch: 'all', page: 1, pageSize: 20 });
+      const single = env.repo.list(
+        { tagIds: [beta], tagMatch: 'all', page: 1, pageSize: 20 },
+        env.admin,
+      );
       expect(single.items.map((d) => d.id)).toEqual(['id1']);
     } finally {
       env.cleanup();

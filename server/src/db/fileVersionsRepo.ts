@@ -1,5 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import path from 'node:path';
+import { VISIBLE_TO, visibleTo } from './visibility.js';
+import type { Viewer } from '../auth/types.js';
 import type { DB } from './connection.js';
 import type { FileVersionDTO } from '../../../shared/schemas.js';
 
@@ -62,6 +64,7 @@ export function createFileVersionsRepo(db: DB) {
     `SELECT filename, original_name, mime_type, size_bytes, created_at FROM documents
       WHERE id = ? AND deleted_at IS NULL`,
   );
+  const canSeeStmt = db.prepare(`SELECT 1 FROM documents d WHERE d.id = ? AND ${VISIBLE_TO}`);
   const countStmt = db.prepare(
     `SELECT COUNT(*) AS c FROM document_file_versions WHERE document_id = ?`,
   );
@@ -94,8 +97,9 @@ export function createFileVersionsRepo(db: DB) {
       documentId: string,
       next: NewFile,
       replacedAt: string,
-      replacedBy: string | null,
+      viewer: Viewer,
     ): { versionNo: number } | null => {
+      if (!canSeeStmt.get(documentId, ...visibleTo(viewer))) return null;
       const current = currentStmt.get(documentId) as CurrentFileRow | undefined;
       if (!current) return null;
       const { c } = countStmt.get(documentId) as { c: number };
@@ -108,7 +112,7 @@ export function createFileVersionsRepo(db: DB) {
         mimeType: current.mime_type,
         sizeBytes: current.size_bytes,
         replacedAt,
-        replacedBy,
+        replacedBy: viewer.id,
       });
       updateFileStmt.run({ id: documentId, ...next });
       insertRevisionStmt.run(
@@ -116,7 +120,7 @@ export function createFileVersionsRepo(db: DB) {
         documentId,
         current.original_name,
         next.originalName,
-        replacedBy,
+        viewer.id,
         replacedAt,
       );
       return { versionNo: c + 2 };
@@ -124,14 +128,14 @@ export function createFileVersionsRepo(db: DB) {
   );
 
   return {
-    /** Archives the current file and makes `next` current. Null if the document doesn't exist or was deleted. */
+    /** Archives the current file and makes `next` current. Null if the viewer has no such document. */
     replaceFile(
       documentId: string,
       next: NewFile,
       replacedAt: string,
-      replacedBy: string | null,
+      viewer: Viewer,
     ): { versionNo: number } | null {
-      return replaceTxn(documentId, next, replacedAt, replacedBy);
+      return replaceTxn(documentId, next, replacedAt, viewer);
     },
 
     /** Every version, newest first, including the current one. */

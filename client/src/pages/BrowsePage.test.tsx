@@ -200,7 +200,7 @@ describe('BrowsePage rows', () => {
       ...emptyList,
       items: [
         doc({
-          category: { id: CAT_ID, name: 'Finance' },
+          category: { id: CAT_ID, name: 'Finance', isRestricted: false },
           type: 'tax_form',
           amount: 123456,
           currency: 'THB',

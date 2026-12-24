@@ -6,6 +6,8 @@ import { openDatabase, type DB } from '../src/db/connection.js';
 import { runMigrations } from '../src/db/migrations.js';
 import { createDocumentsRepo, type DocumentRowInput } from '../src/db/documentsRepo.js';
 
+const ADMIN = { id: 'an-admin', isAdmin: true };
+
 const baseInvoice: DocumentRowInput = {
   id: '11111111-1111-4111-8111-111111111111',
   documentName: 'AWS January',
@@ -66,7 +68,7 @@ describe('documentsRepo', () => {
 
   it('insertWithRelations + getById roundtrip for a financial document', () => {
     insert(baseInvoice);
-    expect(repo.getById(baseInvoice.id)).toMatchObject({
+    expect(repo.getById(baseInvoice.id, ADMIN)).toMatchObject({
       id: baseInvoice.id,
       documentName: baseInvoice.documentName,
       type: 'invoice',
@@ -80,7 +82,7 @@ describe('documentsRepo', () => {
 
   it('insertWithRelations + getById roundtrip for a non-financial document (nulls preserved)', () => {
     insert(baseContract);
-    const back = repo.getById(baseContract.id);
+    const back = repo.getById(baseContract.id, ADMIN);
     expect(back?.invoiceDate).toBeNull();
     expect(back?.amount).toBeNull();
     expect(back?.currency).toBeNull();
@@ -100,7 +102,7 @@ describe('documentsRepo', () => {
       id: 'b'.repeat(8) + '-1111-4111-8111-111111111111',
       documentDate: '2026-03-01',
     });
-    const { items } = repo.list({ page: 1, pageSize: 20 });
+    const { items } = repo.list({ page: 1, pageSize: 20 }, ADMIN);
     expect(items[0]?.documentDate).toBe('2026-03-01');
   });
 
@@ -118,19 +120,22 @@ describe('documentsRepo', () => {
       id: 'd'.repeat(8) + '-1111-4111-8111-111111111111',
       type: 'invoice',
     });
-    expect(repo.list({ type: 'policy', page: 1, pageSize: 20 }).total).toBe(1);
-    expect(repo.list({ type: 'invoice', page: 1, pageSize: 20 }).total).toBe(1);
+    expect(repo.list({ type: 'policy', page: 1, pageSize: 20 }, ADMIN).total).toBe(1);
+    expect(repo.list({ type: 'invoice', page: 1, pageSize: 20 }, ADMIN).total).toBe(1);
   });
 
   it('invoiceDateFrom/To excludes rows with NULL invoice_date', () => {
     insert(baseInvoice);
     insert(baseContract);
-    const r = repo.list({
-      invoiceDateFrom: '2026-01-01',
-      invoiceDateTo: '2026-12-31',
-      page: 1,
-      pageSize: 20,
-    });
+    const r = repo.list(
+      {
+        invoiceDateFrom: '2026-01-01',
+        invoiceDateTo: '2026-12-31',
+        page: 1,
+        pageSize: 20,
+      },
+      ADMIN,
+    );
     expect(r.total).toBe(1);
     expect(r.items[0]?.id).toBe(baseInvoice.id);
   });
@@ -138,12 +143,15 @@ describe('documentsRepo', () => {
   it('uploadDateFrom/To filters on document_date and includes non-financial rows', () => {
     insert(baseInvoice);
     insert(baseContract);
-    const r = repo.list({
-      uploadDateFrom: '2026-02-01',
-      uploadDateTo: '2026-02-28',
-      page: 1,
-      pageSize: 20,
-    });
+    const r = repo.list(
+      {
+        uploadDateFrom: '2026-02-01',
+        uploadDateTo: '2026-02-28',
+        page: 1,
+        pageSize: 20,
+      },
+      ADMIN,
+    );
     expect(r.total).toBe(1);
     expect(r.items[0]?.id).toBe(baseContract.id);
   });
@@ -158,12 +166,15 @@ describe('documentsRepo', () => {
       documentDate: '2026-02-20',
     });
 
-    const r = repo.list({
-      invoiceDateFrom: '2026-02-01',
-      uploadDateFrom: '2026-02-01',
-      page: 1,
-      pageSize: 20,
-    });
+    const r = repo.list(
+      {
+        invoiceDateFrom: '2026-02-01',
+        uploadDateFrom: '2026-02-01',
+        page: 1,
+        pageSize: 20,
+      },
+      ADMIN,
+    );
     expect(r.total).toBe(1);
     expect(r.items[0]?.invoiceDate).toBe('2026-02-15');
   });
@@ -176,23 +187,23 @@ describe('documentsRepo', () => {
       documentName: 'GitHub bill',
       originalName: 'github.pdf',
     });
-    const r = repo.list({ q: 'AWS', page: 1, pageSize: 20 });
+    const r = repo.list({ q: 'AWS', page: 1, pageSize: 20 }, ADMIN);
     expect(r.total).toBe(1);
   });
 
   it('softDelete returns true/false; deleted rows are not listed', () => {
     insert(baseInvoice);
-    expect(repo.softDelete(baseInvoice.id, 'u1', '2026-03-01T00:00:00.000Z')).toBe(true);
-    expect(repo.softDelete(baseInvoice.id, 'u1', '2026-03-02T00:00:00.000Z')).toBe(false);
-    expect(repo.list({ q: 'AWS', page: 1, pageSize: 20 }).total).toBe(0);
+    expect(repo.softDelete(baseInvoice.id, ADMIN, '2026-03-01T00:00:00.000Z')).toBe(true);
+    expect(repo.softDelete(baseInvoice.id, ADMIN, '2026-03-02T00:00:00.000Z')).toBe(false);
+    expect(repo.list({ q: 'AWS', page: 1, pageSize: 20 }, ADMIN).total).toBe(0);
   });
 
   it('reset clears table and FTS', () => {
     insert(baseInvoice);
     insert(baseContract);
     repo.reset();
-    expect(repo.list({ page: 1, pageSize: 20 }).total).toBe(0);
-    expect(repo.list({ q: 'AWS', page: 1, pageSize: 20 }).total).toBe(0);
+    expect(repo.list({ page: 1, pageSize: 20 }, ADMIN).total).toBe(0);
+    expect(repo.list({ q: 'AWS', page: 1, pageSize: 20 }, ADMIN).total).toBe(0);
   });
 
   it('insertWithRelations persists tagNames inside the transaction (deduped, lowercased)', () => {
@@ -209,8 +220,8 @@ describe('documentsRepo', () => {
     const sorted = [...names].sort();
     insert(baseInvoice, { tagNames: names });
 
-    expect(repo.getById(baseInvoice.id)?.tags.map((t) => t.name)).toEqual(sorted);
-    const [listed] = repo.list({ page: 1, pageSize: 20 }).items;
+    expect(repo.getById(baseInvoice.id, ADMIN)?.tags.map((t) => t.name)).toEqual(sorted);
+    const [listed] = repo.list({ page: 1, pageSize: 20 }, ADMIN).items;
     expect(listed.tags.map((t) => t.name)).toEqual(sorted);
   });
 });

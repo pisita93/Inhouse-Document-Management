@@ -73,7 +73,9 @@ export const DocumentDTOSchema = z.object({
   id: z.string().uuid(),
   documentName: z.string(),
   type: DocumentTypeIdSchema,
-  category: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  category: z
+    .object({ id: z.string().uuid(), name: z.string(), isRestricted: z.boolean() })
+    .nullable(),
   tags: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
   documentDate: isoDate,
   invoiceDate: isoDate.nullable(),

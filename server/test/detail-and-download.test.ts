@@ -72,7 +72,7 @@ describe('GET /api/documents/:id and :id/file', () => {
 
   it('returns 410 FILE_GONE if DB row exists but file is missing', async () => {
     const id = await uploadAndGetId();
-    const dto = env.repo.getById(id)!;
+    const dto = env.repo.getById(id, env.admin)!;
     const yyyy = dto.createdAt.slice(0, 4);
     const mm = dto.createdAt.slice(5, 7);
     fs.unlinkSync(path.join(env.tmp, 'file', yyyy, mm, dto.filename));
@@ -139,10 +139,10 @@ describe('GET /api/documents/:id and :id/file', () => {
       expect(Buffer.compare(res.body as Buffer, env.fixtures.PDF_MIN)).toBe(0);
     });
 
-    it('file responses send Cache-Control: no-cache', async () => {
+    it('file responses send Cache-Control: private, no-cache', async () => {
       const id = await uploadAndGetId();
       const res = await request(env.app).get(`/api/documents/${id}/file?inline=1`);
-      expect(res.headers['cache-control']).toBe('no-cache');
+      expect(res.headers['cache-control']).toBe('private, no-cache');
     });
   });
 

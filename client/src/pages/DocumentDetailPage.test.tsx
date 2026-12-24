@@ -167,7 +167,7 @@ describe('DocumentDetailPage edit', () => {
       invoiceDate: '2026-04-15',
       amount: 1999900,
       currency: 'THB',
-      category: { id: 'c1', name: 'Finance' },
+      category: { id: 'c1', name: 'Finance', isRestricted: false },
       tags: [{ id: 't1', name: 'q2' }],
     });
     renderPage();

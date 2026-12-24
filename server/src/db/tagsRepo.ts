@@ -1,4 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
+import { VISIBLE_TO, visibleTo } from './visibility.js';
+import type { Viewer } from '../auth/types.js';
 import type { DB } from './connection.js';
 import type { TagDTO } from '../../../shared/schemas.js';
 import { tidyText } from '../../../shared/text.js';
@@ -27,28 +29,25 @@ export function createTagsRepo(db: DB) {
   );
   const getByNameStmt = db.prepare(`SELECT * FROM tags WHERE name = ? COLLATE NOCASE`);
   const getByIdStmt = db.prepare(`SELECT * FROM tags WHERE id = ?`);
-  const listAllStmt = db.prepare(
-    `SELECT t.*, COUNT(d.id) AS usage_count
+  const counted = `SELECT t.*, COUNT(d.id) AS usage_count
      FROM tags t LEFT JOIN document_tags dt ON dt.tag_id = t.id
-     LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL
-     GROUP BY t.id ORDER BY t.name`,
-  );
+     LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL AND ${VISIBLE_TO}`;
+  // Admins manage the tags, so they see the unused ones. For a member, a tag that no document they
+  // can see has may come from a hidden one.
+  const grouped = `GROUP BY t.id HAVING ? = 1 OR COUNT(d.id) > 0 ORDER BY t.name`;
+  const listAllStmt = db.prepare(`${counted} ${grouped}`);
   const listQueryStmt = db.prepare(
-    `SELECT t.*, COUNT(d.id) AS usage_count
-     FROM tags t LEFT JOIN document_tags dt ON dt.tag_id = t.id
-     LEFT JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL
-     WHERE t.name LIKE ? COLLATE NOCASE
-     GROUP BY t.id ORDER BY t.name LIMIT 50`,
+    `${counted} WHERE t.name LIKE ? COLLATE NOCASE ${grouped} LIMIT 50`,
   );
   const renameStmt = db.prepare(`UPDATE tags SET name = ? WHERE id = ?`);
   const deleteStmt = db.prepare(`DELETE FROM tags WHERE id = ?`);
 
   const repo = {
-    list({ q }: { q?: string }): TagDTO[] {
-      if (q && q.length > 0) {
-        return (listQueryStmt.all(`%${tidyText(q).toLowerCase()}%`) as ListRow[]).map(listRowToDTO);
-      }
-      return (listAllStmt.all() as ListRow[]).map(listRowToDTO);
+    list({ q }: { q?: string }, viewer: Viewer): TagDTO[] {
+      const visible = visibleTo(viewer);
+      const like = q ? [`%${tidyText(q).toLowerCase()}%`] : [];
+      const stmt = q ? listQueryStmt : listAllStmt;
+      return (stmt.all(...visible, ...like, visible[0]) as ListRow[]).map(listRowToDTO);
     },
 
     getById(id: string): TagDTO | null {

@@ -38,7 +38,7 @@ describe('POST /api/test/reset', () => {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
 
-      expect(env.repo.list({ page: 1, pageSize: 20 }).total).toBe(0);
+      expect(env.repo.list({ page: 1, pageSize: 20 }, env.admin).total).toBe(0);
       expect(fs.existsSync(onDisk)).toBe(false);
     });
 
