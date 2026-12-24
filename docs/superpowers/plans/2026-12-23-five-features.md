@@ -259,17 +259,17 @@ export async function preparePage(photo: File): Promise<Omit<ScanPage, 'key' | '
 export async function buildPdf(pages: ScanPage[], name: string): Promise<File>;
 ```
 
-- [ ] **Step 1: Failing tests:** `fitWithin(4032, 3024, 2400)` is 2400 × 1800, and a small photo keeps its size; `buildPdf` gives an `application/pdf` file with one page per photo in the given order, each with the photo's proportions and 842 points on the long side; `turns` 1 and 3 swap width and height; something that isn't a photo throws `UnreadablePhotoError` with its name.
-- [ ] **Step 2–4:** FAIL, implement, PASS. `preparePage` uses `createImageBitmap(photo, { imageOrientation: 'from-image' })` and closes each bitmap at once. `buildPdf` imports the library with `import()`.
-- [ ] **Step 5:** Commit `feat(client): join photos into a PDF`.
+- [x] **Step 1: Failing tests:** `fitWithin(4032, 3024, 2400)` is 2400 × 1800, and a small photo keeps its size; `buildPdf` gives an `application/pdf` file with one page per photo in the given order, each with the photo's proportions and 842 points on the long side; `turns` 1 and 3 swap width and height; something that isn't a photo throws `UnreadablePhotoError` with its name.
+- [x] **Step 2–4:** FAIL, implement, PASS. `preparePage` uses `createImageBitmap(photo, { imageOrientation: 'from-image' })` and closes each bitmap at once. `buildPdf` imports the library with `import()`.
+- [x] **Step 5:** Commit `feat(client): join photos into a PDF`.
 
 ### Task 9: The page scanner
 
 **Files:** Create `client/src/pages/upload/PageScanner.tsx`, `client/src/hooks/useScanPages.ts`, `scanner.css`. Modify `client/src/pages/UploadPage.tsx` (the leave guard is also on while there are unsaved pages; the question's text lives here). Tests beside each, and `e2e/scan.spec.ts`.
 
-- [ ] **Step 1: Failing tests:** **Scan pages** shows the scanner in place of the drop area; **Add page** is an input with `accept="image/*"` and `capture="environment"`, **Choose photos** takes several without `capture`; each page has "Rotate page 2", "Move page 2 up", "Move page 2 down" and "Remove page 2"; at 30 pages adding is off and says why; an unreadable photo is named and the others stay; **Make PDF** hands one file, "Scan 2026-12-23 14.05.pdf", to the page's existing `chooseFiles`; leaving with unsaved pages asks "Leave without saving these pages?"; **Cancel** with pages asks first; without pages it doesn't.
-- [ ] **Step 2–4:** FAIL, implement, PASS. e2e in both browsers: three generated photos, one stored sideways with an EXIF turn, reorder, make the PDF, upload, read it back from the server: three pages, the sideways one upright (compare the colour of a corner after rendering it in the page).
-- [ ] **Step 5:** Finish the part. The owner tries it on a real phone: five pages in poor light, readable at A4, the time it takes, and leaving halfway. Commit `feat(client): scan pages with the phone`.
+- [x] **Step 1: Failing tests:** **Scan pages** shows the scanner in place of the drop area; **Add page** is an input with `accept="image/*"` and `capture="environment"`, **Choose photos** takes several without `capture`; each page has "Rotate page 2", "Move page 2 up", "Move page 2 down" and "Remove page 2"; at 30 pages adding is off and says why; an unreadable photo is named and the others stay; **Make PDF** hands one file, "Scan 2026-12-23 14.05.pdf", to the page's existing `chooseFiles`; leaving with unsaved pages asks "Leave without saving these pages?"; **Cancel** with pages asks first; without pages it doesn't.
+- [x] **Step 2–4:** FAIL, implement, PASS. e2e in both browsers: three generated photos, one stored sideways with an EXIF turn, reorder, make the PDF, upload, read it back from the server: three pages, the sideways one upright (compare the colour of a corner after rendering it in the page).
+- [x] **Step 5:** Finish the part. The owner tries it on a real phone: five pages in poor light, readable at A4, the time it takes, and leaving halfway. Commit `feat(client): scan pages with the phone`.
 
 ---
 

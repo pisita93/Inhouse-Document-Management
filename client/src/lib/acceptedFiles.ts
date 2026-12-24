@@ -61,7 +61,8 @@ export const MAX_FILES = 50;
 const NAMES_SHOWN = 5;
 const USE_THESE = 'Use PDF, Word, Excel, PowerPoint, JPG, PNG, TXT, or an audio or video file.';
 
-function listNames(names: string[]): string {
+/** "a.pdf, b.pdf and 3 more", so that a message stays short. */
+export function listNames(names: string[]): string {
   const more = names.length - NAMES_SHOWN;
   return names.slice(0, NAMES_SHOWN).join(', ') + (more > 0 ? ` and ${more} more` : '');
 }
