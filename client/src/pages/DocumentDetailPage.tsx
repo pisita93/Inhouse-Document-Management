@@ -134,11 +134,23 @@ export function DocumentDetailPage() {
         title={dto.documentName}
         breadcrumb={[{ label: 'Documents', to: '/' }]}
         actions={
-          <>
-            <a href={api.fileUrl(dto.id)} className={buttonClass('secondary')}>
+          <div className="detail-actions">
+            <a
+              href={api.fileUrl(dto.id)}
+              className={buttonClass(editing ? 'secondary' : 'primary')}
+            >
               <Download size={16} aria-hidden />
               Download
             </a>
+            {!editing && (
+              <Button
+                ref={editButtonRef}
+                icon={<Pencil size={16} aria-hidden />}
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </Button>
+            )}
             <ReplaceFile
               doc={dto}
               currentVersionNo={currentVersionNo}
@@ -149,15 +161,6 @@ export function DocumentDetailPage() {
                 loadRevisions();
               }}
             />
-            {!editing && (
-              <Button
-                ref={editButtonRef}
-                icon={<Pencil size={16} aria-hidden />}
-                onClick={() => setEditing(true)}
-              >
-                Edit
-              </Button>
-            )}
             <Button
               variant="danger-outline"
               icon={<Trash2 size={16} aria-hidden />}
@@ -165,7 +168,7 @@ export function DocumentDetailPage() {
             >
               Delete
             </Button>
-          </>
+          </div>
         }
       />
 

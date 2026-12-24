@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import type { DocumentDTO } from '../types.js';
 import { PREVIEWABLE_IMAGE_TYPES } from '../lib/mediaTypes.js';
-import { Download } from 'lucide-react';
+import { Download, ExternalLink } from 'lucide-react';
 import { EmptyState } from './ui/EmptyState.js';
 import { FileTypeIcon, fileKindLabel } from './ui/FileTypeIcon.js';
 import { buttonClass } from './ui/Button.js';
@@ -44,8 +44,32 @@ export function DocumentPreview({ doc, cacheKey }: Props) {
   }
 
   if (doc.mimeType === 'application/pdf') {
+    const openPdf = (
+      <a
+        href={inlineSrc}
+        target="_blank"
+        rel="noreferrer"
+        className={buttonClass('secondary', 'md', false, 'document-preview__open')}
+      >
+        <ExternalLink size={16} aria-hidden />
+        Open PDF
+      </a>
+    );
+    // Many phones have no PDF viewer inside a page and would show an empty box.
+    if (navigator.pdfViewerEnabled === false) {
+      return (
+        <div className="document-preview document-preview--fallback">
+          <EmptyState
+            icon={<FileTypeIcon mimeType={doc.mimeType} size={32} />}
+            title="This browser can't show a PDF here"
+            action={openPdf}
+          />
+        </div>
+      );
+    }
     return (
       <div className="document-preview document-preview--pdf">
+        {openPdf}
         <iframe src={inlineSrc} title={doc.originalName || 'PDF preview'} />
       </div>
     );

@@ -103,7 +103,9 @@ describe('style sheets', () => {
   it('only uses tokens that exist', () => {
     const value = tokenReader();
     for (const file of cssFiles.filter((f) => f !== THEME)) {
+      const own = declarations(read(file));
       for (const [, name] of read(file).matchAll(/var\((--[\w-]+)\)/g)) {
+        if (own.has(name!)) continue;
         expect(() => value(name!), `${file}: ${name}`).not.toThrow();
       }
     }

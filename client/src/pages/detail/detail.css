@@ -1,13 +1,19 @@
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dms-space-2);
+}
+
 .detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: var(--dms-space-5);
   align-items: start;
 }
 
 .detail-preview {
   position: sticky;
-  top: var(--dms-space-4);
+  top: var(--dms-space-5);
   overflow: hidden;
 }
 
@@ -22,8 +28,23 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.detail-amount {
+/* What an invoice is opened for. */
+dd.detail-key {
+  font-size: var(--dms-text-lg);
+  font-weight: 600;
+}
+/* The heaviest weight of the mono font that is loaded. */
+dd.detail-key.dms-mono {
   font-weight: 500;
+}
+dt.detail-key {
+  align-self: center;
+}
+.detail-side .dms-dl .dms-chip {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 400;
 }
 .detail-note {
   white-space: pre-wrap;
@@ -108,12 +129,22 @@
   color: var(--dms-link-hover);
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .detail-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .detail-preview {
     position: static;
+  }
+}
+@media (max-width: 767px) {
+  .dms-page-header__actions:has(.detail-actions) {
+    flex: 1 1 100%;
+  }
+  .detail-actions {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }
 

@@ -11,10 +11,21 @@ interface MetadataListProps {
 }
 
 export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProps) {
-  const hasFinancials = doc.invoiceDate != null || doc.amount != null || doc.currency != null;
-
   return (
     <dl className="dms-dl">
+      {doc.amount != null && (
+        <>
+          <dt className="detail-key">Amount</dt>
+          <dd className="detail-key dms-mono">{formatMoney(doc.amount, doc.currency)}</dd>
+        </>
+      )}
+      {doc.invoiceDate != null && (
+        <>
+          <dt className="detail-key">Invoice date</dt>
+          <dd className="detail-key">{formatDate(doc.invoiceDate)}</dd>
+        </>
+      )}
+
       <dt>Type</dt>
       <dd>
         <TypeChip type={doc.type} label={typeLabel} />
@@ -37,15 +48,6 @@ export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProp
           <span className="dms-muted">None</span>
         )}
       </dd>
-
-      {hasFinancials && (
-        <>
-          <dt>Invoice date</dt>
-          <dd className="dms-mono">{formatDate(doc.invoiceDate)}</dd>
-          <dt>Amount</dt>
-          <dd className="dms-mono detail-amount">{formatMoney(doc.amount, doc.currency)}</dd>
-        </>
-      )}
 
       {doc.shortNote && (
         <>
