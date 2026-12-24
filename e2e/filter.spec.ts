@@ -23,8 +23,13 @@ test('filter by type and invoice-date range', async ({ page }) => {
 
   await page.goto('/');
   await page.getByLabel('Type', { exact: true }).selectOption('invoice');
-  await page.getByLabel('Invoice Date from').fill('2026-05-01');
-  await page.getByLabel('Invoice Date to').fill('2026-12-31');
+  await page.getByRole('button', { name: 'More filters' }).click();
+  const panel = page.getByRole('dialog', { name: 'Filters' });
+  await panel.getByLabel('Invoice Date from').fill('2026-05-01');
+  await panel.getByLabel('Invoice Date to').fill('2026-12-31');
+  await panel.getByRole('button', { name: 'Show 1 result', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('button', { name: 'More filters (1)' })).toBeFocused();
 
   await expect(page.locator('text=Inv-B')).toBeVisible();
   await expect(page.locator('text=Inv-A')).not.toBeVisible();

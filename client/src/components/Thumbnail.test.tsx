@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { OFFICE_MIME } from '@shared/fileTypes.js';
 import { Thumbnail } from './Thumbnail.js';
 
 describe('Thumbnail', () => {
@@ -10,11 +11,18 @@ describe('Thumbnail', () => {
     expect(img.getAttribute('src')).toContain('/api/documents/abc/file');
   });
 
-  it('renders a labelled SVG file-type icon (not an emoji) for non-image types', () => {
-    const { container } = render(
-      <Thumbnail id="abc" mimeType="application/pdf" originalName="d.pdf" />,
-    );
-    expect(screen.getByRole('img', { name: 'PDF document' }).tagName.toLowerCase()).toBe('svg');
-    expect(container.textContent).toBe('');
+  it.each([
+    ['application/pdf', 'PDF', 'PDF document'],
+    [OFFICE_MIME.xlsx, 'XLS', 'Excel workbook'],
+    [OFFICE_MIME.doc, 'DOC', 'Word document'],
+    [OFFICE_MIME.pptx, 'PPT', 'PowerPoint presentation'],
+    ['text/plain', 'TXT', 'Text file'],
+    ['image/tiff', 'IMG', 'Image'],
+    ['audio/mpeg', 'AUD', 'Audio file'],
+    ['video/mp4', 'VID', 'Video file'],
+    ['application/zip', 'FILE', 'File'],
+  ])('shows %s as %s and reads it out as %s', (mimeType, letters, name) => {
+    render(<Thumbnail id="abc" mimeType={mimeType} originalName="d" />);
+    expect(screen.getByRole('img', { name }).textContent).toBe(letters);
   });
 });

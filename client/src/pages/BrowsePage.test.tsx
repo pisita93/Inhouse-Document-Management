@@ -227,7 +227,7 @@ describe('BrowsePage rows', () => {
     expect(await screen.findByRole('img', { name: 'PDF document' })).toBeTruthy();
   });
 
-  it('renders up to 3 tag chips with a +N more overflow', async () => {
+  it('renders up to 2 tag chips with a +N more overflow', async () => {
     mockApi.list.mockResolvedValue({
       ...emptyList,
       items: [
@@ -245,8 +245,8 @@ describe('BrowsePage rows', () => {
     });
     renderPage();
     expect(await screen.findByText('alpha')).toBeTruthy();
-    expect(screen.queryByText('delta')).toBeNull();
-    expect(screen.getByText('+2 more')).toBeTruthy();
+    expect(screen.queryByText('gamma')).toBeNull();
+    expect(screen.getByText('+3 more')).toBeTruthy();
   });
 
   it('paginates with a range label and next/previous buttons', async () => {

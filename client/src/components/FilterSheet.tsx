@@ -11,7 +11,7 @@ interface FilterSheetProps {
   footer?: ReactNode;
 }
 
-/** Bottom sheet for filters on small screens. Esc and the backdrop close it. */
+/** The filter panel: from the bottom on a phone, at the right edge on wider screens. Esc and the backdrop close it. */
 export function FilterSheet({
   open,
   onClose,

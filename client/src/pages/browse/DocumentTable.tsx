@@ -5,7 +5,7 @@ import { formatDate, formatMoney } from '../../lib/format.js';
 import type { Selection } from '../../hooks/useSelection.js';
 import type { DocumentDTO } from '../../types.js';
 
-const MAX_TAGS = 3;
+const MAX_TAGS = 2;
 
 interface DocumentTableProps {
   items: DocumentDTO[];
@@ -47,9 +47,13 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
           </th>
           <th scope="col">Name</th>
           <th scope="col">Type</th>
-          <th scope="col">Short note</th>
+          <th scope="col" className="browse-table__wide">
+            Short note
+          </th>
           <th scope="col">Invoice date</th>
-          <th scope="col">Uploaded</th>
+          <th scope="col" className="browse-table__wide">
+            Uploaded
+          </th>
           <th scope="col" className="is-num">
             Amount
           </th>
@@ -83,6 +87,7 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                 <Link to={`/documents/${d.id}`} className="browse-table__link">
                   {d.documentName}
                 </Link>
+                {d.shortNote && <p className="browse-table__note">{d.shortNote}</p>}
                 {d.tags.length > 0 && (
                   <div className="browse-table__tags">
                     {d.tags.slice(0, MAX_TAGS).map((t) => (
@@ -109,7 +114,10 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                 )}
               </div>
             </td>
-            <td data-label="Short note" className={d.shortNote ? undefined : 'dms-muted is-empty'}>
+            <td
+              data-label="Short note"
+              className={`browse-table__wide${d.shortNote ? '' : ' dms-muted is-empty'}`}
+            >
               {d.shortNote ?? '—'}
             </td>
             <td
@@ -118,7 +126,7 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
             >
               {formatDate(d.invoiceDate)}
             </td>
-            <td data-label="Uploaded" className="dms-mono browse-table__date">
+            <td data-label="Uploaded" className="dms-mono browse-table__date browse-table__wide">
               {formatDate(d.documentDate)}
             </td>
             <td

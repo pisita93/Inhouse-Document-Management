@@ -582,6 +582,7 @@
   pointer-events: none;
 }
 .dms-search__input {
+  min-height: 44px;
   padding-left: 40px;
   padding-right: 40px;
 }

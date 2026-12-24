@@ -1,22 +1,27 @@
 .browse-layout {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: var(--dms-space-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dms-space-4);
   align-items: start;
 }
 
-.browse-notice {
-  grid-column: 1 / -1;
-}
 .browse-notice a {
   color: inherit;
   text-decoration: underline;
 }
 
-.browse-sidebar {
-  min-width: 0;
-  position: sticky;
-  top: var(--dms-space-4);
+/* Type, category and tags in one row under the search box. */
+.browse-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px)) auto;
+  justify-content: start;
+  align-items: start;
+  gap: var(--dms-space-3);
+  margin-top: var(--dms-space-3);
+}
+.browse-filter-bar__more {
+  /* Beside the fields, not beside their labels. */
+  margin-top: calc(22px + var(--dms-space-1));
 }
 
 .browse-filters {
@@ -32,23 +37,13 @@
 }
 .browse-filters__range-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
   gap: var(--dms-space-1);
-}
-.browse-filters__range-row > span {
-  display: none;
 }
 .browse-filters__range-row .dms-input {
   min-width: 0;
   font-size: var(--dms-text-sm);
-}
-/* In the wider sheet the two dates fit side by side. */
-.dms-sheet .browse-filters__range-row {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-}
-.dms-sheet .browse-filters__range-row > span {
-  display: inline;
 }
 .browse-filters__match {
   align-self: start;
@@ -65,11 +60,34 @@
   min-width: 0;
 }
 .browse-results__card {
-  overflow: hidden;
+  /* Cuts the corners. With "hidden" the head of the table wouldn't stick. */
+  overflow: clip;
 }
-.browse-results__loading {
-  padding: var(--dms-space-6);
-  text-align: center;
+
+.browse-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: var(--dms-space-3);
+  min-height: 74px;
+  padding: 0 var(--dms-space-4);
+  border-bottom: 1px solid var(--dms-line);
+}
+.browse-skeleton__row:last-child {
+  border-bottom: 0;
+}
+.browse-skeleton__badge,
+.browse-skeleton__lines {
+  height: 40px;
+  border-radius: var(--dms-radius-sm);
+  background: var(--dms-surface-sunk);
+}
+.browse-skeleton__badge {
+  flex: none;
+  width: 40px;
+}
+.browse-skeleton__lines {
+  flex: 0 1 360px;
+  height: 16px;
 }
 
 .browse-active {
@@ -103,6 +121,11 @@
   opacity: 0.5;
   transition: opacity var(--dms-dur) var(--dms-ease);
 }
+.browse-table th {
+  position: sticky;
+  top: 0;
+  z-index: var(--dms-z-sticky);
+}
 .browse-table__row {
   cursor: pointer;
   transition: background-color var(--dms-dur) var(--dms-ease);
@@ -112,6 +135,12 @@
 }
 .browse-table__row.is-selected {
   background: var(--dms-selected);
+}
+.browse-table__row.is-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--dms-pointer);
+}
+.browse-table__row.is-selected :is(.dms-tag, .thumbnail) {
+  background: var(--dms-surface);
 }
 .dms-table .browse-table__select {
   width: 1%;
@@ -179,17 +208,17 @@
   display: flex;
   align-items: center;
   gap: var(--dms-space-3);
-  min-width: 220px;
 }
 .browse-table__name-text {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .browse-table__link {
   color: var(--dms-ink);
   font-weight: 600;
   font-size: var(--dms-text-ui);
+  line-height: 24px;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -206,11 +235,28 @@
   font-size: var(--dms-text-xs);
   align-self: center;
 }
+.browse-table__note {
+  overflow: hidden;
+  color: var(--dms-ink-faint);
+  font-size: var(--dms-text-xs);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .browse-table__type {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  display: grid;
+}
+/* Plain words: every row has a type, so a box around it says nothing. */
+.browse-table__type .dms-chip {
+  padding: 0;
+  background: none;
+  font-size: var(--dms-text-sm);
+  font-weight: 400;
+  line-height: 22px;
+}
+.browse-table__type .browse-category {
+  font-size: var(--dms-text-xs);
+  line-height: 20px;
 }
 .browse-table__date {
   white-space: nowrap;
@@ -224,11 +270,19 @@
   font-size: var(--dms-text-sm);
 }
 
-@media (max-width: 1023px) {
-  .browse-layout {
-    grid-template-columns: minmax(0, 1fr);
+/* The short note has a column of its own only where there is room for it. */
+@media (min-width: 1280px) {
+  .browse-table__note {
+    display: none;
   }
-  .browse-sidebar {
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .browse-table__wide {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .browse-filter-bar {
     display: none;
   }
   .browse-filters-trigger {
@@ -238,6 +292,7 @@
 
 @media (max-width: 767px) {
   /* Of the header row, only the checkbox for the whole page is left. */
+  .browse-table__note,
   .browse-table thead th:not(.browse-table__select) {
     display: none;
   }
@@ -257,7 +312,7 @@
     border-bottom: 1px solid var(--dms-line);
   }
   .browse-table tbody tr:last-child {
-    border-bottom: var(--dms-bottom-bar);
+    border-bottom: 0;
   }
   .browse-table td {
     grid-column: 1 / -1;
