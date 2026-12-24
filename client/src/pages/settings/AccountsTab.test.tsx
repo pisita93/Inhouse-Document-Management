@@ -17,6 +17,7 @@ const mockAuth = vi.mocked(authApi);
 const ME: UserDTO = {
   id: 'u1',
   username: 'pisit',
+  role: 'admin',
   disabled: false,
   createdAt: '2026-01-05T12:00:00.000Z',
 };

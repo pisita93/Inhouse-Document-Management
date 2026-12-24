@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 import { TagCreateSchema, TagPatchSchema } from '../../../shared/schemas.js';
+import { requireAdmin } from '../auth/requireAdmin.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
 
 interface Deps {
@@ -20,7 +21,7 @@ export function tagsRouter({ repo }: Deps): Router {
     }
   });
 
-  r.post('/', (req, res, next) => {
+  r.post('/', requireAdmin(), (req, res, next) => {
     try {
       const parsed = TagCreateSchema.parse(req.body);
       const dto = repo.upsertByName(parsed.name);
@@ -30,7 +31,7 @@ export function tagsRouter({ repo }: Deps): Router {
     }
   });
 
-  r.patch('/:id', (req, res, next) => {
+  r.patch('/:id', requireAdmin(), (req, res, next) => {
     try {
       const parsed = TagPatchSchema.parse(req.body);
       const id = req.params.id ?? '';
@@ -49,7 +50,7 @@ export function tagsRouter({ repo }: Deps): Router {
     }
   });
 
-  r.delete('/:id', (req, res, next) => {
+  r.delete('/:id', requireAdmin(), (req, res, next) => {
     try {
       const id = req.params.id ?? '';
       if (!repo.delete(id)) throw new ApiError(404, 'NOT_FOUND', 'tag not found');

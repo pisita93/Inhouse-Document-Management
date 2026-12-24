@@ -24,13 +24,14 @@ export function usersRouter({ usersRepo, sessionsRepo }: Deps): Router {
 
   r.post('/', async (req, res, next) => {
     try {
-      const { username, password } = UserCreateSchema.parse(req.body);
+      const { username, password, role } = UserCreateSchema.parse(req.body);
       const passwordHash = await hashPassword(password);
       try {
         const dto = usersRepo.create({
           username,
           passwordHash,
           createdAt: new Date().toISOString(),
+          role,
         });
         res.status(201).json(dto);
       } catch (e: unknown) {
@@ -61,15 +62,16 @@ export function usersRouter({ usersRepo, sessionsRepo }: Deps): Router {
       }
       if (!usersRepo.getById(id)) throw new ApiError(404, 'NOT_FOUND', 'account not found');
 
-      if (patch.password !== undefined) {
-        usersRepo.setPasswordHash(id, await hashPassword(patch.password));
-        sessionsRepo.deleteForUser(id);
-      }
-      if (patch.disabled !== undefined) {
-        usersRepo.setDisabled(id, patch.disabled ? new Date().toISOString() : null);
-        if (patch.disabled) sessionsRepo.deleteForUser(id);
-      }
-      res.json(usersRepo.getById(id));
+      const passwordHash = patch.password === undefined ? null : await hashPassword(patch.password);
+      const disabledAt = patch.disabled ? new Date().toISOString() : null;
+      // First, because it may refuse.
+      const dto = usersRepo.update(id, {
+        role: patch.role,
+        disabledAt: patch.disabled === undefined ? undefined : disabledAt,
+      });
+      if (passwordHash !== null) usersRepo.setPasswordHash(id, passwordHash);
+      if (passwordHash !== null || patch.disabled) sessionsRepo.deleteForUser(id);
+      res.json(dto);
     } catch (e) {
       next(e);
     }

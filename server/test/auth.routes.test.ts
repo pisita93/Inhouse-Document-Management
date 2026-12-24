@@ -13,6 +13,7 @@ describe('auth routes', () => {
       username: 'pisit',
       passwordHash: await hashPassword('correct horse'),
       createdAt: new Date().toISOString(),
+      role: 'member',
     });
     userId = u.id;
   });
@@ -44,8 +45,9 @@ describe('auth routes', () => {
       username: 'off',
       passwordHash: await hashPassword('correct horse'),
       createdAt: new Date().toISOString(),
+      role: 'member',
     });
-    env.usersRepo.setDisabled(off.id, new Date().toISOString());
+    env.usersRepo.update(off.id, { disabledAt: new Date().toISOString() });
     const results = [
       await signIn('pisit', 'nope'),
       await signIn('ghost', 'correct horse'),

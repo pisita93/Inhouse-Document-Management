@@ -26,8 +26,13 @@ describe('usersRepo', () => {
   });
 
   it('creates and lists users by username', () => {
-    users.create({ username: 'zed', passwordHash: 'h1', createdAt: T0 });
-    const amy = users.create({ username: 'amy', passwordHash: 'h2', createdAt: T1 });
+    users.create({ username: 'zed', passwordHash: 'h1', createdAt: T0, role: 'member' });
+    const amy = users.create({
+      username: 'amy',
+      passwordHash: 'h2',
+      createdAt: T1,
+      role: 'member',
+    });
     expect(users.count()).toBe(2);
     expect(users.list().map((u) => u.username)).toEqual(['amy', 'zed']);
     expect(users.getById(amy.id)).toEqual(amy);
@@ -37,34 +42,45 @@ describe('usersRepo', () => {
   });
 
   it('getByUsername ignores case', () => {
-    const amy = users.create({ username: 'amy', passwordHash: 'h', createdAt: T0 });
+    const amy = users.create({ username: 'amy', passwordHash: 'h', createdAt: T0, role: 'member' });
     expect(users.getByUsername('AMY')?.id).toBe(amy.id);
     expect(users.getByUsername('nobody')).toBeNull();
   });
 
   it('refuses a duplicate username', () => {
-    users.create({ username: 'amy', passwordHash: 'h', createdAt: T0 });
-    expect(() => users.create({ username: 'amy', passwordHash: 'h', createdAt: T0 })).toThrow(
-      /UNIQUE/,
-    );
+    users.create({ username: 'amy', passwordHash: 'h', createdAt: T0, role: 'member' });
+    expect(() =>
+      users.create({ username: 'amy', passwordHash: 'h', createdAt: T0, role: 'member' }),
+    ).toThrow(/UNIQUE/);
   });
 
   it('switches a user off and on', () => {
-    const amy = users.create({ username: 'amy', passwordHash: 'h', createdAt: T0 });
-    expect(users.setDisabled(amy.id, T1)?.disabled).toBe(true);
-    expect(users.setDisabled(amy.id, null)?.disabled).toBe(false);
-    expect(users.setDisabled('missing', T1)).toBeNull();
+    const amy = users.create({ username: 'amy', passwordHash: 'h', createdAt: T0, role: 'member' });
+    expect(users.update(amy.id, { disabledAt: T1 })?.disabled).toBe(true);
+    expect(users.update(amy.id, { disabledAt: null })?.disabled).toBe(false);
+    expect(users.update('missing', { disabledAt: T1 })).toBeNull();
   });
 
   it('replaces a password hash', () => {
-    const amy = users.create({ username: 'amy', passwordHash: 'old', createdAt: T0 });
+    const amy = users.create({
+      username: 'amy',
+      passwordHash: 'old',
+      createdAt: T0,
+      role: 'member',
+    });
     users.setPasswordHash(amy.id, 'new');
     expect(users.passwordHashOf(amy.id)).toBe('new');
   });
 
   it('never returns the hash in a UserDTO', () => {
-    users.create({ username: 'amy', passwordHash: 'h', createdAt: T0 });
-    expect(Object.keys(users.list()[0])).toEqual(['id', 'username', 'disabled', 'createdAt']);
+    users.create({ username: 'amy', passwordHash: 'h', createdAt: T0, role: 'member' });
+    expect(Object.keys(users.list()[0])).toEqual([
+      'id',
+      'username',
+      'role',
+      'disabled',
+      'createdAt',
+    ]);
   });
 
   it('migration 007 adds the tables', () => {

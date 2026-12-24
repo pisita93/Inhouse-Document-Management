@@ -1,8 +1,13 @@
 import type { Request } from 'express';
 import { ApiError } from '../middleware/errorHandler.js';
 
-export interface AuthUser {
+/** Who is asking. Whatever returns or changes a document for a person needs one. */
+export interface Viewer {
   id: string;
+  isAdmin: boolean;
+}
+
+export interface AuthUser extends Viewer {
   username: string;
 }
 

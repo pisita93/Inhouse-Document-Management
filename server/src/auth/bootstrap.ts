@@ -44,6 +44,7 @@ async function createFirstAccount(
     username,
     passwordHash: await hashPassword(password),
     createdAt: now.toISOString(),
+    role: 'admin',
   });
   logger.info({ username }, 'created the first account');
   return username;
@@ -62,7 +63,7 @@ async function recoverAccount(
   const user = usersRepo.getByUsername(username);
   if (!user) throw new Error(`DMS_RECOVER_USERNAME "${username}" is not an existing account.`);
   usersRepo.setPasswordHash(user.id, await hashPassword(password));
-  usersRepo.setDisabled(user.id, null);
+  usersRepo.update(user.id, { role: 'admin', disabledAt: null });
   sessionsRepo.deleteForUser(user.id);
   logger.warn(
     { username },

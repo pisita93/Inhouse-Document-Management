@@ -325,6 +325,20 @@ describe('migrations', () => {
     });
   });
 
+  it('011 makes everyone who has an account an admin, and new accounts members', () => {
+    runMigrationsBefore('011');
+    const insert = db.prepare(
+      `INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, 'h', '2026-12-17')`,
+    );
+    insert.run('u-1', 'amy');
+    runMigrations(db);
+    insert.run('u-2', 'zed');
+    expect(db.prepare('SELECT username, role FROM users ORDER BY username').all()).toEqual([
+      { username: 'amy', role: 'admin' },
+      { username: 'zed', role: 'member' },
+    ]);
+  });
+
   describe('migration 009', () => {
     const DOC_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
     const EARLY_MORNING = '2026-12-21T23:30:00.000Z'; // 06:30 on the 22nd in Thailand

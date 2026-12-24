@@ -30,7 +30,12 @@ describe('sessionsRepo', () => {
     runMigrations(db);
     users = createUsersRepo(db);
     sessions = createSessionsRepo(db);
-    userId = users.create({ username: 'amy', passwordHash: 'h', createdAt: t0.toISOString() }).id;
+    userId = users.create({
+      username: 'amy',
+      passwordHash: 'h',
+      createdAt: t0.toISOString(),
+      role: 'member',
+    }).id;
   });
   afterEach(() => {
     db.close();
@@ -77,7 +82,7 @@ describe('sessionsRepo', () => {
 
   it("refuses a switched-off user's session", () => {
     const token = sessions.create(userId, t0);
-    users.setDisabled(userId, t0.toISOString());
+    users.update(userId, { disabledAt: t0.toISOString() });
     expect(sessions.resolve(token, at(1000))).toBeNull();
   });
 

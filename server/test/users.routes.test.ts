@@ -25,7 +25,11 @@ describe('users routes', () => {
     await addUser();
     const res = await request(env.app).get('/api/users');
     expect(res.status).toBe(200);
-    expect(res.body.map((u: { username: string }) => u.username)).toEqual(['pisit', 'tester']);
+    expect(res.body.map((u: { username: string }) => u.username)).toEqual([
+      'member',
+      'pisit',
+      'tester',
+    ]);
     expect(JSON.stringify(res.body).toLowerCase()).not.toContain('hash');
   });
 

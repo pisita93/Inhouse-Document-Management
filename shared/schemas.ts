@@ -267,9 +267,13 @@ export const UsernameSchema = z
   .max(40)
   .regex(/^[a-z0-9._-]+$/);
 export const PasswordSchema = z.string().min(8).max(200);
+/** An admin manages the app and sees everything; a member works with documents. */
+export const RoleSchema = z.enum(['admin', 'member']);
+export type Role = z.infer<typeof RoleSchema>;
 export const UserDTOSchema = z.object({
   id: z.string().uuid(),
   username: z.string(),
+  role: RoleSchema,
   disabled: z.boolean(),
   createdAt: z.string(),
 });
@@ -287,12 +291,20 @@ export const PasswordChangeSchema = z.object({
 });
 export type PasswordChange = z.infer<typeof PasswordChangeSchema>;
 
-export const UserCreateSchema = z.object({ username: UsernameSchema, password: PasswordSchema });
+export const UserCreateSchema = z.object({
+  username: UsernameSchema,
+  password: PasswordSchema,
+  role: RoleSchema.default('member'),
+});
 export type UserCreate = z.infer<typeof UserCreateSchema>;
 
 export const UserPatchSchema = z
-  .object({ disabled: z.boolean().optional(), password: PasswordSchema.optional() })
-  .refine((p) => p.disabled !== undefined || p.password !== undefined, 'nothing to change');
+  .object({
+    disabled: z.boolean().optional(),
+    password: PasswordSchema.optional(),
+    role: RoleSchema.optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'nothing to change');
 export type UserPatch = z.infer<typeof UserPatchSchema>;
 
 export const BackupErrorCodeSchema = z.enum([

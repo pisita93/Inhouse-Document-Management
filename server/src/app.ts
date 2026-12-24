@@ -15,6 +15,7 @@ import { zipRouter } from './routes/zip.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
 import { originCheck } from './auth/originCheck.js';
+import { requireAdmin } from './auth/requireAdmin.js';
 import { requireSession } from './auth/requireSession.js';
 import type { UsersRepo } from './db/usersRepo.js';
 import type { SessionsRepo } from './db/sessionsRepo.js';
@@ -70,6 +71,7 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/auth', authRouter({ usersRepo: deps.usersRepo, sessionsRepo: deps.sessionsRepo }));
   app.use(
     '/api/users',
+    requireAdmin(),
     usersRouter({ usersRepo: deps.usersRepo, sessionsRepo: deps.sessionsRepo }),
   );
   app.use('/api/documents', documentsRouter(deps));
@@ -79,6 +81,7 @@ export function buildApp(deps: AppDeps): Express {
   app.use('/api/document-types', documentTypesRouter({ repo: deps.documentTypesRepo }));
   app.use('/api/categories', categoriesRouter({ repo: deps.categoriesRepo }));
   app.use('/api/tags', tagsRouter({ repo: deps.tagsRepo }));
+  app.use('/api/maintenance', requireAdmin());
   app.use('/api/maintenance/backup', backupRouter({ backup: deps.backup }));
   app.use(
     '/api/maintenance',

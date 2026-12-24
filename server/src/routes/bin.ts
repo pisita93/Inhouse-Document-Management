@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAdmin } from '../auth/requireAdmin.js';
 import { deleteForever, type PurgeDeps } from '../bin/purge.js';
 import { ApiError } from '../middleware/errorHandler.js';
 
@@ -26,7 +27,7 @@ export function binRouter(deps: PurgeDeps): Router {
     }
   });
 
-  r.delete('/:id', async (req, res, next) => {
+  r.delete('/:id', requireAdmin(), async (req, res, next) => {
     try {
       if (!(await deleteForever(deps, req.params.id ?? ''))) throw notInBin();
       res.status(204).end();
