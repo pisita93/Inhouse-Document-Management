@@ -4,8 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(__dirname, '..');
 const THEME = 'styles/theme.css';
-/** Replaced by the side menu, which removes this exception. */
-const NOT_YET_RESTYLED = ['styles/shell.css'];
 
 const cssFiles = (readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => f.replace(/\\/g, '/'))
@@ -86,7 +84,7 @@ describe('style sheets', () => {
     expect(cssFiles.length).toBeGreaterThan(10);
   });
 
-  it.each(cssFiles.filter((f) => f !== THEME && !NOT_YET_RESTYLED.includes(f)))(
+  it.each(cssFiles.filter((f) => f !== THEME))(
     'colours are only written in theme.css: %s',
     (file) => {
       expect(read(file).match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi) ?? []).toEqual([]);

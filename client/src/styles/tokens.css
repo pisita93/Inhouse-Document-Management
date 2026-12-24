@@ -75,6 +75,7 @@
   --dms-touch: var(--control-lg); /* controls on a phone */
   --dms-side-w: var(--sidebar-width);
   --dms-nav-h: 56px;
+  --dms-bottom-bar: 0px; /* what the bottom bar covers; set in shell.css where there is one */
   --dms-content-max: var(--layout-max);
 
   --dms-z-sticky: var(--z-sticky);

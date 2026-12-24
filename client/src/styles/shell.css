@@ -1,133 +1,230 @@
-/* ---------- App bar ---------- */
+/* ---------- Menu ---------- */
 
-.app-bar {
-  background: var(--dms-ink);
-  color: #fff;
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--dms-side-w) minmax(0, 1fr);
 }
-.app-bar__inner {
-  max-width: var(--dms-content-max);
-  margin: 0 auto;
-  padding: 0 var(--dms-space-5);
-  height: 52px;
+.app-side {
+  position: sticky;
+  top: 0;
   display: flex;
-  align-items: center;
-  gap: var(--dms-space-5);
+  flex-direction: column;
+  height: 100vh;
+  background: var(--dms-surface);
+  border-right: 1px solid var(--dms-line);
 }
-.app-bar__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--dms-space-2);
-  color: #fff;
+.app-side__brand {
+  padding: var(--dms-space-4) var(--dms-space-5) var(--dms-space-3);
+  color: var(--dms-ink);
   font-weight: 600;
-}
-.app-bar__brand:hover {
   text-decoration: none;
 }
-.app-bar__mark {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linejoin: round;
-  opacity: 0.85;
-}
-.app-bar__nav {
-  display: flex;
-  align-items: stretch;
-  align-self: stretch;
-  gap: var(--dms-space-1);
-}
-.app-bar__link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--dms-space-3);
-  color: rgb(255 255 255 / 0.72);
-  font-weight: 500;
-}
-.app-bar__link:hover {
-  color: #fff;
-  text-decoration: none;
-}
-.app-bar__link.is-active {
-  color: #fff;
-}
-.app-bar__link.is-active::after {
-  content: '';
-  position: absolute;
-  left: var(--dms-space-3);
-  right: var(--dms-space-3);
-  bottom: 0;
-  height: 2px;
-  background: #fff;
-}
-.app-bar :focus-visible {
-  outline-color: #fff;
-}
-.app-bar__upload {
-  margin-left: auto;
-  background: #fff;
+.app-side__brand:hover {
   color: var(--dms-ink);
 }
-.app-bar__upload:hover {
-  background: #e9e7e2;
-}
-.app-bar__user {
-  max-width: 20ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgb(255 255 255 / 0.72);
-}
-.app-bar__signout {
-  flex-shrink: 0;
-  color: #fff;
-}
-.app-bar__signout:hover:not(:disabled) {
-  color: #fff;
-  background: rgb(255 255 255 / 0.12);
-}
-.app-bar__error {
-  border-radius: 0;
-  text-align: center;
+.app-side__error {
+  margin: 0 var(--dms-space-3) var(--dms-space-3);
 }
 
-@media (max-width: 599px) {
-  .app-bar__user {
+.app-nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-nav__items {
+  /* The menu scrolls by itself, so that the account below it stays in view. */
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 3px var(--dms-space-3) var(--dms-space-3);
+}
+.app-nav__more {
+  display: grid;
+  gap: 2px;
+}
+.app-nav__heading {
+  padding: var(--dms-space-4) var(--dms-space-3) var(--dms-space-1);
+  color: var(--dms-ink-faint);
+  font-size: var(--dms-text-xs);
+  font-weight: 500;
+  line-height: 20px;
+}
+.app-nav__item {
+  position: relative;
+}
+.app-nav__items .app-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px var(--dms-space-3);
+  border-radius: var(--dms-radius);
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-ui);
+  line-height: 24px;
+  text-decoration: none;
+}
+.app-nav__item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-nav__items .app-nav__item:hover {
+  background: var(--dms-surface-hover);
+  color: var(--dms-ink);
+}
+.app-nav__bin {
+  margin-top: var(--dms-space-3);
+}
+.app-nav__upload {
+  margin: 0 var(--dms-space-3) var(--dms-space-3);
+}
+
+.app-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dms-space-2);
+  padding: var(--dms-space-2) var(--dms-space-2) var(--dms-space-2) var(--dms-space-5);
+  border-top: 1px solid var(--dms-line);
+}
+.app-account__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dms-ink-soft);
+  font-size: var(--dms-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-account .dms-btn {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .app-nav .app-nav__item[aria-current] {
+    background: var(--dms-selected);
+    border-color: transparent;
+    color: var(--dms-ink);
+    font-weight: 600;
+  }
+  /* A short bar inside the item: a full line would bend round the corners. */
+  .app-nav__item[aria-current]::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 4px;
+    width: 3px;
+    border-radius: var(--dms-radius-full);
+    background: var(--dms-pointer);
+  }
+  @media (pointer: coarse) {
+    .app-nav__items .app-nav__item {
+      min-height: 44px;
+    }
+  }
+}
+
+/* On a phone and a small tablet: a line at the top and a bar at the bottom. */
+@media (max-width: 1023px) {
+  :root {
+    --dms-bottom-bar: calc(var(--dms-nav-h) + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(var(--dms-bottom-bar) + var(--dms-space-2));
+  }
+  .app-shell {
+    display: block;
+    padding: 0 env(safe-area-inset-right, 0px) var(--dms-bottom-bar) env(safe-area-inset-left, 0px);
+  }
+  .app-side {
+    position: static;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--dms-line);
+  }
+  .app-side__brand {
+    display: flex;
+    align-items: center;
+    min-height: var(--dms-touch);
+    padding: 0 var(--dms-space-5);
+  }
+  .app-side__error {
+    flex-basis: 100%;
+  }
+  .app-account {
+    min-width: 0;
+    padding: 0 var(--dms-space-3) 0 0;
+    border-top: 0;
+  }
+  .app-account .dms-btn {
+    min-height: var(--dms-touch);
+  }
+
+  .app-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--dms-z-sticky);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: var(--dms-bottom-bar);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+    background: var(--dms-surface);
+    border-top: 1px solid var(--dms-line);
+  }
+  .app-nav__items {
+    display: contents;
+  }
+  .app-nav__items .app-nav__more {
     display: none;
+  }
+  .app-nav__documents {
+    order: -1;
+  }
+  .app-nav .app-nav__item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 0;
+    margin: 4px 6px;
+    padding: 4px 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--dms-ink-soft);
+    font-size: var(--dms-text-xs);
+    font-weight: 500;
+    line-height: 18px;
+  }
+  .app-nav .app-nav__item.is-section {
+    background: var(--dms-selected);
+    color: var(--dms-ink);
+    font-weight: 600;
+  }
+  .app-nav__item.is-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 3px;
+    border-radius: var(--dms-radius-full);
+    background: var(--dms-pointer);
   }
 }
 @media (max-width: 767px) {
-  .app-bar__inner {
+  .app-side__brand {
     padding: 0 var(--dms-space-4);
-    gap: var(--dms-space-3);
   }
-  .app-bar__link {
-    padding: 0 var(--dms-space-2);
-  }
-  .app-bar__link.is-active::after {
-    left: var(--dms-space-2);
-    right: var(--dms-space-2);
+  .app-account {
+    padding-right: var(--dms-space-1);
   }
 }
-@media (max-width: 420px) {
-  /* Keeps Upload and Sign out inside a 360px screen. */
-  .app-bar__inner {
-    padding: 0 var(--dms-space-3);
-    gap: var(--dms-space-2);
-  }
-  .app-bar__link {
-    padding: 0 var(--dms-space-1);
-  }
-  .app-bar__link.is-active::after {
-    left: var(--dms-space-1);
-    right: var(--dms-space-1);
-  }
-  .app-bar__brand {
-    justify-content: center;
-    min-width: var(--dms-touch);
-    min-height: var(--dms-touch);
-    font-size: 0;
-    gap: 0;
+@media (max-width: 599px) {
+  .app-account__name {
+    display: none;
   }
 }
 

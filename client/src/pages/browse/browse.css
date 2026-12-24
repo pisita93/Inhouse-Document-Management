@@ -147,7 +147,7 @@
 
 .browse-selection {
   position: sticky;
-  bottom: var(--dms-space-3);
+  bottom: calc(var(--dms-bottom-bar) + var(--dms-space-3));
   z-index: var(--dms-z-sticky);
   display: flex;
   flex-wrap: wrap;
@@ -257,7 +257,7 @@
     border-bottom: 1px solid var(--dms-line);
   }
   .browse-table tbody tr:last-child {
-    border-bottom: 0;
+    border-bottom: var(--dms-bottom-bar);
   }
   .browse-table td {
     grid-column: 1 / -1;
@@ -296,7 +296,7 @@
     font-size: var(--dms-text-sm);
   }
   .browse-selection {
-    bottom: 0;
+    bottom: var(--dms-bottom-bar);
     margin-inline: calc(-1 * var(--dms-space-4));
     border-width: 1px 0 0;
     border-radius: 0;
