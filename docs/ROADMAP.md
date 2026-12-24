@@ -92,6 +92,10 @@ design standard, with a side menu, a bottom bar on the phone and a clearer page
 for documents and uploads
 ([plan](./superpowers/plans/2026-12-24-redesign.md), [rules](./design-system.md)).
 
+After the five: **fixes from an independent review** of all this, starting with the
+filter panel, which takes the focus away while you type
+([plan](./superpowers/plans/2026-12-24-review-fixes.md)).
+
 ## Backlog — Unscheduled
 
 - **Ask your documents.** Answers with links to their sources, from a model in LM
