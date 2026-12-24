@@ -88,6 +88,19 @@ describe('UploadPage', () => {
     expect(mockTypes.list).toHaveBeenCalled();
   });
 
+  it('has chosen the first type as soon as the types are there', async () => {
+    const chosenAtFirst: boolean[] = [];
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('option', { name: 'Invoice' })) {
+        chosenAtFirst.push(screen.queryByLabelText('Amount') !== null);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    await renderWithFile();
+    observer.disconnect();
+    expect(chosenAtFirst[0]).toBe(true);
+  });
+
   it('shows the financial trio when the selected type requires it', async () => {
     await renderWithFile();
     // invoice is first and requires financial → trio visible by default

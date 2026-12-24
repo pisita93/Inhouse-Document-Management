@@ -72,7 +72,7 @@ export function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [tagNames, setTagNames] = useState<string[]>([]);
-  const [form, setForm] = useState<UploadForm>({
+  const [typed, setForm] = useState<UploadForm>({
     documentName: '',
     type: '',
     categoryId: '',
@@ -82,6 +82,8 @@ export function UploadPage() {
     shortNote: '',
     note: '',
   });
+  /** What was typed, with the first type until another one is chosen. */
+  const form: UploadForm = { ...typed, type: typed.type || (types[0]?.id ?? '') };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,10 +116,6 @@ export function UploadPage() {
       .then((r) => setCategories(r.items))
       .catch((e) => setServerError(errorMessage(e)));
   }, []);
-
-  useEffect(() => {
-    if (!form.type && types.length > 0) setForm((s) => ({ ...s, type: types[0]!.id }));
-  }, [types, form.type]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
