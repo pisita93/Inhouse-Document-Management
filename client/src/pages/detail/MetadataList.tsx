@@ -22,7 +22,7 @@ export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProp
       {doc.invoiceDate != null && (
         <>
           <dt className="detail-key">Invoice date</dt>
-          <dd className="detail-key">{formatDate(doc.invoiceDate)}</dd>
+          <dd className="detail-key dms-mono">{formatDate(doc.invoiceDate)}</dd>
         </>
       )}
 
@@ -62,8 +62,13 @@ export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProp
         </>
       )}
 
-      <dt>Document date</dt>
-      <dd className="dms-mono">{formatDate(doc.documentDate)}</dd>
+      {/* The day of the upload, unless it was set to another one. */}
+      {formatDate(doc.documentDate) !== formatDate(doc.createdAt) && (
+        <>
+          <dt>Document date</dt>
+          <dd className="dms-mono">{formatDate(doc.documentDate)}</dd>
+        </>
+      )}
 
       <dt>File</dt>
       <dd>

@@ -233,6 +233,44 @@ test.describe('accessibility and layout', () => {
     expect(remove!.height).toBeGreaterThanOrEqual(44);
   });
 
+  for (const width of [375, 768, 1024]) {
+    test(`the long forms are accessible and fit ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const forms: Array<() => Promise<unknown>> = [
+        async () => {
+          await page.goto('/upload');
+          await page.setInputFiles('input[type=file]', SAMPLE);
+        },
+        async () => {
+          await page.goto(detailUrl);
+          await page.getByRole('button', { name: 'Edit' }).click();
+        },
+      ];
+      for (const open of forms) {
+        await open();
+        await expect(page.locator('.dms-form-actions')).toBeInViewport({ ratio: 1 });
+        // "Download" turns from black to cream; halfway its text has too little contrast.
+        await page.evaluate(() =>
+          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
+        );
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .exclude('iframe')
+          .analyze();
+        expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        // The end of the page comes out from under the bar.
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const note = (await page.getByLabel(/^Note/).boundingBox())!;
+        const bar = (await page.locator('.dms-form-actions').boundingBox())!;
+        expect(note.y + note.height).toBeLessThanOrEqual(bar.y);
+      }
+    });
+  }
+
   test('the page scanner is accessible and fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/upload');

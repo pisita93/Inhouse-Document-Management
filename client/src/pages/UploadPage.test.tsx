@@ -56,6 +56,14 @@ function attachFile(container: HTMLElement, name = 'doc.pdf') {
   return file;
 }
 
+/** The form with the details is there once there is a file. */
+async function renderWithFile(name?: string) {
+  const { container } = renderPage();
+  attachFile(container, name);
+  await screen.findByRole('option', { name: 'Contract' });
+  return container;
+}
+
 describe('UploadPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -66,60 +74,57 @@ describe('UploadPage', () => {
     mockTags.list.mockResolvedValue({ items: [] });
   });
 
+  it('shows the details only once there is a file', async () => {
+    const { container } = renderPage();
+    expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
+    attachFile(container);
+    expect(screen.getByRole('region', { name: 'Details' })).toBeTruthy();
+    await screen.findByRole('option', { name: 'Contract' });
+  });
+
   it('populates the type dropdown from documentTypesApi.list', async () => {
-    renderPage();
-    expect(await screen.findByRole('option', { name: 'Invoice' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Contract' })).toBeTruthy();
+    await renderWithFile();
+    expect(screen.getByRole('option', { name: 'Invoice' })).toBeTruthy();
     expect(mockTypes.list).toHaveBeenCalled();
   });
 
   it('shows the financial trio when the selected type requires it', async () => {
-    renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
+    await renderWithFile();
     // invoice is first and requires financial → trio visible by default
     expect(await screen.findByLabelText('Amount')).toBeTruthy();
   });
 
   it('hides the financial trio for a non-financial type', async () => {
-    renderPage();
-    const select = (await screen.findByLabelText('Type')) as HTMLSelectElement;
-    // Types load asynchronously; changing the value before the option exists is a no-op.
-    await screen.findByRole('option', { name: 'Contract' });
-    fireEvent.change(select, { target: { value: 'contract' } });
+    await renderWithFile();
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
     await waitFor(() => expect(screen.queryByLabelText('Amount')).toBeNull());
   });
 
   it('populates the category dropdown from categoriesApi.list', async () => {
-    renderPage();
+    await renderWithFile();
     expect(await screen.findByRole('option', { name: 'Finance' })).toBeTruthy();
     expect(mockCategories.list).toHaveBeenCalled();
   });
 
   it('renders the tag chip input', async () => {
-    renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
+    await renderWithFile();
     expect(screen.getByPlaceholderText('Add tag…')).toBeTruthy();
   });
 
   it('submits metadata with type, categoryId and tagNames', async () => {
     mockApi.upload.mockResolvedValue({ id: 'doc-1' } as never);
-    const { container } = renderPage();
-
-    const typeSelect = (await screen.findByLabelText('Type')) as HTMLSelectElement;
-    // Types load asynchronously; changing the value before the option exists is a no-op.
-    await screen.findByRole('option', { name: 'Contract' });
-    fireEvent.change(typeSelect, { target: { value: 'contract' } });
+    await renderWithFile();
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
 
     fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'My Contract' } });
 
+    await screen.findByRole('option', { name: 'Finance' });
     const categorySelect = screen.getByLabelText(/^Category/) as HTMLSelectElement;
     fireEvent.change(categorySelect, { target: { value: CATEGORY_ID } });
 
     const tagInput = screen.getByPlaceholderText('Add tag…');
     fireEvent.change(tagInput, { target: { value: 'q2' } });
     fireEvent.keyDown(tagInput, { key: 'Enter' });
-
-    attachFile(container);
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
 
@@ -135,9 +140,7 @@ describe('UploadPage', () => {
   });
 
   it('pre-fills the document name from the file name until the user edits it', async () => {
-    const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
-    attachFile(container, 'Q3 invoice.final.pdf');
+    const container = await renderWithFile('Q3 invoice.final.pdf');
     expect((screen.getByLabelText('Document name') as HTMLInputElement).value).toBe(
       'Q3 invoice.final',
     );
@@ -149,9 +152,7 @@ describe('UploadPage', () => {
   });
 
   it('rejects an amount that is not a number', async () => {
-    const { container } = renderPage();
-    await screen.findByLabelText('Amount');
-    attachFile(container);
+    const container = await renderWithFile();
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: 'abc' } });
     fireEvent.submit(container.querySelector('form')!);
     expect(await screen.findByText('Enter an amount like 1,250.00')).toBeTruthy();
@@ -160,9 +161,7 @@ describe('UploadPage', () => {
 
   it('sends grouped amounts as minor units and opens the new document', async () => {
     mockApi.upload.mockResolvedValue({ id: 'doc-9' } as never);
-    const { container } = renderPage();
-    await screen.findByLabelText('Amount');
-    attachFile(container);
+    await renderWithFile();
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1,250.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     await waitFor(() => expect(mockApi.upload).toHaveBeenCalled());
@@ -181,10 +180,8 @@ describe('UploadPage', () => {
         reject = rej;
       });
     });
-    const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
+    await renderWithFile();
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
-    attachFile(container);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     expect(await screen.findByText('50%')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
@@ -193,19 +190,15 @@ describe('UploadPage', () => {
 
   it('shows a readable server error', async () => {
     mockApi.upload.mockRejectedValue({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'x' });
-    const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
+    await renderWithFile();
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
-    attachFile(container);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/isn't supported/);
   });
 
   async function sendContract() {
-    const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Contract' });
+    await renderWithFile();
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'contract' } });
-    attachFile(container);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
   }
 
@@ -285,9 +278,9 @@ describe('UploadPage with several files', () => {
 
   async function choose(...names: string[]) {
     const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
     const files = names.map((n) => new File(['data'], n, { type: 'application/pdf' }));
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } });
+    await screen.findByRole('option', { name: 'Invoice' });
     return files;
   }
   const row = (name: string) => within(screen.getByRole('group', { name }));
@@ -565,12 +558,12 @@ describe('UploadPage with several files', () => {
   });
 
   it('uses a name, date and amount typed before the files were chosen', async () => {
-    const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
+    const container = await renderWithFile('wrong.pdf');
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'invoice' } });
     fireEvent.change(screen.getByLabelText('Document name'), { target: { value: 'Typed' } });
     fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-02-03' } });
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }));
     const pick = (...names: string[]) =>
       fireEvent.change(container.querySelector('input[type="file"]')!, {
         target: { files: names.map((n) => new File(['data'], n)) },
@@ -594,7 +587,6 @@ describe('UploadPage with several files', () => {
 
   it('does not add the same file twice', async () => {
     const { container } = renderPage();
-    await screen.findByRole('option', { name: 'Invoice' });
     const [a, b] = [new File(['data'], 'a.pdf'), new File(['data'], 'b.pdf')];
     const input = container.querySelector('input[type="file"]')!;
     fireEvent.change(input, { target: { files: [a, b] } });

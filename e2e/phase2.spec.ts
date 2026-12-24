@@ -103,6 +103,7 @@ test.describe('Phase 2 — tags, categories, document types', () => {
     await expect(row.getByRole('checkbox')).toHaveCount(0);
 
     await page.goto('/upload');
+    await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
     await page.getByLabel('Type').selectOption(typeId);
     await expect(page.getByLabel('Invoice Date')).toBeVisible();
     await expect(page.getByLabel('Amount')).toBeVisible();

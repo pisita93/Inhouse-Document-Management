@@ -37,18 +37,17 @@ test.describe('on a phone', () => {
 
   test('Upload is in view all the time, and never over the field in use', async ({ page }) => {
     await page.goto('/upload');
-    await expect(upload(page)).toBeInViewport({ ratio: 1 });
     await page.setInputFiles('input[type=file]', PDF);
     await expect(upload(page)).toBeInViewport({ ratio: 1 });
 
-    const actions = page.locator('.upload-form__actions');
+    const actions = page.locator('.dms-form-actions');
     await page.getByLabel('Document name').focus();
     for (let i = 0; i < 12; i += 1) {
       await page.keyboard.press('Tab');
       // Not :focus, which doesn't match while the calendar button of a date has the focus.
       const field = await page.evaluate(() => {
         const el = document.activeElement!;
-        const isButton = el.closest('.upload-form__actions') !== null;
+        const isButton = el.closest('.dms-form-actions') !== null;
         return { id: el.id, isButton, bottom: el.getBoundingClientRect().bottom };
       });
       if (field.isButton) return;

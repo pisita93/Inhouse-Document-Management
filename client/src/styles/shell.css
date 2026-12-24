@@ -268,6 +268,9 @@
     justify-content: flex-end;
     align-items: stretch;
   }
+  .dms-sheet__body {
+    flex: 1;
+  }
   .dms-sheet {
     width: 360px;
     max-height: none;

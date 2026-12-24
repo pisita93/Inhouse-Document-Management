@@ -452,6 +452,46 @@
   }
 }
 
+/* ---------- Buttons of a form ---------- */
+
+/* Always in view: at the bottom of the window while the card goes on below it. */
+.dms-form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--dms-z-sticky);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--dms-space-2);
+  margin: 0 calc(-1 * var(--dms-space-5)) calc(-1 * var(--dms-space-5));
+  padding: var(--dms-space-3) var(--dms-space-5);
+  background: var(--dms-surface);
+  border-top: 1px solid var(--dms-line);
+  border-radius: 0 0 var(--dms-radius-card) var(--dms-radius-card);
+}
+:root:has(.dms-form-actions) {
+  scroll-padding-bottom: calc(var(--dms-bottom-bar) + 88px);
+}
+@media (max-width: 1023px) {
+  /* The form is below the files or the preview, so a sticky bar would come into view too late. */
+  .dms-form-actions {
+    position: fixed;
+    inset: auto 0 var(--dms-bottom-bar);
+    margin: 0;
+    border-radius: 0;
+  }
+  .dms-page:has(.dms-form-actions) {
+    padding-bottom: 96px;
+  }
+}
+@media (max-width: 767px) {
+  .dms-form-actions {
+    padding-inline: var(--dms-space-4);
+  }
+  .dms-form-actions > * {
+    flex: 1;
+  }
+}
+
 /* ---------- Tabs ---------- */
 
 .dms-tabs {

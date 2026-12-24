@@ -4,6 +4,7 @@ import { Field } from '../../components/ui/Field.js';
 import { Button } from '../../components/ui/Button.js';
 import { TagChipInput } from '../../components/TagChipInput.js';
 import { errorMessage } from '../../lib/errors.js';
+import { showWholeField } from '../../lib/showWholeField.js';
 import { FinancialFields, formatAmountInput, parseAmount } from '../upload/FinancialFields.js';
 import {
   CURRENCIES,
@@ -84,7 +85,12 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
   }
 
   return (
-    <form className="detail-edit" onSubmit={onSubmit} aria-label="Edit details">
+    <form
+      className="detail-edit"
+      onSubmit={onSubmit}
+      onFocus={showWholeField}
+      aria-label="Edit details"
+    >
       <Field id="edit-document-name" label="Document name">
         <input
           ref={nameRef}
@@ -146,7 +152,7 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
         id="edit-short-note"
         label="Short note"
         optional
-        hint={`${shortNote.length} / ${SHORT_NOTE_MAX}`}
+        hint={`${shortNote.length} / ${SHORT_NOTE_MAX} · shown in the document list`}
       >
         <input
           className="dms-input"
@@ -171,7 +177,7 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
         </p>
       )}
 
-      <div className="detail-edit__actions">
+      <div className="dms-form-actions">
         <Button variant="outline" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>

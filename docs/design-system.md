@@ -43,6 +43,16 @@ The look comes from the owner's Personal Standard Design System. `client/src/sty
 | `--dms-radius-xs`, `-sm`, `--dms-radius`, `-card`, `-lg`    | Tags; badges; buttons and fields; cards; dialogs         |
 | `--dms-z-sticky`, `-dropdown`, `-modal`, `-top`             | The only layers there are                                |
 
+## Easy to use
+
+- **One step at a time.** Upload shows only the two ways to add a file. The details come once there is a file.
+- **The buttons of a long form are always in view:** `.dms-form-actions`, with `onFocus={showWholeField}` on the form so that they never cover the field in use.
+- **Nothing twice.** The filter panel leaves out the filters that the page shows beside its button.
+- **A file is shown by its letters** (`FileBadge`: PDF, XLS) wherever it is in a list. `FileTypeIcon` is for a large empty area only.
+- **Figures, dates and sizes are mono**, words are not, also in the same place ("None yet").
+- **A rule is told before it is broken:** as the hint of its field, not only as an error.
+- **A table of settings has `settings-table`:** on a phone a row becomes a name with its values below, and the row being edited gets the whole width.
+
 ## Different from the standard on purpose
 
 - Corners are rounder (6, 8, 10, 16 and 20 px), chosen by the owner for this app on 2026-12-24.

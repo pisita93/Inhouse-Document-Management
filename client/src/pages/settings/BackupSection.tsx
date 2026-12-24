@@ -11,7 +11,9 @@ function BackupDetails({ status }: { status: BackupStatusDTO }) {
     <>
       <dl className="dms-dl">
         <dt>Last backup</dt>
-        <dd className="dms-mono">{lastSuccessAt ? formatDateTime(lastSuccessAt) : 'None yet'}</dd>
+        <dd className={lastSuccessAt ? 'dms-mono' : undefined}>
+          {lastSuccessAt ? formatDateTime(lastSuccessAt) : 'None yet'}
+        </dd>
         {lastSuccessAt && (
           <>
             <dt>Contents</dt>

@@ -131,7 +131,10 @@ export function FilterPanel(props: FilterPanelProps) {
 
   return (
     <div className="browse-filters">
-      <MainFilters {...props} />
+      {/* Hidden where the filter bar has them already. */}
+      <div className="browse-filters__main">
+        <MainFilters {...props} />
+      </div>
 
       <Field id={id('short-note')} label="Short note" hint="Use * as a wildcard">
         <DebouncedInput

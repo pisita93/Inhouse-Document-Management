@@ -35,6 +35,9 @@
 .dms-table .is-actions .dms-btn + .dms-btn {
   margin-left: 2px;
 }
+.dms-table .is-actions .dms-btn:not(.dms-btn--icon) + .dms-btn {
+  margin-left: var(--dms-space-2);
+}
 
 .settings-type {
   display: grid;
@@ -148,7 +151,7 @@
   border: 0;
 }
 .settings-bin__name {
-  font-weight: 500;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -214,7 +217,6 @@
   .settings-table .settings-row--editing .is-actions {
     position: static;
     flex: 1 1 100%;
-    gap: var(--dms-space-2);
     padding-top: var(--dms-space-1);
   }
 }

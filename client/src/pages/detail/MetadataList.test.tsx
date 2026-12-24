@@ -39,6 +39,11 @@ describe('MetadataList', () => {
   });
 
   it('starts with the type without them', () => {
-    expect(terms()).toEqual(['Type', 'Category', 'Tags', 'Document date', 'File', 'Uploaded']);
+    expect(terms()).toEqual(['Type', 'Category', 'Tags', 'File', 'Uploaded']);
+  });
+
+  it('has the document date only when it is not the day of the upload', () => {
+    expect(terms({ documentDate: '2026-04-20' })).toContain('Document date');
+    expect(screen.getByText('20 Apr 2026')).toBeTruthy();
   });
 });

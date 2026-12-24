@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { CircleCheck, X } from 'lucide-react';
 import { Button, buttonClass } from '../../components/ui/Button.js';
 import { Field } from '../../components/ui/Field.js';
-import { FileTypeIcon } from '../../components/ui/FileTypeIcon.js';
+import { FileBadge } from '../../components/Thumbnail.js';
 import type { QueueItem, QueuePatch } from '../../hooks/useUploadQueue.js';
 import { formatBytes } from '../../lib/format.js';
 import type { FileDetails, FileErrors } from './details.js';
@@ -81,7 +81,7 @@ function RowHead({ item, onRemove }: { item: QueueItem; onRemove?: () => void })
   const { file, key } = item;
   return (
     <div className="upload-row__head">
-      <FileTypeIcon mimeType={file.type} size={18} />
+      <FileBadge mimeType={file.type} />
       <span className="upload-row__file">{file.name}</span>
       <span className="dms-muted dms-mono">{formatBytes(file.size)}</span>
       {onRemove && (

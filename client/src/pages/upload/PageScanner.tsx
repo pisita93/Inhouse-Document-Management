@@ -147,7 +147,7 @@ export function PageScanner({ scan, onPdf, onCancel }: PageScannerProps) {
           The PDF couldn&apos;t be made. Your pages are still here, so you can try again.
         </p>
       )}
-      <div className="upload-form__actions">
+      <div className="scanner__finish">
         <Button
           variant="outline"
           disabled={isMaking}

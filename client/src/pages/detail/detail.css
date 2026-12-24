@@ -68,11 +68,6 @@ dt.detail-key {
 .detail-edit .financial-fields__grid > :first-child {
   grid-column: 1 / -1;
 }
-.detail-edit__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--dms-space-2);
-}
 
 .history {
   margin: 0;
@@ -129,6 +124,11 @@ dt.detail-key {
   color: var(--dms-link-hover);
 }
 
+@media (min-width: 1024px) {
+  .detail-edit .dms-form-actions {
+    margin-bottom: calc(-1 * var(--dms-space-4)); /* the padding of its card */
+  }
+}
 @media (max-width: 1279px) {
   .detail-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -162,8 +162,8 @@ dt.detail-key {
   justify-items: start;
 }
 .replace-file__compare > svg {
+  width: 40px; /* in the middle of the badges */
   color: var(--dms-ink-soft);
-  margin-left: 1px;
 }
 .replace-file__line {
   display: grid;

@@ -142,7 +142,7 @@ function AccountRow({
           {disabled ? 'Switched off' : 'Active'}
         </span>
       </td>
-      <td role="cell" data-label="Created">
+      <td role="cell" className="dms-mono" data-label="Created">
         {formatDate(item.createdAt)}
       </td>
       <td role="cell" className="is-actions">
@@ -240,7 +240,7 @@ function isPasswordAllowed(password: string): boolean {
 /** A password being chosen; whoever submits it checks the length. */
 function NewPasswordField({ id, label, value, onChange }: PasswordFieldProps) {
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label} hint={PASSWORD_RULE}>
       <input
         className="dms-input"
         type="password"

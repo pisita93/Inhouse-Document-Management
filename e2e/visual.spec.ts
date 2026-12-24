@@ -124,6 +124,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       const routes: Array<[string, string]> = [
         ['browse', '/'],
         ['upload', '/upload'],
+        ['upload-file', '/upload'],
         ['detail', `/documents/${detailId}`],
         // Maintenance, not Document types: other specs leave custom types behind and
         // the test reset doesn't remove them, so that table differs between runs.
@@ -132,8 +133,13 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       for (const [name, url] of routes) {
         await page.goto(url);
         await page.waitForLoadState('networkidle');
-        // Today by default. Not masked: on a phone the mask would cover the buttons above it.
-        if (name === 'upload') await page.getByLabel('Invoice date').fill('2026-12-01');
+        if (name === 'upload-file') {
+          await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/sample.pdf'));
+          // Today by default. Not masked: on a phone the mask would cover the buttons above it.
+          await page.getByLabel('Invoice date').fill('2026-12-01');
+          await page.getByLabel('Invoice date').blur();
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
         await page.evaluate(() => document.fonts.ready);
         await expect(page).toHaveScreenshot(`${name}-${device}.png`, {
           fullPage: true,

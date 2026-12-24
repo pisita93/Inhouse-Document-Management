@@ -71,7 +71,7 @@ function DateAndAmount({ doc }: { doc: DocumentDTO }) {
     <p className="browse-table__last">
       <span>
         <Label>{doc.invoiceDate ? 'Invoice date' : 'Uploaded'}</Label>
-        <span>{formatDate(doc.invoiceDate ?? doc.documentDate)}</span>
+        <span className="browse-table__day">{formatDate(doc.invoiceDate ?? doc.documentDate)}</span>
       </span>
       {doc.amount != null && (
         <span className="dms-mono">
