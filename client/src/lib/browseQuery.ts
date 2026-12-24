@@ -33,6 +33,11 @@ export const EMPTY_FILTERS: BrowseFilters = {
 
 export const PAGE_SIZE = 20;
 
+/** The list with only this category, as linked from the menu. */
+export function categoryPath(id: string): string {
+  return `/?categoryId=${encodeURIComponent(id)}`;
+}
+
 type StringKey = Exclude<keyof BrowseFilters, 'tags' | 'tagMatch' | 'page'>;
 const STRING_KEYS: StringKey[] = [
   'q',

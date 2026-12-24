@@ -50,7 +50,8 @@
   margin-top: var(--dms-space-1);
 }
 
-.browse-filters-trigger {
+.browse-filters-trigger,
+.browse-strip {
   display: none;
 }
 
@@ -100,11 +101,25 @@
   list-style: none;
 }
 .browse-active__pill {
+  gap: var(--dms-space-1);
+  min-height: var(--dms-control-sm);
+  padding: 0 0 0 var(--dms-space-3);
+  border: 1px solid var(--dms-line-strong);
+  border-radius: var(--dms-radius-full);
   background: var(--dms-selected);
   color: var(--dms-ink);
+  font-size: var(--dms-text-sm);
+}
+.browse-active__pill .dms-tag__remove {
+  justify-content: center;
+  align-items: center;
+  width: calc(var(--dms-control-sm) - 2px);
+  height: calc(var(--dms-control-sm) - 2px);
+  margin: 0;
 }
 .browse-active__clear {
-  padding: 0;
+  min-height: var(--dms-control-sm);
+  padding: 0 var(--dms-space-2);
   border: 0;
   background: none;
   color: var(--dms-link);
@@ -222,6 +237,9 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+.browse-table__link > span {
+  display: block;
+}
 .browse-table__link:hover {
   color: var(--dms-ink);
   text-decoration: underline;
@@ -235,13 +253,19 @@
   font-size: var(--dms-text-xs);
   align-self: center;
 }
-.browse-table__note {
+.browse-table__summary {
+  position: relative;
   overflow: hidden;
   color: var(--dms-ink-faint);
   font-size: var(--dms-text-xs);
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.browse-table__summary-type,
+.browse-table__summary.has-no-note,
+.browse-table__last {
+  display: none;
 }
 .browse-table__type {
   display: grid;
@@ -272,8 +296,19 @@
 
 /* The short note has a column of its own only where there is room for it. */
 @media (min-width: 1280px) {
-  .browse-table__note {
+  .browse-table__summary,
+  .browse-selection__short {
     display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .browse-selection__long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 @media (min-width: 768px) and (max-width: 1279px) {
@@ -288,60 +323,135 @@
   .browse-filters-trigger {
     display: inline-flex;
   }
+  /* Scrolls sideways by itself, out to both edges of the screen. */
+  .browse-strip {
+    display: flex;
+    gap: var(--dms-space-2);
+    margin: var(--dms-space-2) calc(-1 * var(--dms-space-5)) calc(-1 * var(--dms-space-2));
+    padding: var(--dms-space-1) var(--dms-space-5) var(--dms-space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .browse-strip__item {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--dms-space-4);
+    border: 1px solid var(--dms-line-strong);
+    border-radius: var(--dms-radius-full);
+    background: var(--dms-surface);
+    color: var(--dms-ink-soft);
+    font-size: var(--dms-text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .browse-strip__item:hover {
+    background: var(--dms-surface-hover);
+    color: var(--dms-ink);
+  }
+  .browse-strip__item[aria-current] {
+    border-color: var(--dms-pointer);
+    background: var(--dms-selected);
+    color: var(--dms-ink);
+    font-weight: 600;
+  }
+}
+
+/* Keeps what gets the focus clear of the head of the table and of the bars at the bottom. */
+:root:has(.browse-table) {
+  scroll-padding: 52px 0 84px;
+}
+:root:has(.browse-selection) {
+  scroll-padding-bottom: calc(var(--dms-bottom-bar) + 84px);
 }
 
 @media (max-width: 767px) {
-  /* Of the header row, only the checkbox for the whole page is left. */
-  .browse-table__note,
-  .browse-table thead th:not(.browse-table__select) {
-    display: none;
+  .browse-active__pill {
+    min-height: var(--dms-touch);
   }
+  .browse-active__pill .dms-tag__remove {
+    width: 44px;
+    height: 44px;
+  }
+  .browse-active__clear {
+    min-height: 44px;
+  }
+  .browse-strip {
+    margin-inline: calc(-1 * var(--dms-space-4));
+    padding-inline: var(--dms-space-4);
+  }
+
+  /* A row is three lines beside the checkbox: name; type, category, note; date and amount. */
   .browse-table,
-  .browse-table thead,
-  .browse-table th,
-  .browse-table tbody,
-  .browse-table tr,
-  .browse-table td {
+  .browse-table :is(thead, tbody) {
     display: block;
   }
   .browse-table tr {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 4px var(--dms-space-3);
-    padding: var(--dms-space-3) var(--dms-space-4);
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: var(--dms-space-2) var(--dms-space-3) var(--dms-space-2) 0;
     border-bottom: 1px solid var(--dms-line);
   }
   .browse-table tbody tr:last-child {
     border-bottom: 0;
   }
-  .browse-table td {
-    grid-column: 1 / -1;
-    padding: 0;
+  .browse-table :is(th, td) {
+    display: none;
+    padding: var(--dms-space-1) 0;
     border: 0;
   }
-  .browse-table .browse-table__select {
+  .browse-table :is(th, td).browse-table__select {
+    display: block;
     width: auto;
+    padding: 0;
   }
+  .browse-table td.browse-table__name {
+    display: flex;
+    align-items: flex-start;
+  }
+  .browse-table__name-text {
+    flex: 1;
+  }
+  .browse-table__row.is-selected {
+    box-shadow: inset 3px 0 0 var(--dms-pointer);
+  }
+  .browse-table__row.is-selected td:first-child {
+    box-shadow: none;
+  }
+
+  /* Of the head, only the checkbox for the whole page is left to see. */
   .browse-table thead tr {
-    padding-block: 0;
+    position: relative;
+    display: block;
+    padding: 0;
     background: var(--dms-surface-sunk);
   }
-  .browse-table thead .browse-table__select {
-    grid-column: 1 / -1;
-    border: 0;
+  .browse-table th.browse-table__select {
+    position: static;
   }
-  .browse-table td.browse-table__select {
-    grid-column: 1;
+  .browse-table th.browse-table__name-head {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .browse-select {
-    min-width: 0;
+    min-width: 44px;
     min-height: var(--dms-touch);
-    justify-content: flex-start;
-    gap: var(--dms-space-3);
   }
   .browse-select input {
     width: 20px;
     height: 20px;
+  }
+  thead .browse-select {
+    justify-content: flex-start;
+    gap: var(--dms-space-3);
+    padding-left: var(--dms-space-3);
   }
   .browse-select__text {
     position: static;
@@ -350,48 +460,83 @@
     clip-path: none;
     font-size: var(--dms-text-sm);
   }
+
+  .browse-table__link {
+    /* 44 px to tap, while the line itself stays 26 px. */
+    display: block;
+    margin: -9px 0;
+    padding: 9px 0;
+    font-size: var(--dms-text-md);
+    line-height: 26px;
+  }
+  .browse-table__link > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .browse-table__tags {
+    display: none;
+  }
+  .browse-table__summary,
+  .browse-table__summary.has-no-note {
+    display: block;
+    color: var(--dms-ink-soft);
+    font-size: var(--dms-text-sm);
+    line-height: 22px;
+  }
+  .browse-table__summary-type {
+    display: inline;
+  }
+  .browse-table__last {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--dms-space-2);
+    color: var(--dms-ink-soft);
+    font-size: var(--dms-text-sm);
+    line-height: 22px;
+    white-space: nowrap;
+  }
+  .browse-table__last .dms-mono {
+    color: var(--dms-ink);
+    font-weight: 500;
+  }
+
+  /* Fixed: with "sticky" it would stand in the middle of the screen when the list is short. */
   .browse-selection {
-    bottom: var(--dms-bottom-bar);
-    margin-inline: calc(-1 * var(--dms-space-4));
+    position: fixed;
+    inset: auto 0 var(--dms-bottom-bar);
+    padding: var(--dms-space-1) var(--dms-space-4) var(--dms-space-2);
+    gap: 0;
     border-width: 1px 0 0;
-    border-radius: 0;
+    border-radius: var(--dms-radius-card) var(--dms-radius-card) 0 0;
+  }
+  .browse-selection__count,
+  .browse-selection__limit,
+  .browse-selection__actions {
+    flex: 1 1 100%;
   }
   .browse-selection__count {
-    flex: 1 1 100%;
     justify-content: space-between;
   }
   .browse-selection__actions {
-    flex: 1 1 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
   }
-  .browse-table td.browse-table__name {
-    grid-column: 2;
-    display: flex;
-    min-width: 0;
+  .browse-selection__actions .dms-btn {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 56px;
+    padding: 0;
+    font-size: var(--dms-text-xs);
+    line-height: 18px;
   }
-  .browse-table__link {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--dms-touch);
+  .browse-layout:has(.browse-selection) {
+    padding-bottom: 144px;
   }
-  .browse-table td[data-label] {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--dms-space-3);
-    font-size: var(--dms-text-sm);
-  }
-  /* After the [data-label] rule, which has the same specificity. */
-  .browse-table td.is-empty {
-    display: none;
-  }
-  .browse-table td[data-label]::before {
-    content: attr(data-label);
-    color: var(--dms-ink-soft);
-    font-family: var(--dms-font-sans);
-  }
-  .browse-table td.is-num {
-    text-align: right;
+  :root:has(.browse-selection) {
+    scroll-padding-bottom: calc(var(--dms-bottom-bar) + 144px);
   }
   .browse-sheet-done {
     width: 100%;

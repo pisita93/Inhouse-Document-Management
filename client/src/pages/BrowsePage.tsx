@@ -33,6 +33,7 @@ import { errorMessage } from '../lib/errors.js';
 import type { BulkResultDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BackupNotice } from './browse/BackupNotice.js';
 import { BulkDialog } from './browse/BulkDialogs.js';
+import { CategoryStrip } from './browse/CategoryStrip.js';
 import { FilterBar } from './browse/FilterBar.js';
 import { FilterPanel } from './browse/FilterPanel.js';
 import { DocumentTable } from './browse/DocumentTable.js';
@@ -175,6 +176,7 @@ export function BrowsePage() {
           value={filters.q}
           onCommit={(q) => update({ q })}
         />
+        <CategoryStrip categories={categories} categoryId={filters.categoryId} />
         <FilterBar idPrefix="filter" {...panelProps} onMore={() => setSheetOpen(true)} />
       </PageHeader>
 

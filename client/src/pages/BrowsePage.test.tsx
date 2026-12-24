@@ -210,14 +210,14 @@ describe('BrowsePage rows', () => {
     renderPage();
     expect(await screen.findByRole('link', { name: 'Doc One' })).toBeTruthy();
     expect(screen.getAllByText('Finance').length).toBeGreaterThan(0);
-    expect(screen.getByText('1,234.56 THB')).toBeTruthy();
+    expect(screen.getAllByText('1,234.56 THB').length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getAllByText('Tax Form').length).toBeGreaterThan(1));
   });
 
   it('opens the document when the row is clicked', async () => {
     mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
     renderPage();
-    fireEvent.click(await screen.findByText('—', { selector: 'td[data-label="Short note"]' }));
+    fireEvent.click(await screen.findByText('—', { selector: 'td.browse-table__wide' }));
     expect(await screen.findByText('detail page')).toBeTruthy();
   });
 

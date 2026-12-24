@@ -5,11 +5,11 @@ import { Button, buttonClass } from './ui/Button.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { APP_NAME } from '../hooks/useDocumentTitle.js';
 import { useNavCategories } from '../hooks/useNavCategories.js';
+import { categoryPath } from '../lib/browseQuery.js';
 import { errorMessage } from '../lib/errors.js';
 import type { CategoryDTO } from '../types.js';
 
 const RECYCLE_BIN = '/settings/recycle-bin';
-const categoryPath = (id: string) => `/?categoryId=${encodeURIComponent(id)}`;
 
 type Section = 'documents' | 'upload' | 'settings' | null;
 

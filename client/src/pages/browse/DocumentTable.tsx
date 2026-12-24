@@ -35,33 +35,90 @@ function SelectPage({ items, selection }: Pick<DocumentTableProps, 'items' | 'se
   );
 }
 
+const Label = ({ children }: { children: string }) => (
+  <span className="dms-visually-hidden">{children}: </span>
+);
+
+/** One line under the name: type, category and note on a phone, only the note in a narrow table. */
+function Summary({ doc, typeLabel }: { doc: DocumentDTO; typeLabel: string }) {
+  return (
+    <p className={`browse-table__summary${doc.shortNote ? '' : ' has-no-note'}`}>
+      <span className="browse-table__summary-type">
+        <Label>Type</Label>
+        <span>{typeLabel}</span>
+        {doc.category && (
+          <>
+            {' · '}
+            <Label>Category</Label>
+            <span>{doc.category.name}</span>
+          </>
+        )}
+        {doc.shortNote && ' · '}
+      </span>
+      {doc.shortNote && (
+        <>
+          <Label>Short note</Label>
+          <span>{doc.shortNote}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** The last line of a row on a phone. */
+function DateAndAmount({ doc }: { doc: DocumentDTO }) {
+  return (
+    <p className="browse-table__last">
+      <span>
+        <Label>{doc.invoiceDate ? 'Invoice date' : 'Uploaded'}</Label>
+        <span>{formatDate(doc.invoiceDate ?? doc.documentDate)}</span>
+      </span>
+      {doc.amount != null && (
+        <span className="dms-mono">
+          <Label>Amount</Label>
+          <span>{formatMoney(doc.amount, doc.currency)}</span>
+        </span>
+      )}
+    </p>
+  );
+}
+
 export function DocumentTable({ items, labelFor, busy, selection }: DocumentTableProps) {
   const navigate = useNavigate();
 
   return (
-    <table className="dms-table browse-table" aria-busy={busy || undefined}>
-      <thead>
-        <tr>
-          <th scope="col" className="browse-table__select">
+    // The roles are written out because a phone lays the rows out as a grid, and a browser then
+    // no longer reports a table by itself.
+    <table role="table" className="dms-table browse-table" aria-busy={busy || undefined}>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col" className="browse-table__select">
             <SelectPage items={items} selection={selection} />
           </th>
-          <th scope="col">Name</th>
-          <th scope="col">Type</th>
-          <th scope="col" className="browse-table__wide">
+          <th role="columnheader" scope="col" className="browse-table__name-head">
+            Name
+          </th>
+          <th role="columnheader" scope="col">
+            Type
+          </th>
+          <th role="columnheader" scope="col" className="browse-table__wide">
             Short note
           </th>
-          <th scope="col">Invoice date</th>
-          <th scope="col" className="browse-table__wide">
+          <th role="columnheader" scope="col">
+            Invoice date
+          </th>
+          <th role="columnheader" scope="col" className="browse-table__wide">
             Uploaded
           </th>
-          <th scope="col" className="is-num">
+          <th role="columnheader" scope="col" className="is-num">
             Amount
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {items.map((d) => (
           <tr
+            role="row"
             key={d.id}
             className={`browse-table__row${selection.chosen.has(d.id) ? ' is-selected' : ''}`}
             onClick={(e) => {
@@ -70,7 +127,7 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
               navigate(`/documents/${d.id}`);
             }}
           >
-            <td className="browse-table__select">
+            <td role="cell" className="browse-table__select">
               <label className="browse-select">
                 <input
                   type="checkbox"
@@ -81,13 +138,13 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                 />
               </label>
             </td>
-            <td className="browse-table__name">
+            <td role="cell" className="browse-table__name">
               <Thumbnail id={d.id} mimeType={d.mimeType} originalName={d.originalName} />
               <div className="browse-table__name-text">
                 <Link to={`/documents/${d.id}`} className="browse-table__link">
-                  {d.documentName}
+                  <span>{d.documentName}</span>
                 </Link>
-                {d.shortNote && <p className="browse-table__note">{d.shortNote}</p>}
+                <Summary doc={d} typeLabel={labelFor(d.type)} />
                 {d.tags.length > 0 && (
                   <div className="browse-table__tags">
                     {d.tags.slice(0, MAX_TAGS).map((t) => (
@@ -102,9 +159,10 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                     )}
                   </div>
                 )}
+                <DateAndAmount doc={d} />
               </div>
             </td>
-            <td data-label="Type">
+            <td role="cell">
               <div className="browse-table__type">
                 <TypeChip type={d.type} label={labelFor(d.type)} />
                 {d.category && (
@@ -114,25 +172,16 @@ export function DocumentTable({ items, labelFor, busy, selection }: DocumentTabl
                 )}
               </div>
             </td>
-            <td
-              data-label="Short note"
-              className={`browse-table__wide${d.shortNote ? '' : ' dms-muted is-empty'}`}
-            >
+            <td role="cell" className={`browse-table__wide${d.shortNote ? '' : ' dms-muted'}`}>
               {d.shortNote ?? '—'}
             </td>
-            <td
-              data-label="Invoice date"
-              className={`dms-mono browse-table__date${d.invoiceDate ? '' : ' is-empty'}`}
-            >
+            <td role="cell" className="dms-mono browse-table__date">
               {formatDate(d.invoiceDate)}
             </td>
-            <td data-label="Uploaded" className="dms-mono browse-table__date browse-table__wide">
+            <td role="cell" className="dms-mono browse-table__date browse-table__wide">
               {formatDate(d.documentDate)}
             </td>
-            <td
-              data-label="Amount"
-              className={`is-num dms-mono${d.amount == null ? ' is-empty' : ''}`}
-            >
+            <td role="cell" className="is-num dms-mono">
               {formatMoney(d.amount, d.currency)}
             </td>
           </tr>

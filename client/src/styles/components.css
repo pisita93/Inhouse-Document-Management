@@ -419,6 +419,10 @@
   list-style: none;
   font-size: var(--dms-text-sm);
 }
+.dms-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+}
 .dms-breadcrumb li {
   display: inline-flex;
   align-items: center;
@@ -436,6 +440,15 @@
   .dms-page-header__inner,
   .dms-page {
     padding: var(--dms-space-4);
+  }
+  .dms-page-header__titles {
+    flex-basis: 160px; /* one short button fits beside the title */
+  }
+  .dms-breadcrumb {
+    margin: calc(-1 * var(--dms-space-3)) 0;
+  }
+  .dms-breadcrumb a {
+    min-height: 44px;
   }
 }
 
