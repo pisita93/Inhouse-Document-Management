@@ -42,6 +42,12 @@ describe('MetadataList', () => {
     expect(terms()).toEqual(['Type', 'Category', 'Tags', 'File', 'Uploaded']);
   });
 
+  it('shows that the category is restricted', () => {
+    terms({ category: { id: 'c1', name: 'Payroll', isRestricted: true } });
+    expect(screen.getByText('Payroll')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Restricted' })).toBeTruthy();
+  });
+
   it('has the document date only when it is not the day of the upload', () => {
     expect(terms({ documentDate: '2026-04-20' })).toContain('Document date');
     expect(screen.getByText('20 Apr 2026')).toBeTruthy();

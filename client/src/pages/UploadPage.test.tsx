@@ -75,6 +75,15 @@ describe('UploadPage', () => {
     mockTags.list.mockResolvedValue({ items: [] });
   });
 
+  it('says which categories are restricted', async () => {
+    mockCategories.list.mockResolvedValue({
+      items: [{ ...FINANCE_CATEGORY, name: 'Payroll', isRestricted: true }],
+    });
+    const { container } = renderPage();
+    attachFile(container);
+    expect(await screen.findByRole('option', { name: 'Payroll (restricted)' })).toBeTruthy();
+  });
+
   it('shows the details only once there is a file', async () => {
     const { container } = renderPage();
     expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();

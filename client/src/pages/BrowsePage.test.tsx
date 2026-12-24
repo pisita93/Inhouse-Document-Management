@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { BackupStatusDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BrowsePage } from './BrowsePage.js';
@@ -172,6 +172,23 @@ it('does not look at the backup for a member, who can do nothing about it', asyn
   renderPage('/', TEST_MEMBER);
   await waitFor(() => expect(mockApi.list).toHaveBeenCalled());
   expect(mockBackupStatus).not.toHaveBeenCalled();
+});
+
+it('marks a restricted category in the list and in the filter', async () => {
+  const payroll = { id: CAT_ID, name: 'Payroll', isRestricted: true };
+  mockCategories.list.mockResolvedValue({ items: [{ ...FINANCE_CATEGORY, ...payroll }] });
+  mockApi.list.mockResolvedValue({ ...emptyList, items: [doc({ category: payroll })], total: 1 });
+  renderPage();
+  const row = (await screen.findByRole('link', { name: 'Doc One' })).closest('tr')!;
+  expect(within(row).getAllByRole('img', { name: 'Restricted' }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('option', { name: 'Payroll (restricted)' }).length).toBeGreaterThan(0);
+});
+
+it('names a filter for a category the person can not see "Category"', async () => {
+  mockCategories.list.mockResolvedValue({ items: [] });
+  renderPage(`/?categoryId=${CAT_ID}`);
+  expect(await screen.findByText('No documents match')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remove filter Category' })).toBeTruthy();
 });
 
 it('warns on the Documents page when the last backup failed', async () => {

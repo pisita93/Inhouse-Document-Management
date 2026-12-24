@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, FolderTree, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { categoriesApi } from '../../api.js';
+import { CategoryName } from '../../components/CategoryName.js';
 import { Button } from '../../components/ui/Button.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
 import { errorMessage } from '../../lib/errors.js';
 import type { CategoryDTO } from '../../types.js';
+import { CategoryAccess } from './CategoryAccess.js';
 import { IconAction, SettingsSection, StatusCell, nextSortOrder } from './common.js';
 
 const MESSAGES = { NAME_TAKEN: 'A category with this name already exists.' };
@@ -16,6 +18,7 @@ export function CategoriesTab() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [sharing, setSharing] = useState<CategoryDTO | null>(null);
   const [deleting, setDeleting] = useState<CategoryDTO | null>(null);
 
   const reload = useCallback(async () => {
@@ -100,11 +103,23 @@ export function CategoriesTab() {
                     }),
                   )
                 }
+                onAccess={() => setSharing(c)}
                 onDelete={() => setDeleting(c)}
               />
             ))}
           </tbody>
         </table>
+      )}
+
+      {sharing && (
+        <CategoryAccess
+          category={sharing}
+          onSaved={() => {
+            setSharing(null);
+            reload().catch((e) => setError(fail(e)));
+          }}
+          onClose={() => setSharing(null)}
+        />
       )}
 
       <ConfirmDialog
@@ -201,10 +216,11 @@ interface CategoryRowProps {
   item: CategoryDTO;
   onSave: (patch: CategoryInput) => Promise<boolean>;
   onToggle: () => void;
+  onAccess: () => void;
   onDelete: () => void;
 }
 
-function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
+function CategoryRow({ item, onSave, onToggle, onAccess, onDelete }: CategoryRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState<CategoryInput>({ name: item.name, sortOrder: item.sortOrder });
 
@@ -242,7 +258,9 @@ function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
 
   return (
     <tr role="row" className={item.disabledAt ? 'settings-row--disabled' : undefined}>
-      <td role="cell">{item.name}</td>
+      <td role="cell">
+        <CategoryName category={item} />
+      </td>
       <td role="cell" className="is-num dms-mono" data-label="Sort order">
         {item.sortOrder}
       </td>
@@ -254,6 +272,11 @@ function CategoryRow({ item, onSave, onToggle, onDelete }: CategoryRowProps) {
           icon={<Pencil size={15} aria-hidden />}
           label={`Edit ${item.name}`}
           onClick={() => setEditing(true)}
+        />
+        <IconAction
+          icon={<Users size={15} aria-hidden />}
+          label={`Who can see ${item.name}`}
+          onClick={onAccess}
         />
         <IconAction
           icon={item.disabledAt ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}

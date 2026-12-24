@@ -11,6 +11,7 @@ vi.mock('../../api.js', () => ({
     patch: vi.fn(),
     remove: vi.fn(),
   },
+  usersApi: { list: vi.fn(() => Promise.resolve([])) },
 }));
 
 const mockApi = vi.mocked(categoriesApi);
@@ -84,6 +85,33 @@ describe('CategoriesTab', () => {
     expect(mockApi.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete category' }));
     await waitFor(() => expect(mockApi.remove).toHaveBeenCalledWith('c1'));
+  });
+
+  it('marks a restricted category, and changes who can see it', async () => {
+    const restricted = { ...FINANCE, isRestricted: true, memberIds: [], documentCount: 0 };
+    mockApi.list
+      .mockResolvedValueOnce({ items: [{ ...FINANCE, memberIds: [], documentCount: 0 }] })
+      .mockResolvedValue({ items: [restricted] });
+    mockApi.patch.mockResolvedValue(restricted);
+    render(<CategoriesTab />);
+    const button = await screen.findByRole('button', { name: 'Who can see Finance' });
+    expect(screen.queryByRole('img', { name: 'Restricted' })).toBeNull();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('radio', { name: 'Only these people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('img', { name: 'Restricted' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mockApi.patch).toHaveBeenCalledWith('c1', { isRestricted: true, memberIds: [] });
+  });
+
+  it('says what to do before a restricted category can be deleted', async () => {
+    mockApi.remove.mockRejectedValue({ code: 'CATEGORY_IN_USE', message: 'x' });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Finance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete category' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Move its documents to another category first, also those in the recycle bin.',
+    );
   });
 
   it('explains a duplicate name in words, not an error code', async () => {

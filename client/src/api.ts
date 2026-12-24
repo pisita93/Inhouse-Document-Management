@@ -205,6 +205,8 @@ interface CategoryPatchInput {
   name?: string;
   sortOrder?: number;
   disabledAt?: string | null;
+  isRestricted?: boolean;
+  memberIds?: string[];
 }
 
 export const categoriesApi = {

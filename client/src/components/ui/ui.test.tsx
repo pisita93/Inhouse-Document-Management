@@ -197,6 +197,19 @@ describe('ConfirmDialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('counts a group of radio buttons as one stop, at the chosen one', () => {
+    render(
+      <ConfirmDialog open title="Who?" confirmLabel="Save" onConfirm={vi.fn()} onCancel={vi.fn()}>
+        <input type="radio" name="who" aria-label="All" readOnly checked={false} />
+        <input type="radio" name="who" aria-label="Some" readOnly checked />
+      </ConfirmDialog>,
+    );
+    const some = screen.getByRole('radio', { name: 'Some' });
+    expect(document.activeElement).toBe(some);
+    fireEvent.keyDown(some, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
+  });
+
   it('ignores Escape while busy', () => {
     render(<Harness busy />);
     fireEvent.click(screen.getByText('Open'));

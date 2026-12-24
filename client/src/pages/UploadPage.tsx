@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { RefreshCw, ScanLine } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
+import { CategoryOptions } from '../components/CategoryName.js';
 import { Dropzone } from '../components/Dropzone.js';
 import { TagChipInput } from '../components/TagChipInput.js';
 import { FileBadge } from '../components/Thumbnail.js';
@@ -440,11 +441,7 @@ export function UploadPage() {
                     onChange={(e) => update('categoryId', e.target.value)}
                   >
                     <option value="">None</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                    <CategoryOptions categories={categories} />
                   </select>
                 </Field>
               </div>

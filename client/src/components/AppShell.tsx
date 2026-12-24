@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FileText, LogOut, Settings, Trash2, Upload, type LucideIcon } from 'lucide-react';
+import { CategoryName } from './CategoryName.js';
 import { Button, buttonClass } from './ui/Button.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { APP_NAME } from '../hooks/useDocumentTitle.js';
@@ -33,7 +34,7 @@ function currentItem(pathname: string, search: string, categories: CategoryDTO[]
 interface NavItemProps {
   to: string;
   current: string | null;
-  label: string;
+  label: ReactNode;
   icon?: LucideIcon;
   /** True while the page belongs to this item of the bottom bar, which has only three. */
   isSection?: boolean;
@@ -87,7 +88,12 @@ function MainNav() {
               Categories
             </p>
             {categories.map((c) => (
-              <NavItem key={c.id} to={categoryPath(c.id)} current={current} label={c.name} />
+              <NavItem
+                key={c.id}
+                to={categoryPath(c.id)}
+                current={current}
+                label={<CategoryName category={c} />}
+              />
             ))}
           </div>
         )}

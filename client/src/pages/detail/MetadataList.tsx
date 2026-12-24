@@ -1,3 +1,4 @@
+import { CategoryName } from '../../components/CategoryName.js';
 import { TypeChip } from '../../components/TypeChip.js';
 import { fileKindLabel } from '../../components/ui/FileTypeIcon.js';
 import { formatBytes, formatDate, formatDateTime, formatMoney } from '../../lib/format.js';
@@ -32,7 +33,9 @@ export function MetadataList({ doc, typeLabel, versionNo = 1 }: MetadataListProp
       </dd>
 
       <dt>Category</dt>
-      <dd className={doc.category ? undefined : 'dms-muted'}>{doc.category?.name ?? 'None'}</dd>
+      <dd className={doc.category ? undefined : 'dms-muted'}>
+        {doc.category ? <CategoryName category={doc.category} /> : 'None'}
+      </dd>
 
       <dt>Tags</dt>
       <dd>

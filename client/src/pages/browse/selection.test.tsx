@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { DocumentDTO } from '../../types.js';
+import type { CategoryDTO, DocumentDTO } from '../../types.js';
 import { BrowsePage } from '../BrowsePage.js';
 import {
   api,
@@ -179,6 +179,49 @@ describe('changing the selected documents', () => {
     expect(list).toHaveBeenCalledTimes(1);
     expect(bar()).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('status'));
+  });
+
+  describe('from a restricted category', () => {
+    const WARNING =
+      'Everyone will be able to see the documents that are restricted now, with their history and old versions.';
+    const PAYROLL = { id: 'pay', name: 'Payroll', isRestricted: true };
+
+    async function ask(...names: string[]) {
+      stored = [{ ...doc(1), category: PAYROLL }, doc(2)];
+      vi.mocked(categoriesApi.list).mockResolvedValue({
+        items: [{ id: CAT_ID, name: 'Finance', isRestricted: false }, PAYROLL] as CategoryDTO[],
+      });
+      await open();
+      await select(...names);
+      click('Set category');
+      return dialog().getByLabelText<HTMLSelectElement>('Category');
+    }
+
+    it('says so when a document would become visible to everyone', async () => {
+      const field = await ask('Doc 1', 'Doc 2');
+      expect([...field.options].map((o) => o.text)).toEqual([
+        'Choose…',
+        'Finance',
+        'Payroll (restricted)',
+        'No category',
+      ]);
+      expect(dialog().queryByText(WARNING)).toBeNull();
+      for (const [value, isShown] of [
+        [CAT_ID, true],
+        ['pay', false],
+        ['none', true],
+      ] as const) {
+        fireEvent.change(field, { target: { value } });
+        expect(dialog().queryByText(WARNING) !== null, value).toBe(isShown);
+      }
+      expect(field.getAttribute('aria-describedby')).toBe(dialog().getByText(WARNING).id);
+    });
+
+    it('says nothing when none of them is restricted', async () => {
+      const field = await ask('Doc 2');
+      fireEvent.change(field, { target: { value: CAT_ID } });
+      expect(dialog().queryByText(WARNING)).toBeNull();
+    });
   });
 
   it('can take the category away', async () => {

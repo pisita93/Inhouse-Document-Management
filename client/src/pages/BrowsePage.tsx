@@ -312,6 +312,7 @@ export function BrowsePage() {
           kind={asking}
           ids={[...selection.chosen.keys()]}
           categories={categories}
+          hasRestricted={selection.hasRestricted}
           onDone={(result) => onChanged(asking, result)}
           onClose={() => setAsking(null)}
         />

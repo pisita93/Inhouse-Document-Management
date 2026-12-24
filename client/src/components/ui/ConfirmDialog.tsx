@@ -19,6 +19,9 @@ const FIELD =
   'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 const FOCUSABLE = `button:not([disabled]):not([hidden]), [href], ${FIELD}, [tabindex]:not([tabindex="-1"])`;
 
+/** The keyboard stops only at the chosen one of a group of radio buttons. */
+const isStop = (el: Element) => !el.matches('[type="radio"]') || el.matches(':checked');
+
 /**
  * Modal confirmation. Focus starts on the first field, or on Cancel (the safe
  * choice) when there is none. It stays inside while busy, Tab is trapped, Esc
@@ -43,7 +46,8 @@ export function ConfirmDialog({
   const wasBusyRef = useRef(false);
 
   const focusStart = useCallback(() => {
-    const field = panelRef.current?.querySelector<HTMLElement>(FIELD);
+    const fields = panelRef.current?.querySelectorAll<HTMLElement>(FIELD) ?? [];
+    const field = Array.from(fields).find(isStop);
     (field ?? cancelRef.current)?.focus();
   }, []);
 
@@ -78,7 +82,9 @@ export function ConfirmDialog({
       return;
     }
     if (e.key !== 'Tab' || !panelRef.current) return;
-    const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      isStop,
+    );
     if (nodes.length === 0) {
       e.preventDefault();
       return;

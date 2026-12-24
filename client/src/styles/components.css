@@ -150,6 +150,12 @@
   overflow-wrap: anywhere; /* it may contain a file name */
 }
 
+/* The lock after the name of a restricted category. */
+.dms-lock {
+  vertical-align: -1px;
+  color: var(--dms-ink-soft);
+}
+
 .dms-fieldset {
   margin: 0;
   padding: var(--dms-space-3) var(--dms-space-4) var(--dms-space-4);

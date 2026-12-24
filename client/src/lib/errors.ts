@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: 'Only admins can do this.',
   LAST_ADMIN: 'There must be at least one admin.',
   UNKNOWN_OR_DISABLED_CATEGORY: "This category can't be used any more. Choose another one.",
+  CATEGORY_IN_USE: 'Move its documents to another category first, also those in the recycle bin.',
   FORBIDDEN_ORIGIN: 'This request came from another site and was blocked.',
 };
 
