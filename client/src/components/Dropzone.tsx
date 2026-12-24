@@ -3,6 +3,8 @@ import { Upload } from 'lucide-react';
 import { ACCEPT_ATTRIBUTE, chooseFiles, MAX_FILES } from '../lib/acceptedFiles.js';
 import './dropzone.css';
 
+const FORMATS = 'PDF, Word, Excel, PowerPoint, images, text, audio or video · up to 4 GB';
+
 interface DropzoneProps {
   /** The accepted files, and a message about any that were left out (also shown here). */
   onFiles: (files: File[], leftOut: string | null) => void;
@@ -63,13 +65,20 @@ export function Dropzone({
         }}
       >
         <Upload size={24} strokeWidth={1.75} aria-hidden className="dropzone__icon" />
-        <span className="dropzone__title">
+        <span className="dropzone__title dropzone__title--drag">
           {multiple ? 'Drag & drop files here, or browse' : 'Drag & drop a file here, or browse'}
         </span>
+        <span className="dropzone__title dropzone__title--choose">
+          {multiple ? 'Choose files' : 'Choose a file'}
+        </span>
         <span id={`${inputId}-hint`} className="dropzone__hint">
-          PDF, Word, Excel, PowerPoint, images, text, audio or video · up to 4 GB
+          {FORMATS}
         </span>
       </button>
+      {/* On a phone the tile is too narrow for this line, so it stands below it. */}
+      <p className="dropzone__hint dropzone__hint--below" aria-hidden>
+        {FORMATS}
+      </p>
       <input
         ref={inputRef}
         id={inputId}

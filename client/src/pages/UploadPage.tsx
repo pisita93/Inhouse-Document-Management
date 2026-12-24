@@ -1,16 +1,23 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { RefreshCw, ScanLine } from 'lucide-react';
 import { api, categoriesApi } from '../api.js';
 import { Dropzone } from '../components/Dropzone.js';
 import { TagChipInput } from '../components/TagChipInput.js';
+import { FileBadge } from '../components/Thumbnail.js';
 import { UploadProgress } from '../components/UploadProgress.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { PageHeader } from '../components/ui/PageHeader.js';
 import { Field } from '../components/ui/Field.js';
 import { Button, buttonClass } from '../components/ui/Button.js';
-import { FileTypeIcon } from '../components/ui/FileTypeIcon.js';
 import { useDocumentTypes } from '../hooks/useDocumentTypes.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useLeaveGuard } from '../hooks/useLeaveGuard.js';
@@ -52,6 +59,11 @@ const omit = (errors: FileErrors, fields: Array<keyof FileDetails>): FileErrors 
   Object.fromEntries(
     Object.entries(errors).filter(([f]) => !fields.includes(f as keyof FileDetails)),
   );
+
+/** A browser is content when part of a field shows, but on a phone the buttons cover the rest. */
+function showWholeField({ target }: FocusEvent<HTMLElement>): void {
+  if (target.matches('input, select, textarea')) target.scrollIntoView?.({ block: 'nearest' });
+}
 
 interface UploadForm {
   documentName: string;
@@ -122,6 +134,9 @@ export function UploadPage() {
 
   const showFinancials = types.find((t) => t.id === form.type)?.requiresFinancial ?? false;
 
+  /** Until there is a file, choosing one is all there is to do, so that comes first. */
+  const isStart = !isBatch && !file && !isScanning;
+  const layout = isBatch ? ' upload-layout--list' : isStart ? ' upload-layout--start' : '';
   const isAllDone = isBatch && queue.items.every((i) => i.state.kind === 'done');
   /** Without errors in fields that this type doesn't have. */
   const shownErrors: Record<string, FileErrors> = showFinancials
@@ -318,9 +333,10 @@ export function UploadPage() {
       <PageHeader title="Upload document" breadcrumb={[{ label: 'Documents', to: '/' }]} />
       <form
         ref={formRef}
-        className={`dms-page upload-layout${isBatch ? ' upload-layout--list' : ''}`}
+        className={`dms-page upload-layout${layout}`}
         onSubmit={onSubmit}
         onKeyDown={onKeyDown}
+        onFocus={showWholeField}
       >
         <section className="upload-file" aria-label={isBatch ? 'Files' : 'File'}>
           {isBatch && (
@@ -337,7 +353,7 @@ export function UploadPage() {
           )}
           {file ? (
             <div className="dms-card upload-file__selected">
-              <FileTypeIcon mimeType={file.type} size={28} />
+              <FileBadge mimeType={file.type} />
               <div className="upload-file__meta">
                 <p className="upload-file__name">{file.name}</p>
                 <p className="dms-muted dms-mono">{formatBytes(file.size)}</p>
@@ -355,7 +371,7 @@ export function UploadPage() {
             <PageScanner scan={scan} onPdf={takeScan} onCancel={closeScanner} />
           ) : (
             canAddFiles && (
-              <>
+              <div className="upload-tiles">
                 <Dropzone
                   id={DROPZONE_ID}
                   multiple
@@ -363,15 +379,20 @@ export function UploadPage() {
                   chosen={queue.items.map((i) => i.file)}
                   onFiles={chooseFiles}
                 />
-                <Button
+                <button
+                  type="button"
                   id={SCAN_ID}
-                  className="upload-file__scan"
-                  icon={<ScanLine size={16} aria-hidden />}
+                  className="upload-tiles__scan"
+                  aria-describedby={`${SCAN_ID}-hint`}
                   onClick={openScanner}
                 >
-                  Scan pages
-                </Button>
-              </>
+                  <ScanLine size={24} strokeWidth={1.75} aria-hidden className="dropzone__icon" />
+                  <span className="upload-tiles__name">Scan pages</span>
+                  <span id={`${SCAN_ID}-hint`} className="upload-tiles__hint" aria-hidden>
+                    Take photos and make a PDF
+                  </span>
+                </button>
+              </div>
             )
           )}
           {submitting && file && (
