@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, request, type Page } from '@playwright/test';
 
 export const test = base.extend({
@@ -13,6 +14,26 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+/** What axe finds at WCAG A/AA, once colours have stopped changing: halfway, contrast is too low. */
+export async function analyze(page: Page, within = 'html') {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity) // a spinner never ends
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
+  return (
+    new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .include(within)
+      // The embedded PDF viewer is the browser's own UI, not ours.
+      .exclude('iframe')
+      .analyze()
+  );
+}
 
 /** The sample PDF with a comment added: a file of its own, so it isn't refused as a duplicate. */
 export function samplePdf(comment: string): { name: string; mimeType: string; buffer: Buffer } {

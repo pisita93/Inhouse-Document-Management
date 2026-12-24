@@ -45,7 +45,7 @@ const DOCS: SeedDoc[] = [
   { documentName: 'ใบเสนอราคา งานซ่อมหลังคา', type: 'quotation', tagNames: ['repairs'] },
 ];
 
-/** The test reset clears documents but not categories, so reuse one left by an earlier run. */
+/** Makes a category, or finds it when the test is tried again. */
 async function findOrCreateCategory(api: APIRequestContext, name: string): Promise<{ id: string }> {
   const { items } = (await (await api.get('/api/categories?includeDisabled=true')).json()) as {
     items: Array<{ id: string; name: string }>;

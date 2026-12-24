@@ -8,7 +8,6 @@ const PNG = path.resolve('e2e/fixtures/sample.png');
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-/** The test reset keeps categories, so a test removes its own. */
 async function addCategory(page: Page, name: string): Promise<string> {
   const res = await page.request.post('/api/categories', { data: { name } });
   expect(res.ok(), await res.text()).toBe(true);

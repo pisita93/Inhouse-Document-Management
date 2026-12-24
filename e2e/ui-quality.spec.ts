@@ -1,5 +1,4 @@
-import { test, expect, takePhoto } from './test-helpers';
-import AxeBuilder from '@axe-core/playwright';
+import { analyze, test, expect, takePhoto } from './test-helpers';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -179,11 +178,7 @@ test.describe('accessibility and layout', () => {
     for (const [name, url] of routes()) {
       await page.goto(url!);
       await page.waitForLoadState('networkidle');
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        // The embedded PDF viewer is the browser's own UI, not ours.
-        .exclude('iframe')
-        .analyze();
+      const results = await analyze(page);
       const summary = results.violations.map(
         (v) => `${name}: ${v.id} (${v.nodes.length}) ${v.help}`,
       );
@@ -221,9 +216,7 @@ test.describe('accessibility and layout', () => {
     await page.getByRole('button', { name: 'Upload 2 files' }).click();
     await expect(page.getByText('Some files need more details.')).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -249,14 +242,7 @@ test.describe('accessibility and layout', () => {
       for (const open of forms) {
         await open();
         await expect(page.locator('.dms-form-actions')).toBeInViewport({ ratio: 1 });
-        // "Download" turns from black to cream; halfway its text has too little contrast.
-        await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
-        );
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .exclude('iframe')
-          .analyze();
+        const results = await analyze(page);
         expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -283,9 +269,7 @@ test.describe('accessibility and layout', () => {
     ]);
     await expect(page.getByText('2 pages', { exact: true })).toBeVisible();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -319,9 +303,7 @@ test.describe('accessibility and layout', () => {
     const card = (await page.locator('.sign-in__card').boundingBox())!;
     expect(appName.y + appName.height).toBeLessThanOrEqual(card.y);
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

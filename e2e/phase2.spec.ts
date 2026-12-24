@@ -1,7 +1,7 @@
 import { test, expect, samplePdf } from './test-helpers';
 import path from 'node:path';
 
-// The /api/test/reset endpoint only clears the documents table — categories, tags,
+// The /api/test/reset endpoint clears the documents and categories — tags
 // and document_types persist within a Playwright run. Each test therefore stamps
 // its own unique names so it does not collide with leftovers from earlier tests.
 function stamp(): string {

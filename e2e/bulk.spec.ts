@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, samplePdf } from './test-helpers';
+import { analyze, test, expect, samplePdf } from './test-helpers';
 import { readZip } from '../server/test/readZip';
 
 async function store(page: Page, names: string[]): Promise<void> {
@@ -24,7 +23,7 @@ const bar = (page: Page): Locator => page.getByRole('region', { name: 'Selected 
 test('several documents on two pages are changed, downloaded, deleted and restored', async ({
   page,
 }) => {
-  await page.request.post('/api/categories', { data: { name: 'Bulk category' } }); // stays between tests
+  await page.request.post('/api/categories', { data: { name: 'Bulk category' } });
   await store(page, numbered(21)); // the newest is first, so Doc 01 is on page 2
   await page.goto('/');
   await box(page, 'Doc 21').check();
@@ -111,9 +110,7 @@ test('the selection bar fits a phone, is accessible and covers no document', asy
     expect(size!.height, name).toBeGreaterThanOrEqual(44);
   }
   const check = async () => {
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+    const results = await analyze(page);
     expect(results.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.help}`)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

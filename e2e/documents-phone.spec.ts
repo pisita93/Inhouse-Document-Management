@@ -13,7 +13,6 @@ async function add(page: Page, documentName: string, meta: object = {}): Promise
   expect(res.ok(), await res.text()).toBe(true);
 }
 
-/** The test reset keeps categories, so they are removed after the test. */
 async function withCategories(
   page: Page,
   names: string[],
