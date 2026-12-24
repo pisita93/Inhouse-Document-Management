@@ -66,7 +66,11 @@ export function BrowsePage() {
 
   const { all: types, labelFor } = useDocumentTypes();
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
-  const [tags, setTags] = useState<TagDTO[] | null>(null);
+  /** Loaded for the tags in the filter, and again when that has one that isn't among them. */
+  const [tags, setTags] = useState<{ items: TagDTO[]; loadedFor: string }>({
+    items: [],
+    loadedFor: '',
+  });
   const [list, setList] = useState<ListState>({ items: [], total: 0, loaded: false });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,10 +89,6 @@ export function BrowsePage() {
       .list()
       .then((r) => setCategories(r.items))
       .catch(() => setCategories([]));
-    tagsApi
-      .list()
-      .then((r) => setTags(r.items))
-      .catch(() => setTags([]));
   }, []);
 
   // The button that asked for the change may be gone, and the message can be out of view.
@@ -96,8 +96,23 @@ export function BrowsePage() {
     if (lastNotice) noticeRef.current?.focus();
   }, [lastNotice]);
 
-  const tagIdByName = useMemo(() => new Map((tags ?? []).map((t) => [t.name, t.id])), [tags]);
-  const waitingForTags = filters.tags.length > 0 && tags === null;
+  const tagIdByName = useMemo(() => new Map(tags.items.map((t) => [t.name, t.id])), [tags]);
+  const tagKey = filters.tags.join('\n');
+  const waitingForTags =
+    tags.loadedFor !== tagKey && filters.tags.some((name) => !tagIdByName.has(name));
+
+  useEffect(() => {
+    if (!waitingForTags) return;
+    let cancelled = false;
+    setError(null);
+    tagsApi
+      .list()
+      .then(({ items }) => !cancelled && setTags({ items, loadedFor: tagKey }))
+      .catch((e) => !cancelled && setError(errorMessage(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [waitingForTags, tagKey]);
 
   useEffect(() => {
     if (waitingForTags) return;
@@ -143,13 +158,6 @@ export function BrowsePage() {
     });
     selection.keepOnly(result.skipped.filter((s) => s.reason !== 'GONE').map((s) => s.id));
     setReloads((n) => n + 1);
-    if (kind === 'addTags') {
-      // New tags can be used as a filter at once.
-      tagsApi
-        .list()
-        .then((r) => setTags(r.items))
-        .catch(() => undefined);
-    }
   }
 
   const activeCount = countActiveFilters(filters);

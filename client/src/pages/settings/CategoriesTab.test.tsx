@@ -89,19 +89,42 @@ describe('CategoriesTab', () => {
 
   it('marks a restricted category, and changes who can see it', async () => {
     const restricted = { ...FINANCE, isRestricted: true, memberIds: [], documentCount: 0 };
+    const open = { items: [{ ...FINANCE, memberIds: [], documentCount: 0 }] };
     mockApi.list
-      .mockResolvedValueOnce({ items: [{ ...FINANCE, memberIds: [], documentCount: 0 }] })
+      .mockResolvedValueOnce(open)
+      .mockResolvedValueOnce(open)
       .mockResolvedValue({ items: [restricted] });
     mockApi.patch.mockResolvedValue(restricted);
     render(<CategoriesTab />);
     const button = await screen.findByRole('button', { name: 'Who can see Finance' });
     expect(screen.queryByRole('img', { name: 'Restricted' })).toBeNull();
     fireEvent.click(button);
-    fireEvent.click(screen.getByRole('radio', { name: 'Only these people' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Only these people' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('img', { name: 'Restricted' })).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(mockApi.patch).toHaveBeenCalledWith('c1', { isRestricted: true, memberIds: [] });
+  });
+
+  it('asks with the documents that are there now, not when the page was opened', async () => {
+    const restricted = { ...FINANCE, isRestricted: true, memberIds: [] };
+    mockApi.list
+      .mockResolvedValueOnce({ items: [{ ...restricted, documentCount: 0 }] })
+      .mockResolvedValue({ items: [{ ...restricted, documentCount: 3 }] });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Who can see Finance' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Everyone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alertdialog', { name: 'Show 3 documents to everyone?' })).toBeTruthy();
+    expect(mockApi.patch).not.toHaveBeenCalled();
+  });
+
+  it('says so when the category is gone', async () => {
+    mockApi.list.mockResolvedValueOnce({ items: [FINANCE] }).mockResolvedValue({ items: [] });
+    render(<CategoriesTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Who can see Finance' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('no longer exists');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('says what to do before a restricted category can be deleted', async () => {

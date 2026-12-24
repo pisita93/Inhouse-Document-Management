@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import type { Express } from 'express';
@@ -299,6 +300,53 @@ describe('documents of a restricted category', () => {
     });
     const res = await replace(listedApp, hidden.id, bytes('menu'));
     expect(res.status).toBe(404);
+  });
+
+  describe('the account itself changes while a file is sent', () => {
+    const demote = () => {
+      env.usersRepo.update(env.admin.id, { role: 'member' });
+    };
+    const switchOff = () => {
+      env.usersRepo.update(listedId, { disabledAt: new Date().toISOString() });
+    };
+    beforeEach(() => {
+      env.addUser('second-admin', 'admin'); // there has to be one
+    });
+
+    it('an admin made a member can no longer replace a hidden file', async () => {
+      const before = storedFiles();
+      duringWrite(demote);
+      const res = await replace(env.app, hidden.id, bytes('late'));
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toContain('Salaries');
+      expect(storedFiles()).toEqual(before);
+      expect(env.fileVersionsRepo.listVersions(hidden.id)).toHaveLength(2);
+    });
+
+    it('an admin made a member is not told of a hidden copy', async () => {
+      duringWrite(() => {
+        demote();
+        env.db
+          .prepare('UPDATE documents SET file_hash = ? WHERE id = ?')
+          .run(createHash('sha256').update(bytes('late')).digest('hex'), hidden.id);
+      });
+      const res = await upload(env.app, { documentName: 'Late' }, bytes('late'));
+      expect(res.status).toBe(201);
+    });
+
+    it('someone switched off can neither replace nor upload', async () => {
+      const before = storedFiles();
+      duringWrite(switchOff);
+      const replaced = await replace(listedApp, hidden.id, bytes('late'));
+      expect(replaced.status).toBe(401);
+      env.usersRepo.update(listedId, { disabledAt: null });
+      duringWrite(switchOff);
+      const uploaded = await upload(listedApp, { documentName: 'Late' }, bytes('late'));
+      expect(uploaded.status).toBe(401);
+      expect(uploaded.body.error.code).toBe('UNAUTHENTICATED');
+      expect(storedFiles()).toEqual(before);
+      expect(env.fileVersionsRepo.listVersions(hidden.id)).toHaveLength(2);
+    });
   });
 
   it('a document without a category is for everyone', async () => {

@@ -25,6 +25,7 @@ export function CategoriesTab() {
     const res = await categoriesApi.list(true);
     setItems(res.items);
     setLoaded(true);
+    return res.items;
   }, []);
 
   useEffect(() => {
@@ -40,6 +41,18 @@ export function CategoriesTab() {
     } catch (e) {
       setError(fail(e));
       return false;
+    }
+  }
+
+  /** With the category as it is now: what the dialog says depends on its documents and its list. */
+  async function openAccess(id: string) {
+    setError(null);
+    try {
+      const item = (await reload()).find((c) => c.id === id);
+      if (item) setSharing(item);
+      else setError(errorMessage({ code: 'NOT_FOUND' }));
+    } catch (e) {
+      setError(fail(e));
     }
   }
 
@@ -103,7 +116,7 @@ export function CategoriesTab() {
                     }),
                   )
                 }
-                onAccess={() => setSharing(c)}
+                onAccess={() => void openAccess(c.id)}
                 onDelete={() => setDeleting(c)}
               />
             ))}

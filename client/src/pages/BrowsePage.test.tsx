@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { BackupStatusDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
+import { NO_TAG_ID } from '../lib/browseQuery.js';
 import { BrowsePage } from './BrowsePage.js';
 import { api, categoriesApi, documentTypesApi, maintenanceApi, tagsApi } from '../api.js';
 import { SignedIn, TEST_ADMIN, TEST_MEMBER } from '../test/renderSignedIn.js';
@@ -84,6 +85,7 @@ function renderPage(url = '/', user = TEST_ADMIN) {
               <>
                 <BrowsePage />
                 <LocationSpy />
+                <Link to="/?tag=q2-2026">Another filter</Link>
               </>
             }
           />
@@ -253,6 +255,30 @@ describe('BrowsePage rows', () => {
     mockApi.list.mockResolvedValue({ ...emptyList, items: [doc()], total: 1 });
     renderPage();
     expect(await screen.findByRole('img', { name: 'PDF document' })).toBeTruthy();
+  });
+
+  it('does not show everything when a tag in the address is not there', async () => {
+    renderPage('/?tag=secret');
+    expect(await screen.findByText('No documents match')).toBeTruthy();
+    expect(mockApi.list).toHaveBeenCalledTimes(1);
+    expect(lastListCall().tagIds).toEqual([NO_TAG_ID]);
+    expect(mockTags.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the tags again for a tag made since', async () => {
+    mockTags.list.mockResolvedValueOnce({ items: [] });
+    renderPage('/?tag=gone');
+    await waitFor(() => expect(mockApi.list).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: 'Another filter' }));
+    await waitFor(() => expect(mockApi.list).toHaveBeenCalledTimes(2));
+    expect(lastListCall().tagIds).toEqual([TAG_ID]);
+  });
+
+  it('says so when the tags of a filter can not be loaded', async () => {
+    mockTags.list.mockRejectedValue({ code: 'NETWORK', message: 'x' });
+    renderPage('/?tag=q2-2026');
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the server');
+    expect(mockApi.list).not.toHaveBeenCalled();
   });
 
   it('renders up to 2 tag chips with a +N more overflow', async () => {

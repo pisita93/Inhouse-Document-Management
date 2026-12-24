@@ -85,7 +85,7 @@ async function open(url = '/') {
     </MemoryRouter>,
   );
   await screen.findByRole('table');
-  await waitFor(() => expect(list).toHaveBeenCalledTimes(2)); // again once the tags are known
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   list.mockClear();
 }
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
@@ -265,7 +265,6 @@ describe('changing the selected documents', () => {
       kind: 'addTags',
       tagNames: ['paid'],
     });
-    expect(tagsApi.list).toHaveBeenCalledWith(); // a new tag can be used as a filter at once
     expect(screen.getByText('1 selected')).toBeTruthy();
     expect(box('Select Doc 2').checked).toBe(true);
   });

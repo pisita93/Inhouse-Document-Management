@@ -62,7 +62,8 @@ export function EditForm({ dto, types, categories, onCancel, onSaved }: EditForm
     const patch: DocumentUpdate = {
       documentName: documentName.trim(),
       type,
-      categoryId: categoryId || null,
+      // Only when changed: someone may have moved it into a restricted category meanwhile.
+      ...(categoryId !== (dto.category?.id ?? '') && { categoryId: categoryId || null }),
       tagNames,
       shortNote: shortNote || null,
       note: note || null,

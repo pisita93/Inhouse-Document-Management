@@ -7,7 +7,7 @@ import {
   type DocumentDTO,
 } from '../../../shared/schemas.js';
 import { localISODate } from '../../../shared/dates.js';
-import { requireUser, type Viewer } from '../auth/types.js';
+import { requireUser, type AuthUser, type Viewer } from '../auth/types.js';
 import { ApiError } from '../middleware/errorHandler.js';
 import { uploadMiddleware, sniffOrThrow, multerErrorAsApiError } from '../middleware/upload.js';
 import { decodeOriginalName } from '../lib/fileNames.js';
@@ -18,6 +18,7 @@ import type { createDocumentsRepo, DocumentRowInput } from '../db/documentsRepo.
 import type { createDocumentTypesRepo } from '../db/documentTypesRepo.js';
 import type { createCategoriesRepo } from '../db/categoriesRepo.js';
 import type { createTagsRepo } from '../db/tagsRepo.js';
+import type { UsersRepo } from '../db/usersRepo.js';
 import type { FileVersionsRepo } from '../db/fileVersionsRepo.js';
 import type { FileStore } from '../storage/fileStore.js';
 
@@ -27,6 +28,7 @@ interface Deps {
   categoriesRepo: ReturnType<typeof createCategoriesRepo>;
   tagsRepo: ReturnType<typeof createTagsRepo>;
   fileVersionsRepo: FileVersionsRepo;
+  usersRepo: UsersRepo;
   store: FileStore;
 }
 
@@ -55,6 +57,13 @@ function loadDocument(id: string, viewer: Viewer, { repo }: Deps): DocumentDTO {
   return dto;
 }
 
+/** The person as they are now: a large file can take minutes, and their role may have changed. */
+function viewerNow(req: Request, { usersRepo }: Deps): AuthUser {
+  const user = usersRepo.getById(requireUser(req).id);
+  if (!user || user.disabled) throw new ApiError(401, 'UNAUTHENTICATED', 'Sign in to continue');
+  return { id: user.id, username: user.username, isAdmin: user.role === 'admin' };
+}
+
 /** Says nothing of a copy that the viewer can't see. */
 function assertNotStoredYet(fileHash: string, viewer: Viewer, deps: Deps): void {
   const copy = deps.repo.findByHash(fileHash, viewer);
@@ -77,7 +86,6 @@ export function documentsRouter(deps: Deps): Router {
   const r = Router();
 
   r.post('/', (req, res, next) => {
-    const viewer = requireUser(req);
     uploadMiddleware(req, res, async (err) => {
       try {
         const mapped = multerErrorAsApiError(err);
@@ -91,6 +99,7 @@ export function documentsRouter(deps: Deps): Router {
         const meta = DocumentCreateSchema.parse(rawMeta);
 
         const type = loadValidType(meta.type, deps);
+        let viewer = viewerNow(req, deps);
         assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, viewer);
 
         if (type.requiresFinancial) {
@@ -110,6 +119,7 @@ export function documentsRouter(deps: Deps): Router {
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
 
         const fileHash = await hashBuffer(file.buffer);
+        viewer = viewerNow(req, deps);
         if (!meta.allowDuplicate) assertNotStoredYet(fileHash, viewer, deps);
 
         const id = uuidv4();
@@ -141,6 +151,7 @@ export function documentsRouter(deps: Deps): Router {
         try {
           // Again: the same file may have arrived, or access may have been taken away, meanwhile.
           // Nothing may be awaited before the insert.
+          viewer = viewerNow(req, deps);
           assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, viewer);
           if (!meta.allowDuplicate) assertNotStoredYet(fileHash, viewer, deps);
           dto = repo.insertWithRelations({
@@ -164,8 +175,7 @@ export function documentsRouter(deps: Deps): Router {
   // unknown id never buffers a (possibly 4 GB) body.
   r.post('/:id/file', (req, res, next) => {
     const id = req.params.id ?? '';
-    const viewer = requireUser(req);
-    const doc = repo.getById(id, viewer);
+    const doc = repo.getById(id, requireUser(req));
     if (!doc) {
       next(new ApiError(404, 'NOT_FOUND', 'document not found'));
       return;
@@ -180,6 +190,7 @@ export function documentsRouter(deps: Deps): Router {
         if (!file) throw new ApiError(400, 'VALIDATION', 'file is required');
         const { mime, ext } = await sniffOrThrow(file.buffer, file.originalname);
         const fileHash = await hashBuffer(file.buffer);
+        let viewer = viewerNow(req, deps);
         assertReplaceable(id, fileHash, viewer, deps);
 
         // New files go in the document's created_at folder, next to its other versions.
@@ -189,6 +200,7 @@ export function documentsRouter(deps: Deps): Router {
         try {
           // Again: it may have been changed, deleted or hidden meanwhile. Nothing may be awaited
           // before the change.
+          viewer = viewerNow(req, deps);
           assertReplaceable(id, fileHash, viewer, deps);
           const replaced = deps.fileVersionsRepo.replaceFile(
             id,

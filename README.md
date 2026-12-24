@@ -83,12 +83,12 @@ They reset it for you in **Settings → Accounts**. No restart is needed.
    account) and `DMS_RECOVER_PASSWORD` (8–200 letters and digits) under
    **Environment variables**, and click **Pull and redeploy**.
 2. Sign in with that password. The account is switched back on if it was off,
-   and it is signed out everywhere else.
+   made an admin, and signed out everywhere else.
 3. Delete both variables from Portainer and click **Pull and redeploy** again.
    Then change the password in **Settings → Accounts**.
 
 Do not skip step 3: while the variables are set, **every** start (including a
-NAS reboot) signs that person out and puts the recovery password back. The
+NAS reboot) signs that person out, makes them an admin and puts the recovery password back. The
 server logs a warning each time. An unknown username, or only one of the two
 variables, stops the server from starting.
 
