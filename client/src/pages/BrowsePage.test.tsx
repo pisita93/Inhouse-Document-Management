@@ -40,6 +40,7 @@ const FINANCE_CATEGORY: CategoryDTO = {
   sortOrder: 0,
   disabledAt: null,
   createdAt: '2026-01-01',
+  isRestricted: false,
 };
 
 const Q2_TAG: TagDTO = { id: TAG_ID, name: 'q2-2026', createdAt: '2026-01-01' };

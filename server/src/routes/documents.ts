@@ -80,7 +80,7 @@ export function documentsRouter(deps: Deps): Router {
         const meta = DocumentCreateSchema.parse(rawMeta);
 
         const type = loadValidType(meta.type, deps);
-        assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo);
+        assertValidCategory(meta.categoryId ?? null, deps.categoriesRepo, requireUser(req));
 
         if (type.requiresFinancial) {
           if (
@@ -300,7 +300,7 @@ export function documentsRouter(deps: Deps): Router {
 
       const effCategoryId =
         'categoryId' in patch ? (patch.categoryId ?? null) : (current.category?.id ?? null);
-      assertValidCategory(effCategoryId, deps.categoriesRepo);
+      assertValidCategory(effCategoryId, deps.categoriesRepo, requireUser(req));
 
       const effInvoice = 'invoiceDate' in patch ? (patch.invoiceDate ?? null) : current.invoiceDate;
       const effAmount = 'amount' in patch ? (patch.amount ?? null) : current.amount;

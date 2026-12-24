@@ -57,7 +57,8 @@ export function buildApp(deps: AppDeps): Express {
     app.post('/api/test/reset', async (_req, res, next) => {
       try {
         deps.repo.reset();
-        const categories = deps.categoriesRepo.list({ includeDisabled: true });
+        const viewer = { id: '', isAdmin: true };
+        const categories = deps.categoriesRepo.list({ includeDisabled: true }, viewer);
         for (const { id } of categories) deps.categoriesRepo.delete(id);
         await deps.store.reset();
         res.json({ ok: true });

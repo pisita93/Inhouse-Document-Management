@@ -21,6 +21,7 @@ const FINANCE: CategoryDTO = {
   sortOrder: 0,
   disabledAt: null,
   createdAt: '2026-01-01',
+  isRestricted: false,
 };
 
 describe('CategoriesTab', () => {

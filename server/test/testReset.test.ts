@@ -47,7 +47,7 @@ describe('POST /api/test/reset', () => {
       const { id } = env.categoriesRepo.create({ name: 'Old', sortOrder: 2 });
       env.categoriesRepo.patch(id, { disabledAt: '2026-01-01T00:00:00.000Z' });
       await request(env.app).post('/api/test/reset').expect(200);
-      expect(env.categoriesRepo.list({ includeDisabled: true })).toEqual([]);
+      expect(env.categoriesRepo.list({ includeDisabled: true }, env.admin)).toEqual([]);
     });
   });
 

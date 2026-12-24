@@ -197,6 +197,12 @@ export const CategoryDTOSchema = z.object({
   sortOrder: z.number().int(),
   disabledAt: z.string().nullable(),
   createdAt: z.string(),
+  /** Only admins and the people on its list know of it and its documents. */
+  isRestricted: z.boolean(),
+  /** For admins only: the members on the list. */
+  memberIds: z.array(z.string()).optional(),
+  /** For admins only. Counts the recycle bin too. */
+  documentCount: z.number().int().nonnegative().optional(),
 });
 export type CategoryDTO = z.infer<typeof CategoryDTOSchema>;
 
@@ -210,6 +216,9 @@ export const CategoryPatchSchema = z.object({
   name: CategoryNameSchema.optional(),
   sortOrder: z.number().int().optional(),
   disabledAt: z.string().nullable().optional(),
+  isRestricted: z.boolean().optional(),
+  /** Replaces the whole list. Empty means admins only. */
+  memberIds: z.array(z.string().uuid()).max(200).optional(),
 });
 export type CategoryPatch = z.infer<typeof CategoryPatchSchema>;
 

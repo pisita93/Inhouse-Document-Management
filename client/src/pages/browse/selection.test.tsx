@@ -56,7 +56,16 @@ beforeEach(() => {
     pageSize,
   }));
   vi.mocked(categoriesApi.list).mockResolvedValue({
-    items: [{ id: CAT_ID, name: 'Finance', sortOrder: 0, disabledAt: null, createdAt: '' }],
+    items: [
+      {
+        id: CAT_ID,
+        name: 'Finance',
+        sortOrder: 0,
+        disabledAt: null,
+        createdAt: '',
+        isRestricted: false,
+      },
+    ],
   });
   vi.mocked(tagsApi.list).mockResolvedValue({ items: [] });
   vi.mocked(documentTypesApi.list).mockResolvedValue({ items: [] });
