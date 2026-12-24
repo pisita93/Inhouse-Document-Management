@@ -11,6 +11,7 @@ import {
   maintenanceApi,
   tagsApi,
 } from '../../api.js';
+import { SignedIn } from '../../test/renderSignedIn.js';
 
 vi.mock('../../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
@@ -75,10 +76,12 @@ beforeEach(() => {
 async function open(url = '/') {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/" element={<BrowsePage />} />
-        <Route path="/documents/:id" element={<p>detail page</p>} />
-      </Routes>
+      <SignedIn>
+        <Routes>
+          <Route path="/" element={<BrowsePage />} />
+          <Route path="/documents/:id" element={<p>detail page</p>} />
+        </Routes>
+      </SignedIn>
     </MemoryRouter>,
   );
   await screen.findByRole('table');

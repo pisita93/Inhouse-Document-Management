@@ -5,6 +5,7 @@ import { OFFICE_MIME } from '@shared/fileTypes.js';
 import type { DocumentDTO } from '../../types.js';
 import { BrowsePage } from '../BrowsePage.js';
 import { api, categoriesApi, documentTypesApi, maintenanceApi, tagsApi } from '../../api.js';
+import { SignedIn } from '../../test/renderSignedIn.js';
 
 vi.mock('../../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
@@ -51,7 +52,9 @@ beforeEach(() => {
 function open(url = '/') {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <BrowsePage />
+      <SignedIn>
+        <BrowsePage />
+      </SignedIn>
     </MemoryRouter>,
   );
 }

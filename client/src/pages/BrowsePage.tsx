@@ -29,6 +29,7 @@ import {
   type BrowseFilters,
 } from '../lib/browseQuery.js';
 import { bulkMessage, type BulkKind } from '../lib/bulkMessages.js';
+import { useAuth } from '../auth/AuthProvider.js';
 import { errorMessage } from '../lib/errors.js';
 import type { BulkResultDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BackupNotice } from './browse/BackupNotice.js';
@@ -57,6 +58,7 @@ interface Notice {
 
 export function BrowsePage() {
   useDocumentTitle('Documents');
+  const { isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const queryKey = serializeFilters(filters).toString();
@@ -181,7 +183,7 @@ export function BrowsePage() {
       </PageHeader>
 
       <div className="dms-page browse-layout">
-        <BackupNotice />
+        {isAdmin && <BackupNotice />}
 
         <FilterSheet
           open={sheetOpen}

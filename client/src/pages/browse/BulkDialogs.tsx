@@ -18,7 +18,6 @@ interface BulkDialogProps {
 const NO_CATEGORY = 'none';
 
 const ERRORS: Record<string, string> = {
-  UNKNOWN_OR_DISABLED_CATEGORY: "This category can't be used any more. Choose another one.",
   VALIDATION:
     'A tag can have letters, digits, spaces, _ and -, and up to 40 characters. Add up to 20 tags.',
 };

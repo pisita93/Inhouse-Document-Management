@@ -1,4 +1,5 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider.js';
 import { PageHeader } from '../components/ui/PageHeader.js';
 import { Tabs, panelId, tabId, type TabItem } from '../components/ui/Tabs.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
@@ -20,26 +21,28 @@ const TABS: TabItem<Tab>[] = [
   { id: 'recycle-bin', label: 'Recycle bin' },
   { id: 'accounts', label: 'Accounts' },
 ];
-const DEFAULT_TAB: Tab = 'document-types';
-
-const isTab = (v: string | undefined): v is Tab => TABS.some((t) => t.id === v);
+const MEMBER_TABS = TABS.filter((t) => t.id === 'recycle-bin' || t.id === 'accounts');
 
 export function SettingsPage() {
   const { tab: param } = useParams();
   const navigate = useNavigate();
-  const tab: Tab = isTab(param) ? param : DEFAULT_TAB;
-  useDocumentTitle(`${TABS.find((t) => t.id === tab)!.label} · Settings`);
+  const { isAdmin } = useAuth();
+  const tabs = isAdmin ? TABS : MEMBER_TABS;
+  const named = tabs.find((t) => t.id === param);
+  const first = tabs[0]!;
+  const { id: tab, label } = named ?? first;
+  useDocumentTitle(`${label} · Settings`);
 
-  if (param !== undefined && !isTab(param)) return <Navigate to="/settings" replace />;
+  if (param !== undefined && !named) return <Navigate to="/settings" replace />;
 
   return (
     <>
       <PageHeader title="Settings">
         <Tabs
-          items={TABS}
+          items={tabs}
           value={tab}
           label="Settings sections"
-          onChange={(next) => navigate(next === DEFAULT_TAB ? '/settings' : `/settings/${next}`)}
+          onChange={(next) => navigate(next === first.id ? '/settings' : `/settings/${next}`)}
         />
       </PageHeader>
       <section

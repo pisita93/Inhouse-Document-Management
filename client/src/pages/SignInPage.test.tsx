@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { authAs, TEST_ADMIN } from '../test/renderSignedIn.js';
 import { AuthContext } from '../auth/AuthProvider.js';
 import { ApiClientError } from '../lib/apiError.js';
 import { SignInPage } from './SignInPage.js';
 
 function renderPage(signIn: (username: string, password: string) => Promise<void>) {
   render(
-    <AuthContext.Provider value={{ user: null, isLoading: false, signIn, signOut: async () => {} }}>
+    <AuthContext.Provider value={{ ...authAs(TEST_ADMIN, { signIn }), user: null, isAdmin: false }}>
       <SignInPage />
     </AuthContext.Provider>,
   );

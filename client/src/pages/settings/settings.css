@@ -39,6 +39,11 @@
   margin-left: var(--dms-space-2);
 }
 
+.settings-role {
+  width: auto;
+  min-width: 112px;
+}
+
 .settings-type {
   display: grid;
 }

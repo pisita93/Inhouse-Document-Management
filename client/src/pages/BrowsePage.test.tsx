@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { BackupStatusDTO, CategoryDTO, DocumentDTO, TagDTO } from '../types.js';
 import { BrowsePage } from './BrowsePage.js';
 import { api, categoriesApi, documentTypesApi, maintenanceApi, tagsApi } from '../api.js';
+import { SignedIn, TEST_ADMIN, TEST_MEMBER } from '../test/renderSignedIn.js';
 
 vi.mock('../api.js', () => ({
   api: { list: vi.fn(), fileUrl: (id: string) => `/api/documents/${id}/file` },
@@ -71,21 +72,24 @@ function LocationSpy() {
   return null;
 }
 
-function renderPage(url = '/') {
+function renderPage(url = '/', user = TEST_ADMIN) {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <>
-              <BrowsePage />
-              <LocationSpy />
-            </>
-          }
-        />
-        <Route path="/documents/:id" element={<p>detail page</p>} />
-      </Routes>
+      <SignedIn user={user}>
+        {' '}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+                <BrowsePage />
+                <LocationSpy />
+              </>
+            }
+          />
+          <Route path="/documents/:id" element={<p>detail page</p>} />
+        </Routes>
+      </SignedIn>
     </MemoryRouter>,
   );
 }
@@ -162,6 +166,12 @@ describe('BrowsePage filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     await waitFor(() => expect(currentSearch).toBe(''));
   });
+});
+
+it('does not look at the backup for a member, who can do nothing about it', async () => {
+  renderPage('/', TEST_MEMBER);
+  await waitFor(() => expect(mockApi.list).toHaveBeenCalled());
+  expect(mockBackupStatus).not.toHaveBeenCalled();
 });
 
 it('warns on the Documents page when the last backup failed', async () => {

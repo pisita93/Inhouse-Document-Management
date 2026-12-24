@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { binApi } from '../../api.js';
+import { useAuth } from '../../auth/AuthProvider.js';
 import { Button } from '../../components/ui/Button.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
@@ -19,6 +20,7 @@ interface Done {
 }
 
 export function RecycleBinTab() {
+  const { isAdmin } = useAuth();
   const [items, setItems] = useState<DeletedDocumentDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -118,10 +120,14 @@ export function RecycleBinTab() {
                 doc={doc}
                 busy={restoringIds.has(doc.id)}
                 onRestore={() => restore(doc)}
-                onRemove={() => {
-                  setRemoveError(null);
-                  setRemoving(doc);
-                }}
+                onRemove={
+                  isAdmin
+                    ? () => {
+                        setRemoveError(null);
+                        setRemoving(doc);
+                      }
+                    : undefined
+                }
               />
             ))}
           </tbody>
@@ -148,7 +154,8 @@ interface BinRowProps {
   doc: DeletedDocumentDTO;
   busy: boolean;
   onRestore: () => void;
-  onRemove: () => void;
+  /** Left out for members: only admins remove a document for good. */
+  onRemove?: () => void;
 }
 
 function BinRow({ doc, busy, onRestore, onRemove }: BinRowProps) {
@@ -170,12 +177,14 @@ function BinRow({ doc, busy, onRestore, onRemove }: BinRowProps) {
         >
           Restore
         </Button>
-        <IconAction
-          icon={<Trash2 size={15} aria-hidden />}
-          label={`Delete ${doc.documentName} forever`}
-          tone="danger-ghost"
-          onClick={onRemove}
-        />
+        {onRemove && (
+          <IconAction
+            icon={<Trash2 size={15} aria-hidden />}
+            label={`Delete ${doc.documentName} forever`}
+            tone="danger-ghost"
+            onClick={onRemove}
+          />
+        )}
       </td>
     </tr>
   );
